@@ -5,14 +5,16 @@ import {
   AddSongToQueueInteractor,
   AutoCreateRoomInteractor,
   ChangeRoomTypeInteractor,
-  ChatWhilePlayingInteractor,
-  ConfigureYoutubeChatOptionUseCase,
+  GetYoutubeChatOptionInteractor,
   JoinRoomByCodeInteractor,
+  LoadCachedChatHistoryInteractor,
   ReorderSongQueueInteractor,
-  SearchAndPlayMediaInteractor,
-  ShareInviteCodeUseCase,
+  SearchMediaInteractor,
+  SendChatMessageInteractor,
+  SetYoutubeChatOptionInteractor,
+  ShareInviteCodeInteractor,
   SyncPlayStateInteractor,
-} from './src/application-business-rules/usecases';
+} from './src/application-business-rules/interactors';
 import { RoomController } from './src/interface-adapters/controllers/RoomController';
 import { RoomPresenter } from './src/interface-adapters/presenters/RoomPresenter';
 import { ApiClient } from './src/frameworks-and-drivers/network/ApiClient';
@@ -40,17 +42,19 @@ export default function App(): React.JSX.Element {
     const queueRepo = new SongQueueRepositoryImpl(socket);
     const chatRepo = new ChatRepositoryImpl(api, socket);
 
-    const autoCreateRoom = new AutoCreateRoomInteractor(roomRepo);
     const ctrl = new RoomController({
-      searchAndPlay: new SearchAndPlayMediaInteractor(mediaRepo, autoCreateRoom),
-      shareInviteCode: new ShareInviteCodeUseCase(roomRepo),
+      searchMedia: new SearchMediaInteractor(mediaRepo),
+      autoCreateRoom: new AutoCreateRoomInteractor(roomRepo),
+      shareInviteCode: new ShareInviteCodeInteractor(roomRepo),
       joinByCode: new JoinRoomByCodeInteractor(roomRepo),
       syncPlayState: new SyncPlayStateInteractor(roomRepo),
       addSongToQueue: new AddSongToQueueInteractor(queueRepo),
       reorderQueue: new ReorderSongQueueInteractor(queueRepo),
-      chatInteractor: new ChatWhilePlayingInteractor(chatRepo),
+      sendChatMessage: new SendChatMessageInteractor(chatRepo),
+      loadChatHistory: new LoadCachedChatHistoryInteractor(chatRepo),
       changeRoomType: new ChangeRoomTypeInteractor(roomRepo),
-      configureYoutubeChat: new ConfigureYoutubeChatOptionUseCase(authRepo),
+      getYoutubeChatOption: new GetYoutubeChatOptionInteractor(authRepo),
+      setYoutubeChatOption: new SetYoutubeChatOptionInteractor(authRepo),
     });
 
     return { controller: ctrl, presenter: new RoomPresenter() };

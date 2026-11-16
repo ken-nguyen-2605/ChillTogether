@@ -29,7 +29,7 @@ ChillTogether/
 │   ├── tsconfig.json
 │   └── src/
 │       ├── enterprise-business-rules/   # Layer 1: Enterprise Business Rules (Entities & Invariants)
-│       ├── application-business-rules/  # Layer 2: Application Business Rules (Use Cases & Repository Interfaces)
+│       ├── application-business-rules/  # Layer 2: Application Business Rules (Use Cases, Interactors & Repository Interfaces)
 │       ├── interface-adapters/          # Layer 3: Interface Adapters (Controllers, Presenters, DTO Mappers)
 │       └── frameworks-and-drivers/      # Layer 4: Frameworks & Drivers (UI Screens, HTTP/WSS, SQLite, Repo Impls)
 ├── server/                  # @chilltogether/server (Express.js REST + Socket.IO WSS + PostgreSQL)
