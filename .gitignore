@@ -1,0 +1,63 @@
+# Node / TypeScript / Expo / React Native / Turborepo
+node_modules/
+dist/
+build/
+.turbo/
+.expo/
+.expo-shared/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# Mobile Native Build Artifacts
+mobile/android/.gradle/
+mobile/android/app/build/
+mobile/ios/Pods/
+mobile/ios/build/
+*.apk
+*.aab
+*.ipa
+
+# Archives & Temporary Backups
+*.zip
+MobileDev.zip
+
+# LaTeX Specification & Local Diagrams (kept local, excluded from repository)
+MobileDev/
+MobileDev.drawio
+
+# LaTeX Build Artifacts
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.nav
+*.out
+*.pdf
+*.snm
+*.synctex.gz
+*.toc
+
+# OS & Editor Metadata
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.vscode/
+.idea/
