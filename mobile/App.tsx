@@ -16,17 +16,17 @@ import {
   ShareInviteCodeInteractor,
   SyncPlayStateInteractor,
 } from './src/application-business-rules/interactors';
-import { RoomController } from './src/interface-adapters/controllers/RoomController';
-import { RoomPresenter } from './src/interface-adapters/presenters/RoomPresenter';
-import { ApiClient } from './src/frameworks-and-drivers/network/ApiClient';
-import { SocketManager } from './src/frameworks-and-drivers/network/SocketManager';
+import { RoomController } from './src/interface-adapters/controllers/room.controller';
+import { RoomPresenter } from './src/interface-adapters/presenters/room.presenter';
+import { ApiClient } from './src/frameworks-and-drivers/network/api-client';
+import { SocketManager } from './src/frameworks-and-drivers/network/socket-manager';
 import {
   AuthRepositoryImpl,
   ChatRepositoryImpl,
   MediaRepositoryImpl,
   RoomSyncRepositoryImpl,
   SongQueueRepositoryImpl,
-} from './src/frameworks-and-drivers/repositories/RepositoryImpls';
+} from './src/frameworks-and-drivers/repositories/repository-impls';
 import { HomeScreen } from './src/frameworks-and-drivers/ui/screens/HomeScreen';
 import { RoomScreen } from './src/frameworks-and-drivers/ui/screens/RoomScreen';
 

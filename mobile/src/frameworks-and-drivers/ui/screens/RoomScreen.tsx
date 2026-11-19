@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
-import type { RoomViewModel } from '@interface/presenters/RoomPresenter';
+import type { RoomViewModel } from '@interface/presenters/room.presenter';
 
 /**
  * Layer 4 (Frameworks & Drivers): Synchronized Room screen supporting Music split-view,
