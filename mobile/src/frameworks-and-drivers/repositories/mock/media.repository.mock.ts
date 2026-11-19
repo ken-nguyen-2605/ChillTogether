@@ -1,0 +1,71 @@
+import { MediaItem } from '@enterprise/entities';
+import type { IMediaRepository, MediaDiscoveryResult } from '@application/repositories';
+
+/**
+ * Layer 4 (Frameworks & Drivers): In-memory mock implementation of IMediaRepository
+ * returning sample songs and YouTube videos for offline UI testing.
+ */
+const MOCK_SONGS: MediaItem[] = [
+  new MediaItem({
+    id: 'song_1',
+    title: 'Lofi Midnight Study Beats',
+    type: 'SONG',
+    streamUrl: 'https://example.com/audio/lofi-midnight.mp3',
+    durationMs: 198_000,
+    thumbnailUrl: 'https://picsum.photos/seed/lofi1/300/300',
+  }),
+  new MediaItem({
+    id: 'song_2',
+    title: 'City Pop Sunset Drive',
+    type: 'SONG',
+    streamUrl: 'https://example.com/audio/city-pop.mp3',
+    durationMs: 224_000,
+    thumbnailUrl: 'https://picsum.photos/seed/citypop/300/300',
+  }),
+  new MediaItem({
+    id: 'song_3',
+    title: 'Acoustic Rainy Cafe',
+    type: 'SONG',
+    streamUrl: 'https://example.com/audio/acoustic-cafe.mp3',
+    durationMs: 175_000,
+    thumbnailUrl: 'https://picsum.photos/seed/acoustic/300/300',
+  }),
+];
+
+const MOCK_YOUTUBE: MediaItem[] = [
+  new MediaItem({
+    id: 'yt_1',
+    title: 'Chill Synthwave Mix — Neon Skyline (4K)',
+    type: 'YOUTUBE',
+    streamUrl: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+    durationMs: 1_800_000,
+    thumbnailUrl: 'https://picsum.photos/seed/synth1/480/270',
+  }),
+  new MediaItem({
+    id: 'yt_2',
+    title: 'Cozy Fireplace & Jazz Ambience',
+    type: 'YOUTUBE',
+    streamUrl: 'https://www.youtube.com/watch?v=jfKfPfyJRdk',
+    durationMs: 3_600_000,
+    thumbnailUrl: 'https://picsum.photos/seed/jazz2/480/270',
+  }),
+];
+
+export class MockMediaRepository implements IMediaRepository {
+  async searchUnifiedCatalog(query: string): Promise<MediaDiscoveryResult> {
+    const normalized = query.trim().toLowerCase();
+    const filterItems = (items: MediaItem[]): MediaItem[] =>
+      normalized ? items.filter((item) => item.title.toLowerCase().includes(normalized)) : items;
+
+    const songs = filterItems(MOCK_SONGS);
+    const youtube = filterItems(MOCK_YOUTUBE);
+    const fallbackSongs = songs.length > 0 ? songs : MOCK_SONGS;
+    const fallbackYoutube = youtube.length > 0 ? youtube : MOCK_YOUTUBE;
+
+    return {
+      topResult: songs[0] ?? youtube[0] ?? MOCK_SONGS[0],
+      songs: fallbackSongs,
+      youtube: fallbackYoutube,
+    };
+  }
+}
