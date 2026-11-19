@@ -7,8 +7,8 @@ import {
   View,
 } from 'react-native';
 import type { MediaItem, RoomSession } from '@enterprise/entities';
-import type { MediaDiscoveryResult } from '@application/repositories/interfaces';
-import type { RoomController } from '@interface/controllers/RoomController';
+import type { MediaDiscoveryResult } from '@application/repositories';
+import type { RoomController } from '@interface/controllers/room.controller';
 
 /**
  * Layer 4 (Frameworks & Drivers): Home / Feed screen supporting unified media search
