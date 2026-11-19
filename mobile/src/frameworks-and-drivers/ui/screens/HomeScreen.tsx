@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import {
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   TextInput,
   View,
@@ -58,22 +57,22 @@ export function HomeScreen({ controller, onEnteredRoom }: HomeScreenProps): Reac
 
   function renderCarousel(title: string, items: MediaItem[]): React.JSX.Element {
     return (
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>{title}</Text>
+      <View className="gap-2.5">
+        <Text className="text-base font-semibold text-white">{title}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           {items.map((item) => (
             <Pressable
               key={item.id}
-              style={styles.carouselCard}
+              className="w-[170px] min-h-[110px] bg-[#1A1A24] rounded-xl p-3 mr-3 justify-between"
               onPress={() => {
                 void handlePlayAndCreateRoom(item);
               }}
             >
-              <Text style={styles.cardBadge}>{item.type}</Text>
-              <Text style={styles.cardTitle} numberOfLines={2}>
+              <Text className="text-[11px] font-bold text-[#A78BFA]">{item.type}</Text>
+              <Text className="text-sm font-semibold text-white" numberOfLines={2}>
                 {item.title}
               </Text>
-              <Text style={styles.cardCta}>Play & Start Room</Text>
+              <Text className="text-xs text-[#C4B5FD]">Play & Start Room</Text>
             </Pressable>
           ))}
         </ScrollView>
@@ -82,31 +81,31 @@ export function HomeScreen({ controller, onEnteredRoom }: HomeScreenProps): Reac
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Text style={styles.brand}>ChillTogether</Text>
-      <Text style={styles.subtitle}>Listen to music and watch videos in sync</Text>
+    <ScrollView className="flex-1 bg-[#0F0F14]" contentContainerClassName="p-5 gap-4">
+      <Text className="text-[28px] font-bold text-white">ChillTogether</Text>
+      <Text className="text-sm text-[#A1A1B5]">Listen to music and watch videos in sync</Text>
 
-      <View style={styles.row}>
+      <View className="flex-row gap-2.5 items-center">
         <TextInput
-          style={styles.input}
+          className="flex-1 min-h-[44px] bg-[#1A1A24] text-white rounded-[10px] px-3.5"
           placeholder="Search songs or YouTube videos..."
           placeholderTextColor="#8B8B9E"
           value={searchQuery}
           onChangeText={setSearchQuery}
         />
         <Pressable
-          style={styles.primaryButton}
+          className="min-w-[44px] min-h-[44px] px-4 rounded-[10px] bg-[#7C3AED] justify-center items-center"
           onPress={() => {
             void handleSearch();
           }}
         >
-          <Text style={styles.buttonText}>Search</Text>
+          <Text className="text-white font-semibold">Search</Text>
         </Pressable>
       </View>
 
-      <View style={styles.row}>
+      <View className="flex-row gap-2.5 items-center">
         <TextInput
-          style={styles.input}
+          className="flex-1 min-h-[44px] bg-[#1A1A24] text-white rounded-[10px] px-3.5"
           placeholder="Enter 6-char invite code..."
           placeholderTextColor="#8B8B9E"
           autoCapitalize="characters"
@@ -115,30 +114,30 @@ export function HomeScreen({ controller, onEnteredRoom }: HomeScreenProps): Reac
           onChangeText={setInviteCode}
         />
         <Pressable
-          style={styles.secondaryButton}
+          className="min-w-[44px] min-h-[44px] px-4 rounded-[10px] bg-[#2A2A3B] justify-center items-center"
           onPress={() => {
             void handleJoinByCode();
           }}
         >
-          <Text style={styles.buttonText}>Join</Text>
+          <Text className="text-white font-semibold">Join</Text>
         </Pressable>
       </View>
 
-      {statusMessage ? <Text style={styles.errorText}>{statusMessage}</Text> : null}
+      {statusMessage ? <Text className="text-[#FBBF24] text-[13px]">{statusMessage}</Text> : null}
 
       {catalog?.topResult ? (
-        <View style={styles.heroCard}>
-          <Text style={styles.heroLabel}>TOP RESULT</Text>
-          <Text style={styles.heroTitle}>{catalog.topResult.title}</Text>
+        <View className="bg-[#1B172B] rounded-[14px] p-4 gap-2.5">
+          <Text className="text-[11px] font-bold text-[#A78BFA]">TOP RESULT</Text>
+          <Text className="text-lg font-bold text-white">{catalog.topResult.title}</Text>
           <Pressable
-            style={styles.primaryButton}
+            className="min-w-[44px] min-h-[44px] px-4 rounded-[10px] bg-[#7C3AED] justify-center items-center"
             onPress={() => {
               if (catalog.topResult) {
                 void handlePlayAndCreateRoom(catalog.topResult);
               }
             }}
           >
-            <Text style={styles.buttonText}>Play & Create Room</Text>
+            <Text className="text-white font-semibold">Play & Create Room</Text>
           </Pressable>
         </View>
       ) : null}
@@ -152,109 +151,3 @@ export function HomeScreen({ controller, onEnteredRoom }: HomeScreenProps): Reac
     </ScrollView>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#0F0F14',
-  },
-  content: {
-    padding: 20,
-    gap: 16,
-  },
-  brand: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  subtitle: {
-    fontSize: 14,
-    color: '#A1A1B5',
-  },
-  row: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'center',
-  },
-  input: {
-    flex: 1,
-    minHeight: 44,
-    backgroundColor: '#1A1A24',
-    color: '#FFFFFF',
-    borderRadius: 10,
-    paddingHorizontal: 14,
-  },
-  primaryButton: {
-    minWidth: 44,
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: '#7C3AED',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  secondaryButton: {
-    minWidth: 44,
-    minHeight: 44,
-    paddingHorizontal: 16,
-    borderRadius: 10,
-    backgroundColor: '#2A2A3B',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  buttonText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
-  },
-  heroCard: {
-    backgroundColor: '#1B172B',
-    borderRadius: 14,
-    padding: 16,
-    gap: 10,
-  },
-  heroLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#A78BFA',
-  },
-  heroTitle: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: '#FFFFFF',
-  },
-  section: {
-    gap: 10,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  carouselCard: {
-    width: 170,
-    minHeight: 110,
-    backgroundColor: '#1A1A24',
-    borderRadius: 12,
-    padding: 12,
-    marginRight: 12,
-    justifyContent: 'space-between',
-  },
-  cardBadge: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: '#A78BFA',
-  },
-  cardTitle: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#FFFFFF',
-  },
-  cardCta: {
-    fontSize: 12,
-    color: '#C4B5FD',
-  },
-  errorText: {
-    color: '#FBBF24',
-    fontSize: 13,
-  },
-});

@@ -110,3 +110,10 @@ All design deviations between the Assignment 01 specification and the Assignment
 | :--- | :--- | :--- | :--- |
 | 2026-11-16 | Project Scaffold | Assignment 01 Ch. 4 & Ch. 5 | Initial repository scaffold aligning `mobile/` 4-layer Clean Architecture and `server/` unified Express + Socket.IO + PostgreSQL contracts. |
 | 2026-11-16 | Monorepo & Tooling | Assignment 01 Ch. 4 | Adopted **PNPM Workspaces + Turborepo** (`node-linker=hoisted`) and Expo (`expo-sqlite`, `expo-secure-store`, `expo-screen-orientation`) for fast cached monorepo tasks and unified cross-platform builds. |
+
+## Start project locally
+
+1. Make sure same version 
+2. Install Expo Go
+2. pnpm dlx expo login
+3. Ins

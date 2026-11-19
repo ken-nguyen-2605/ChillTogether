@@ -1,3 +1,4 @@
+import './global.css';
 import React, { useMemo, useState } from 'react';
 import { SafeAreaView, StatusBar, StyleSheet } from 'react-native';
 import type { RoomSession } from './src/enterprise-business-rules/entities';

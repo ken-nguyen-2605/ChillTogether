@@ -61,3 +61,7 @@ Thumbs.db
 *.swo
 .vscode/
 .idea/
+
+# AI Skills
+.agents/
+skills-lock.json
