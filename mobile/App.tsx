@@ -21,14 +21,15 @@ import { RoomPresenter } from './src/interface-adapters/presenters/room.presente
 import { ApiClient } from './src/frameworks-and-drivers/network/api-client';
 import { SocketManager } from './src/frameworks-and-drivers/network/socket-manager';
 import {
-  AuthRepositoryImpl,
-  ChatRepositoryImpl,
-  MediaRepositoryImpl,
-  RoomSyncRepositoryImpl,
-  SongQueueRepositoryImpl,
-} from './src/frameworks-and-drivers/repositories/repository-impls';
+  ApiAuthRepository,
+  ApiChatRepository,
+  ApiMediaRepository,
+  ApiRoomSyncRepository,
+  ApiSongQueueRepository,
+} from './src/frameworks-and-drivers/repositories/api';
 import { HomeScreen } from './src/frameworks-and-drivers/ui/screens/HomeScreen';
 import { RoomScreen } from './src/frameworks-and-drivers/ui/screens/RoomScreen';
+import { MockAuthRepository, MockChatRepository, MockMediaRepository, MockRoomSyncRepository, MockSongQueueRepository } from '@frameworks/repositories/mock';
 
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
@@ -37,11 +38,17 @@ export default function App(): React.JSX.Element {
     const api = new ApiClient();
     const socket = new SocketManager();
 
-    const authRepo = new AuthRepositoryImpl(api);
-    const mediaRepo = new MediaRepositoryImpl(api);
-    const roomRepo = new RoomSyncRepositoryImpl(api, socket);
-    const queueRepo = new SongQueueRepositoryImpl(socket);
-    const chatRepo = new ChatRepositoryImpl(api, socket);
+    const authRepo = new MockAuthRepository();
+    const mediaRepo = new MockMediaRepository();
+    const roomRepo = new MockRoomSyncRepository();
+    const queueRepo = new MockSongQueueRepository();
+    const chatRepo = new MockChatRepository();
+    
+    // const authRepo = new ApiAuthRepository(api);
+    // const mediaRepo = new ApiMediaRepository(api);
+    // const roomRepo = new ApiRoomSyncRepository(api, socket);
+    // const queueRepo = new ApiSongQueueRepository(socket);
+    // const chatRepo = new ApiChatRepository(api, socket);
 
     const ctrl = new RoomController({
       searchMedia: new SearchMediaInteractor(mediaRepo),
