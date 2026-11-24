@@ -8,9 +8,12 @@ import {
   AddSongToQueueInteractor,
   AutoCreateRoomInteractor,
   ChangeRoomTypeInteractor,
+  GetRecentSearchesInteractor,
+  GetSearchSuggestionsInteractor,
   GetYoutubeChatOptionInteractor,
   JoinRoomByCodeInteractor,
   LoadCachedChatHistoryInteractor,
+  RemoveRecentSearchInteractor,
   ReorderSongQueueInteractor,
   SearchMediaInteractor,
   SendChatMessageInteractor,
@@ -20,7 +23,7 @@ import {
 } from "./src/application-business-rules/interactors";
 import { RoomController } from "./src/interface-adapters/controllers/room.controller";
 import { RoomPresenter } from "./src/interface-adapters/presenters/room.presenter";
-import { ApiClient } from "./src/frameworks-and-drivers/network/api-client";
+import { ApiClient, resolveApiBaseUrl } from "./src/frameworks-and-drivers/network/api-client";
 import { SocketManager } from "./src/frameworks-and-drivers/network/socket-manager";
 import {
   ApiAuthRepository,
@@ -29,6 +32,7 @@ import {
   ApiRoomSyncRepository,
   ApiSongQueueRepository,
 } from "./src/frameworks-and-drivers/repositories/api";
+import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
 import { MainTabNavigator } from "./src/frameworks-and-drivers/ui/navigation/MainTabNavigator";
 import { RoomScreen } from "./src/frameworks-and-drivers/ui/screens/RoomScreen";
 import {
@@ -39,7 +43,8 @@ import {
   MockSongQueueRepository,
 } from "@frameworks/repositories/mock";
 
-const USE_MOCK_REPOSITORIES = true;
+const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
+const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000");
 
 const APP_THEME = {
   ...DarkTheme,
@@ -66,8 +71,8 @@ export default function App(): React.JSX.Element {
           chatRepo: new MockChatRepository(),
         };
       }
-      const api = new ApiClient();
-      const socket = new SocketManager();
+      const api = new ApiClient(API_BASE_URL);
+      const socket = new SocketManager(API_BASE_URL);
       return {
         authRepo: new ApiAuthRepository(api),
         mediaRepo: new ApiMediaRepository(api),
@@ -77,8 +82,13 @@ export default function App(): React.JSX.Element {
       };
     })();
 
+    const searchHistoryRepo = new SqliteSearchHistoryRepository();
+
     const ctrl = new RoomController({
-      searchMedia: new SearchMediaInteractor(mediaRepo),
+      searchMedia: new SearchMediaInteractor(mediaRepo, searchHistoryRepo),
+      getSearchSuggestions: new GetSearchSuggestionsInteractor(mediaRepo),
+      getRecentSearches: new GetRecentSearchesInteractor(searchHistoryRepo),
+      removeRecentSearch: new RemoveRecentSearchInteractor(searchHistoryRepo),
       autoCreateRoom: new AutoCreateRoomInteractor(roomRepo),
       shareInviteCode: new ShareInviteCodeInteractor(roomRepo),
       joinByCode: new JoinRoomByCodeInteractor(roomRepo),

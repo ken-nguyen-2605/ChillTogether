@@ -12,4 +12,5 @@ export interface MediaDiscoveryResult {
 
 export interface IMediaRepository {
   searchUnifiedCatalog(query: string): Promise<MediaDiscoveryResult>;
+  getSearchSuggestions(query: string): Promise<string[]>;
 }

@@ -83,6 +83,11 @@ export interface MediaSearchResponse {
   next_page: number | null;
 }
 
+export interface MediaSuggestionsResponse {
+  query: string;
+  suggestions: string[];
+}
+
 export interface StartSessionRequest {
   media_id: string;
   session_type: SessionType;

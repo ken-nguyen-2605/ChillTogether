@@ -10,11 +10,13 @@ import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
 /**
  * Layer 4 (Frameworks & Drivers): Feed screen supporting unified media discovery
  * (Top Result Hero Card + horizontal Songs & YouTube carousels) and invite-code room join.
+ * Typing in the search bar does not search on Home; pressing Enter navigates to Search.
  */
 
 export interface HomeScreenProps {
   controller: RoomController;
   onEnteredRoom: (session: RoomSession) => void;
+  onSubmitSearch: (query: string) => void;
 }
 
 function BrandWaveIcon(): React.JSX.Element {
@@ -27,21 +29,31 @@ function BrandWaveIcon(): React.JSX.Element {
   );
 }
 
-export function HomeScreen({ controller, onEnteredRoom }: HomeScreenProps): React.JSX.Element {
+export function HomeScreen({
+  controller,
+  onEnteredRoom,
+  onSubmitSearch,
+}: HomeScreenProps): React.JSX.Element {
+  const [searchInput, setSearchInput] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const {
-    query,
     submittedQuery,
     catalog,
     isLoading,
     setIsLoading,
     statusMessage,
     setStatusMessage,
-    onQueryChange,
-    submitSearch,
-    clearSearch,
     selectMediaAndStartRoom,
   } = useMediaDiscovery(controller, onEnteredRoom);
+
+  function handleSearchSubmit(): void {
+    const trimmed = searchInput.trim();
+    if (!trimmed) {
+      return;
+    }
+    setSearchInput("");
+    onSubmitSearch(trimmed);
+  }
 
   async function handleJoinByCode(): Promise<void> {
     if (!inviteCode.trim()) {
@@ -92,12 +104,12 @@ export function HomeScreen({ controller, onEnteredRoom }: HomeScreenProps): Reac
         </Text>
       </View>
 
-      {/* Unified Search Input (debounced + keyboard Search submit) */}
+      {/* Search Input (navigates to Search tab on Enter/Submit) */}
       <SearchBar
-        value={query}
-        onChangeText={onQueryChange}
-        onSubmit={() => submitSearch()}
-        onClear={clearSearch}
+        value={searchInput}
+        onChangeText={setSearchInput}
+        onSubmit={handleSearchSubmit}
+        onClear={() => setSearchInput("")}
       />
 
       {/* Join With Invite Code Card */}

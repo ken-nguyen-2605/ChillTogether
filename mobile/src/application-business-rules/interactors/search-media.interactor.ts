@@ -1,12 +1,26 @@
-import type { IMediaRepository, MediaDiscoveryResult } from "../repositories";
+import type {
+  IMediaRepository,
+  ISearchHistoryRepository,
+  MediaDiscoveryResult,
+} from "../repositories";
 import { SearchMediaUseCase, type SearchMediaInput } from "../usecases/search-media.usecase";
 
-/** UC-03 Interactor: Queries unified Songs & YouTube catalog for Home discovery. */
+/** UC-03 Interactor: Queries unified Songs & YouTube catalog and records non-empty searches. */
 export class SearchMediaInteractor implements SearchMediaUseCase {
-  constructor(private readonly mediaRepo: IMediaRepository) {}
+  constructor(
+    private readonly mediaRepo: IMediaRepository,
+    private readonly historyRepo?: ISearchHistoryRepository,
+  ) {}
 
   async execute(input: SearchMediaInput): Promise<MediaDiscoveryResult> {
-    // TODO(UC-03): Add debouncing/empty-query guard and split Top Result vs Songs/YouTube shelves.
-    return this.mediaRepo.searchUnifiedCatalog(input.query);
+    const trimmed = input.query.trim();
+    if (trimmed.length > 0 && this.historyRepo) {
+      try {
+        await this.historyRepo.saveRecentSearch(trimmed);
+      } catch {
+        // History persistence should never block catalog search.
+      }
+    }
+    return this.mediaRepo.searchUnifiedCatalog(trimmed);
   }
 }
