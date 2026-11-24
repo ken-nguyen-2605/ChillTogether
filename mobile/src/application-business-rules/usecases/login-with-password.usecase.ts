@@ -1,5 +1,5 @@
-import type { AuthSessionResult } from '../repositories';
-import { UseCase } from './usecase';
+import type { AuthSessionResult } from "../repositories";
+import { UseCase } from "./usecase";
 
 export interface LoginWithPasswordInput {
   email: string;
@@ -7,5 +7,4 @@ export interface LoginWithPasswordInput {
 }
 
 /** UC-02a: Authenticate an existing user via email and password. */
-export interface LoginWithPasswordUseCase
-  extends UseCase<LoginWithPasswordInput, AuthSessionResult> {}
+export type LoginWithPasswordUseCase = UseCase<LoginWithPasswordInput, AuthSessionResult>;

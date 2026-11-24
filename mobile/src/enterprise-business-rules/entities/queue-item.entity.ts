@@ -21,7 +21,7 @@ export class QueueItem {
 
   constructor(props: QueueItemProps) {
     if (props.position < 0 || !Number.isInteger(props.position)) {
-      throw new Error('QueueItem position must be a zero-based integer.');
+      throw new Error("QueueItem position must be a zero-based integer.");
     }
     this.id = props.id;
     this.groupId = props.groupId;

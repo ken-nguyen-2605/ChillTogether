@@ -1,4 +1,4 @@
-import type { QueueItem } from '@enterprise/entities';
+import type { QueueItem } from "@enterprise/entities";
 
 /**
  * Layer 2 (Application Business Rules): Shared song queue repository contract.

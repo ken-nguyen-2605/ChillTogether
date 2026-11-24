@@ -1,5 +1,5 @@
-import type { ChatMessage, ChatMessageType } from '@enterprise/entities';
-import { UseCase } from './usecase';
+import type { ChatMessage, ChatMessageType } from "@enterprise/entities";
+import { UseCase } from "./usecase";
 
 export interface SendChatMessageInput {
   groupId: string;
@@ -8,5 +8,4 @@ export interface SendChatMessageInput {
 }
 
 /** UC-09: Send a real-time chat message while media plays in a room. */
-export interface SendChatMessageUseCase
-  extends UseCase<SendChatMessageInput, ChatMessage> {}
+export type SendChatMessageUseCase = UseCase<SendChatMessageInput, ChatMessage>;

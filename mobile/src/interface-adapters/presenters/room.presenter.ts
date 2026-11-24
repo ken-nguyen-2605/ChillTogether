@@ -1,11 +1,11 @@
-import type { RoomSession, YoutubeLandscapeChatOption } from '@enterprise/entities';
+import type { RoomSession, YoutubeLandscapeChatOption } from "@enterprise/entities";
 
 /**
  * Layer 3 (Interface Adapters): Formats RoomSession state into UI view models,
  * including secondary states (loading/empty/error) and UC-11 landscape chat behavior.
  */
 
-export type RoomConnectionStatus = 'SYNCING' | 'CONNECTED' | 'CONNECTION_LOST';
+export type RoomConnectionStatus = "SYNCING" | "CONNECTED" | "CONNECTION_LOST";
 
 export interface YoutubeChatLayoutBehavior {
   shouldRotateToPortrait: boolean;
@@ -18,7 +18,7 @@ export interface RoomViewModel {
   isLoadingSync: boolean;
   isConnectionLost: boolean;
   inviteCode: string;
-  mode: 'MUSIC' | 'YOUTUBE';
+  mode: "MUSIC" | "YOUTUBE";
   showSongQueue: boolean;
   playerTitle: string;
   statusBannerText: string | null;
@@ -26,21 +26,21 @@ export interface RoomViewModel {
 
 export class RoomPresenter {
   presentRoom(session: RoomSession | null, status: RoomConnectionStatus): RoomViewModel {
-    if (!session || status === 'SYNCING') {
+    if (!session || status === "SYNCING") {
       return {
         isEmptyRoom: false,
         isLoadingSync: true,
         isConnectionLost: false,
-        inviteCode: session?.inviteCode ?? '------',
-        mode: session?.mode ?? 'MUSIC',
+        inviteCode: session?.inviteCode ?? "------",
+        mode: session?.mode ?? "MUSIC",
         showSongQueue: false,
-        playerTitle: 'Syncing clock with host...',
-        statusBannerText: 'Syncing clock with host... Matching everyone to the same moment.',
+        playerTitle: "Syncing clock with host...",
+        statusBannerText: "Syncing clock with host... Matching everyone to the same moment.",
       };
     }
 
     const isEmpty = session.currentMedia === null;
-    const isLost = status === 'CONNECTION_LOST';
+    const isLost = status === "CONNECTION_LOST";
 
     return {
       isEmptyRoom: isEmpty,
@@ -48,9 +48,9 @@ export class RoomPresenter {
       isConnectionLost: isLost,
       inviteCode: session.inviteCode,
       mode: session.mode,
-      showSongQueue: session.mode === 'MUSIC' && !isEmpty,
-      playerTitle: session.currentMedia?.title ?? 'THE ROOM IS READY',
-      statusBannerText: isLost ? 'Connection lost — Buffering from cache. Retrying...' : null,
+      showSongQueue: session.mode === "MUSIC" && !isEmpty,
+      playerTitle: session.currentMedia?.title ?? "THE ROOM IS READY",
+      statusBannerText: isLost ? "Connection lost — Buffering from cache. Retrying..." : null,
     };
   }
 
@@ -66,7 +66,7 @@ export class RoomPresenter {
         focusKeyboardImmediately: true,
       };
     }
-    if (preference === 'OPTION_B_AUTO_ROTATE_PORTRAIT') {
+    if (preference === "OPTION_B_AUTO_ROTATE_PORTRAIT") {
       return {
         shouldRotateToPortrait: true,
         showHorizontalOverlayHidingVideo: false,

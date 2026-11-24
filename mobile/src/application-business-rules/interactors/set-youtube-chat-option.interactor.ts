@@ -1,8 +1,8 @@
-import type { IAuthRepository } from '../repositories';
+import type { IAuthRepository } from "../repositories";
 import {
   SetYoutubeChatOptionUseCase,
   type SetYoutubeChatOptionInput,
-} from '../usecases/set-youtube-chat-option.usecase';
+} from "../usecases/set-youtube-chat-option.usecase";
 
 /** UC-11 Interactor: Persists Option A (hide video) or Option B (auto-rotate portrait). */
 export class SetYoutubeChatOptionInteractor implements SetYoutubeChatOptionUseCase {

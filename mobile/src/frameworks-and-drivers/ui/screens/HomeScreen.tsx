@@ -1,18 +1,15 @@
-import React, { useState } from 'react';
-import {
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import type { MediaItem, RoomSession } from '@enterprise/entities';
-import type { MediaDiscoveryResult } from '@application/repositories';
-import type { RoomController } from '@interface/controllers/room.controller';
+import React, { useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import type { RoomSession } from "@enterprise/entities";
+import type { RoomController } from "@interface/controllers/room.controller";
+import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
+import { SearchBar } from "../components/SearchBar";
+import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
 
 /**
- * Layer 4 (Frameworks & Drivers): Home / Feed screen supporting unified media search
- * (Top Result Hero Card + Songs & YouTube carousels) and joining by 6-char invite code.
+ * Layer 4 (Frameworks & Drivers): Feed screen supporting unified media discovery
+ * (Top Result Hero Card + horizontal Songs & YouTube carousels) and invite-code room join.
  */
 
 export interface HomeScreenProps {
@@ -20,134 +17,145 @@ export interface HomeScreenProps {
   onEnteredRoom: (session: RoomSession) => void;
 }
 
+function BrandWaveIcon(): React.JSX.Element {
+  return (
+    <View className="w-9 h-9 rounded-xl bg-[#7C3AED] items-center justify-center flex-row gap-[3px]">
+      <View className="w-[3px] h-2.5 rounded-full bg-white" />
+      <View className="w-[3px] h-4 rounded-full bg-white" />
+      <View className="w-[3px] h-3 rounded-full bg-white" />
+    </View>
+  );
+}
+
 export function HomeScreen({ controller, onEnteredRoom }: HomeScreenProps): React.JSX.Element {
-  const [searchQuery, setSearchQuery] = useState('');
-  const [inviteCode, setInviteCode] = useState('');
-  const [catalog, setCatalog] = useState<MediaDiscoveryResult | null>(null);
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  async function handleSearch(): Promise<void> {
-    try {
-      const results = await controller.searchCatalog(searchQuery);
-      setCatalog(results);
-      setStatusMessage(null);
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Unable to search media catalog.');
-    }
-  }
-
-  async function handlePlayAndCreateRoom(media: MediaItem): Promise<void> {
-    try {
-      const groupId = `grp_${Date.now()}`;
-      const session = await controller.playMediaAndCreateRoom(groupId, media);
-      onEnteredRoom(session);
-    } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Unable to start room.');
-    }
-  }
+  const [inviteCode, setInviteCode] = useState("");
+  const {
+    query,
+    submittedQuery,
+    catalog,
+    isLoading,
+    setIsLoading,
+    statusMessage,
+    setStatusMessage,
+    onQueryChange,
+    submitSearch,
+    clearSearch,
+    selectMediaAndStartRoom,
+  } = useMediaDiscovery(controller, onEnteredRoom);
 
   async function handleJoinByCode(): Promise<void> {
+    if (!inviteCode.trim()) {
+      setStatusMessage("Enter a 6-character invite code to join.");
+      return;
+    }
+    setIsLoading(true);
     try {
       const session = await controller.joinRoom(inviteCode);
+      setStatusMessage(null);
       onEnteredRoom(session);
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : 'Room not found or session ended.');
+      setStatusMessage(err instanceof Error ? err.message : "Room not found or session ended.");
+    } finally {
+      setIsLoading(false);
     }
-  }
-
-  function renderCarousel(title: string, items: MediaItem[]): React.JSX.Element {
-    return (
-      <View className="gap-2.5">
-        <Text className="text-base font-semibold text-white">{title}</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          {items.map((item) => (
-            <Pressable
-              key={item.id}
-              className="w-[170px] min-h-[110px] bg-[#1A1A24] rounded-xl p-3 mr-3 justify-between"
-              onPress={() => {
-                void handlePlayAndCreateRoom(item);
-              }}
-            >
-              <Text className="text-[11px] font-bold text-[#A78BFA]">{item.type}</Text>
-              <Text className="text-sm font-semibold text-white" numberOfLines={2}>
-                {item.title}
-              </Text>
-              <Text className="text-xs text-[#C4B5FD]">Play & Start Room</Text>
-            </Pressable>
-          ))}
-        </ScrollView>
-      </View>
-    );
   }
 
   return (
-    <ScrollView className="flex-1 bg-[#0F0F14]" contentContainerClassName="p-5 gap-4">
-      <Text className="text-[28px] font-bold text-white">ChillTogether</Text>
-      <Text className="text-sm text-[#A1A1B5]">Listen to music and watch videos in sync</Text>
-
-      <View className="flex-row gap-2.5 items-center">
-        <TextInput
-          className="flex-1 min-h-[44px] bg-[#1A1A24] text-white rounded-[10px] px-3.5"
-          placeholder="Search songs or YouTube videos..."
-          placeholderTextColor="#8B8B9E"
-          value={searchQuery}
-          onChangeText={setSearchQuery}
-        />
+    <ScrollView
+      className="flex-1 bg-[#0B0B12]"
+      contentContainerClassName="px-5 pt-3 pb-8 gap-5"
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Top App Bar */}
+      <View className="flex-row items-center justify-between">
+        <View className="flex-row items-center gap-2.5">
+          <BrandWaveIcon />
+          <Text className="text-[20px] font-bold text-white tracking-tight">ChillTogether</Text>
+        </View>
         <Pressable
-          className="min-w-[44px] min-h-[44px] px-4 rounded-[10px] bg-[#7C3AED] justify-center items-center"
-          onPress={() => {
-            void handleSearch();
-          }}
+          className="w-10 h-10 rounded-full bg-[#171724] items-center justify-center"
+          onPress={() => setStatusMessage("You are all caught up.")}
         >
-          <Text className="text-white font-semibold">Search</Text>
+          <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+          <View className="w-2 h-2 rounded-full bg-[#8B5CF6] absolute top-2 right-2" />
         </Pressable>
       </View>
 
-      <View className="flex-row gap-2.5 items-center">
-        <TextInput
-          className="flex-1 min-h-[44px] bg-[#1A1A24] text-white rounded-[10px] px-3.5"
-          placeholder="Enter 6-char invite code..."
-          placeholderTextColor="#8B8B9E"
-          autoCapitalize="characters"
-          maxLength={6}
-          value={inviteCode}
-          onChangeText={setInviteCode}
-        />
-        <Pressable
-          className="min-w-[44px] min-h-[44px] px-4 rounded-[10px] bg-[#2A2A3B] justify-center items-center"
-          onPress={() => {
-            void handleJoinByCode();
-          }}
-        >
-          <Text className="text-white font-semibold">Join</Text>
-        </Pressable>
+      {/* Hero Headline */}
+      <View className="gap-1.5 pt-1">
+        <Text className="text-[11px] font-bold tracking-[1.4px] text-[#A78BFA] uppercase">
+          LISTEN & WATCH IN SYNC
+        </Text>
+        <Text className="text-[31px] leading-[36px] font-extrabold text-white">
+          {"What's the vibe\ntonight?"}
+        </Text>
       </View>
 
-      {statusMessage ? <Text className="text-[#FBBF24] text-[13px]">{statusMessage}</Text> : null}
+      {/* Unified Search Input (debounced + keyboard Search submit) */}
+      <SearchBar
+        value={query}
+        onChangeText={onQueryChange}
+        onSubmit={() => submitSearch()}
+        onClear={clearSearch}
+      />
 
-      {catalog?.topResult ? (
-        <View className="bg-[#1B172B] rounded-[14px] p-4 gap-2.5">
-          <Text className="text-[11px] font-bold text-[#A78BFA]">TOP RESULT</Text>
-          <Text className="text-lg font-bold text-white">{catalog.topResult.title}</Text>
+      {/* Join With Invite Code Card */}
+      <View className="bg-[#161624] border border-[#242436] rounded-2xl p-4 gap-3">
+        <View className="flex-row items-center justify-between">
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="key-outline" size={14} color="#A78BFA" />
+            <Text className="text-[11px] font-bold tracking-[1.2px] text-[#A78BFA] uppercase">
+              JOIN WITH CODE
+            </Text>
+          </View>
+          <Text className="text-[11px] text-[#787890]">6-char Room Code</Text>
+        </View>
+        <View className="flex-row items-center gap-2.5">
+          <TextInput
+            className="flex-1 min-h-[46px] bg-[#0D0D15] border border-[#252538] text-white rounded-xl px-3.5 text-sm font-medium tracking-wider"
+            placeholder="e.g. CHILL1"
+            placeholderTextColor="#66667D"
+            autoCapitalize="characters"
+            maxLength={6}
+            returnKeyType="go"
+            value={inviteCode}
+            onChangeText={setInviteCode}
+            onSubmitEditing={() => {
+              void handleJoinByCode();
+            }}
+          />
           <Pressable
-            className="min-w-[44px] min-h-[44px] px-4 rounded-[10px] bg-[#7C3AED] justify-center items-center"
+            className="min-w-[84px] min-h-[46px] px-4 rounded-xl bg-[#7C3AED] flex-row justify-center items-center gap-1.5"
             onPress={() => {
-              if (catalog.topResult) {
-                void handlePlayAndCreateRoom(catalog.topResult);
-              }
+              void handleJoinByCode();
             }}
           >
-            <Text className="text-white font-semibold">Play & Create Room</Text>
+            <Text className="text-white font-bold text-sm">Join</Text>
+            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
           </Pressable>
+        </View>
+      </View>
+
+      {statusMessage ? (
+        <View className="bg-[#231D35] rounded-xl px-3.5 py-2.5">
+          <Text className="text-[#E9D5FF] text-[13px]">{statusMessage}</Text>
         </View>
       ) : null}
 
-      {catalog ? (
-        <>
-          {renderCarousel('Songs', catalog.songs)}
-          {renderCarousel('YouTube Videos', catalog.youtube)}
-        </>
+      {isLoading ? (
+        <View className="py-2 items-center justify-center">
+          <ActivityIndicator size="small" color="#8B5CF6" />
+        </View>
       ) : null}
+
+      <MediaDiscoverySections
+        catalog={catalog}
+        isSearchActive={submittedQuery.length > 0}
+        onSelectMedia={(media) => {
+          void selectMediaAndStartRoom(media);
+        }}
+      />
     </ScrollView>
   );
 }

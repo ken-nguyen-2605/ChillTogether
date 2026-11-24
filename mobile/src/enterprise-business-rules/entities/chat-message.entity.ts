@@ -2,8 +2,8 @@
  * Layer 1 (Enterprise Business Rules): Chronological group chat message entity.
  */
 
-export type ChatMessageType = 'TEXT' | 'SYSTEM' | 'REACTION';
-export type MessageSyncStatus = 'PENDING' | 'SENT' | 'FAILED';
+export type ChatMessageType = "TEXT" | "SYSTEM" | "REACTION";
+export type MessageSyncStatus = "PENDING" | "SENT" | "FAILED";
 
 export interface ChatMessageProps {
   id: string;
@@ -28,7 +28,7 @@ export class ChatMessage {
 
   constructor(props: ChatMessageProps) {
     if (!props.content.trim()) {
-      throw new Error('ChatMessage content cannot be empty.');
+      throw new Error("ChatMessage content cannot be empty.");
     }
     this.id = props.id;
     this.clientMessageId = props.clientMessageId;
@@ -37,6 +37,6 @@ export class ChatMessage {
     this.content = props.content.trim();
     this.msgType = props.msgType;
     this.createdAt = props.createdAt;
-    this.syncStatus = props.syncStatus ?? 'SENT';
+    this.syncStatus = props.syncStatus ?? "SENT";
   }
 }

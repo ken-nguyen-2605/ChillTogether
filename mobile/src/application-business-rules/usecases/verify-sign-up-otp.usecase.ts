@@ -1,5 +1,5 @@
-import type { AuthSessionResult } from '../repositories';
-import { UseCase } from './usecase';
+import type { AuthSessionResult } from "../repositories";
+import { UseCase } from "./usecase";
 
 export interface VerifySignUpOtpInput {
   email: string;
@@ -7,5 +7,4 @@ export interface VerifySignUpOtpInput {
 }
 
 /** UC-01: Verify the 6-digit email OTP and activate the user account. */
-export interface VerifySignUpOtpUseCase
-  extends UseCase<VerifySignUpOtpInput, AuthSessionResult> {}
+export type VerifySignUpOtpUseCase = UseCase<VerifySignUpOtpInput, AuthSessionResult>;

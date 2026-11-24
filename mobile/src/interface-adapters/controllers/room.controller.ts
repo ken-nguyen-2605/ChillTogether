@@ -5,8 +5,8 @@ import type {
   RoomMode,
   RoomSession,
   YoutubeLandscapeChatOption,
-} from '@enterprise/entities';
-import type { MediaDiscoveryResult } from '@application/repositories';
+} from "@enterprise/entities";
+import type { MediaDiscoveryResult } from "@application/repositories";
 import type {
   AddSongToQueueUseCase,
   AutoCreateRoomUseCase,
@@ -20,7 +20,7 @@ import type {
   SetYoutubeChatOptionUseCase,
   ShareInviteCodeUseCase,
   SyncPlayStateUseCase,
-} from '@application/usecases';
+} from "@application/usecases";
 
 /**
  * Layer 3 (Interface Adapters): Dispatches UI events from React Native screens
@@ -64,7 +64,7 @@ export class RoomController {
   togglePlayPause(groupId: string, shouldPlay: boolean, currentPositionMs: number): Promise<void> {
     return this.deps.syncPlayState.execute({
       groupId,
-      action: shouldPlay ? 'PLAY' : 'PAUSE',
+      action: shouldPlay ? "PLAY" : "PAUSE",
       targetPositionMs: currentPositionMs,
     });
   }
@@ -72,7 +72,7 @@ export class RoomController {
   seekTo(groupId: string, targetPositionMs: number): Promise<void> {
     return this.deps.syncPlayState.execute({
       groupId,
-      action: 'SEEK',
+      action: "SEEK",
       targetPositionMs,
     });
   }
@@ -86,7 +86,7 @@ export class RoomController {
   }
 
   sendChatMessage(groupId: string, content: string): Promise<ChatMessage> {
-    return this.deps.sendChatMessage.execute({ groupId, content, msgType: 'TEXT' });
+    return this.deps.sendChatMessage.execute({ groupId, content, msgType: "TEXT" });
   }
 
   loadChatHistory(groupId: string, limit?: number): Promise<ChatMessage[]> {

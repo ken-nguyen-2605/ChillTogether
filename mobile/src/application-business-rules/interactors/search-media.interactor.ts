@@ -1,5 +1,5 @@
-import type { IMediaRepository, MediaDiscoveryResult } from '../repositories';
-import { SearchMediaUseCase, type SearchMediaInput } from '../usecases/search-media.usecase';
+import type { IMediaRepository, MediaDiscoveryResult } from "../repositories";
+import { SearchMediaUseCase, type SearchMediaInput } from "../usecases/search-media.usecase";
 
 /** UC-03 Interactor: Queries unified Songs & YouTube catalog for Home discovery. */
 export class SearchMediaInteractor implements SearchMediaUseCase {

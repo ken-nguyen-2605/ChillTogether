@@ -1,6 +1,6 @@
-import React from 'react';
-import { Pressable, Text, View } from 'react-native';
-import type { RoomViewModel } from '@interface/presenters/room.presenter';
+import React from "react";
+import { Pressable, Text, View } from "react-native";
+import type { RoomViewModel } from "@interface/presenters/room.presenter";
 
 /**
  * Layer 4 (Frameworks & Drivers): Synchronized Room screen supporting Music split-view,
@@ -29,7 +29,9 @@ export function RoomScreen({
       <View className="flex-row justify-between items-center flex-wrap gap-2">
         <View>
           <Text className="text-[#A78BFA] text-[11px] font-bold">LIVE SYNC</Text>
-          <Text className="text-white text-base font-bold">Invite Code: {viewModel.inviteCode}</Text>
+          <Text className="text-white text-base font-bold">
+            Invite Code: {viewModel.inviteCode}
+          </Text>
         </View>
         <View className="flex-row gap-2">
           <Pressable
@@ -43,7 +45,7 @@ export function RoomScreen({
             onPress={onSwitchMode}
           >
             <Text className="text-white text-xs font-semibold">
-              {viewModel.mode === 'MUSIC' ? 'Switch to YouTube' : 'Switch to Music'}
+              {viewModel.mode === "MUSIC" ? "Switch to YouTube" : "Switch to Music"}
             </Text>
           </Pressable>
           <Pressable

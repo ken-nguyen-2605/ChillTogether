@@ -1,9 +1,9 @@
-import type { RoomSession } from '@enterprise/entities';
-import type { IRoomSyncRepository } from '../repositories';
+import type { RoomSession } from "@enterprise/entities";
+import type { IRoomSyncRepository } from "../repositories";
 import {
   AutoCreateRoomUseCase,
   type AutoCreateRoomInput,
-} from '../usecases/auto-create-room.usecase';
+} from "../usecases/auto-create-room.usecase";
 
 /** UC-03 / UC-04 Interactor: Auto-provisions a synchronized room when media playback starts. */
 export class AutoCreateRoomInteractor implements AutoCreateRoomUseCase {

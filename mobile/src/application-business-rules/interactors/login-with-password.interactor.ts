@@ -1,8 +1,8 @@
-import type { AuthSessionResult, IAuthRepository } from '../repositories';
+import type { AuthSessionResult, IAuthRepository } from "../repositories";
 import {
   LoginWithPasswordUseCase,
   type LoginWithPasswordInput,
-} from '../usecases/login-with-password.usecase';
+} from "../usecases/login-with-password.usecase";
 
 /** UC-02a Interactor: Authenticates user credentials via email and password. */
 export class LoginWithPasswordInteractor implements LoginWithPasswordUseCase {

@@ -1,8 +1,8 @@
-import type { IRoomSyncRepository } from '../repositories';
+import type { IRoomSyncRepository } from "../repositories";
 import {
   ChangeRoomTypeUseCase,
   type ChangeRoomTypeInput,
-} from '../usecases/change-room-type.usecase';
+} from "../usecases/change-room-type.usecase";
 
 /** UC-10 Interactor: Switches room mode (MUSIC <-> YOUTUBE) without disconnecting chat. */
 export class ChangeRoomTypeInteractor implements ChangeRoomTypeUseCase {

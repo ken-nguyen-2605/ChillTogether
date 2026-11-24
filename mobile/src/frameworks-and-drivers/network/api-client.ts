@@ -13,7 +13,7 @@ export interface ApiErrorPayload {
 export class ApiClient {
   private accessToken: string | null = null;
 
-  constructor(private readonly baseUrl: string = 'http://localhost:4000') {}
+  constructor(private readonly baseUrl: string = "http://localhost:4000") {}
 
   setAccessToken(token: string | null): void {
     this.accessToken = token;
@@ -21,7 +21,7 @@ export class ApiClient {
 
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
     const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
+      "Content-Type": "application/json",
       ...(init.headers as Record<string, string> | undefined),
     };
     if (this.accessToken) {

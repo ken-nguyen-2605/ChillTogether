@@ -1,5 +1,5 @@
-import type { QueueItem, RoomSession } from '@enterprise/entities';
-import { UseCase } from './usecase';
+import type { QueueItem, RoomSession } from "@enterprise/entities";
+import { UseCase } from "./usecase";
 
 export interface ReorderSongQueueInput {
   session: RoomSession;
@@ -8,5 +8,4 @@ export interface ReorderSongQueueInput {
 }
 
 /** UC-08: Reorder songs in the collaborative Music queue via drag-and-drop. */
-export interface ReorderSongQueueUseCase
-  extends UseCase<ReorderSongQueueInput, QueueItem[]> {}
+export type ReorderSongQueueUseCase = UseCase<ReorderSongQueueInput, QueueItem[]>;
