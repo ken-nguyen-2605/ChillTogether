@@ -1,3 +1,5 @@
+import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
+
 /**
  * Layer 4 (Frameworks & Drivers): HTTP/REST client talking to the unified Node.js server.
  */
@@ -8,6 +10,61 @@ export interface ApiErrorPayload {
     message: string;
     request_id: string;
   };
+}
+
+interface SourceCodeSpec {
+  getConstants?: () => { scriptURL?: string };
+  scriptURL?: string;
+}
+
+function getMetroHost(): string | null {
+  try {
+    const turboSourceCode = TurboModuleRegistry.get("SourceCode") as SourceCodeSpec | null;
+    const legacySourceCode = (NativeModules as { SourceCode?: SourceCodeSpec })?.SourceCode;
+    const scriptUrl =
+      turboSourceCode?.getConstants?.()?.scriptURL ??
+      turboSourceCode?.scriptURL ??
+      legacySourceCode?.getConstants?.()?.scriptURL ??
+      legacySourceCode?.scriptURL;
+
+    if (!scriptUrl) {
+      return null;
+    }
+
+    const match = /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(scriptUrl);
+    const host = match?.[1] ?? null;
+    if (!host || host === "localhost" || host === "127.0.0.1") {
+      return null;
+    }
+    return host;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * On physical devices running Expo Go, `localhost` points to the phone itself.
+ * When `configuredUrl` uses localhost/127.0.0.1, automatically replace its host
+ * with Metro's LAN IP (from SourceCode.scriptURL) or 10.0.2.2 on Android emulator.
+ */
+export function resolveApiBaseUrl(configuredUrl: string): string {
+  const trimmed = configuredUrl.trim().replace(/\/$/, "");
+  const match = /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.exec(trimmed);
+  if (!match) {
+    return trimmed;
+  }
+
+  const [, protocol, , port = "", path = ""] = match;
+  const metroHost = getMetroHost();
+  if (metroHost) {
+    return `${protocol}${metroHost}${port}${path}`;
+  }
+
+  if (Platform.OS === "android") {
+    return `${protocol}10.0.2.2${port}${path}`;
+  }
+
+  return trimmed;
 }
 
 export class ApiClient {
@@ -28,7 +85,15 @@ export class ApiClient {
       headers.Authorization = `Bearer ${this.accessToken}`;
     }
 
-    const response = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    let response: Response;
+    try {
+      response = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+    } catch {
+      throw new Error(
+        `Unable to connect to server (${this.baseUrl}). Ensure the backend is running and reachable on your Wi-Fi.`,
+      );
+    }
+
     const text = await response.text();
     const parsed = text ? (JSON.parse(text) as unknown) : {};
 

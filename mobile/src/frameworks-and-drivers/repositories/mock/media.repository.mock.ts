@@ -1,5 +1,6 @@
 import { MediaItem } from "@enterprise/entities";
 import type { IMediaRepository, MediaDiscoveryResult } from "@application/repositories";
+import { fetchYoutubeAutocomplete } from "../../network/youtube-suggest";
 
 /**
  * Layer 4 (Frameworks & Drivers): In-memory mock implementation of IMediaRepository
@@ -30,6 +31,14 @@ const MOCK_SONGS: MediaItem[] = [
     durationMs: 175_000,
     thumbnailUrl: "https://picsum.photos/seed/acoustic/300/300",
   }),
+  new MediaItem({
+    id: "song_4",
+    title: "Midnight Jazz & Vinyl Crackle",
+    type: "SONG",
+    streamUrl: "https://example.com/audio/midnight-jazz.mp3",
+    durationMs: 210_000,
+    thumbnailUrl: "https://picsum.photos/seed/jazzvinyl/300/300",
+  }),
 ];
 
 const MOCK_YOUTUBE: MediaItem[] = [
@@ -49,23 +58,67 @@ const MOCK_YOUTUBE: MediaItem[] = [
     durationMs: 3_600_000,
     thumbnailUrl: "https://picsum.photos/seed/jazz2/480/270",
   }),
+  new MediaItem({
+    id: "yt_3",
+    title: "Lofi Hip Hop Radio — Beats to Study/Relax To",
+    type: "YOUTUBE",
+    streamUrl: "https://www.youtube.com/watch?v=5qap5aO4i9A",
+    durationMs: 2_700_000,
+    thumbnailUrl: "https://picsum.photos/seed/lofiyt/480/270",
+  }),
 ];
 
 export class MockMediaRepository implements IMediaRepository {
   async searchUnifiedCatalog(query: string): Promise<MediaDiscoveryResult> {
     const normalized = query.trim().toLowerCase();
+    if (!normalized) {
+      return {
+        topResult: MOCK_SONGS[0] ?? MOCK_YOUTUBE[0] ?? null,
+        songs: MOCK_SONGS,
+        youtube: MOCK_YOUTUBE,
+      };
+    }
+
     const filterItems = (items: MediaItem[]): MediaItem[] =>
-      normalized ? items.filter((item) => item.title.toLowerCase().includes(normalized)) : items;
+      items.filter((item) => item.title.toLowerCase().includes(normalized));
 
     const songs = filterItems(MOCK_SONGS);
     const youtube = filterItems(MOCK_YOUTUBE);
-    const fallbackSongs = songs.length > 0 ? songs : MOCK_SONGS;
-    const fallbackYoutube = youtube.length > 0 ? youtube : MOCK_YOUTUBE;
+    const allMatches = [...songs, ...youtube];
+    const prefixMatch = allMatches.find((item) => item.title.toLowerCase().startsWith(normalized));
 
     return {
-      topResult: songs[0] ?? youtube[0] ?? MOCK_SONGS[0],
-      songs: fallbackSongs,
-      youtube: fallbackYoutube,
+      topResult: prefixMatch ?? songs[0] ?? youtube[0] ?? null,
+      songs,
+      youtube,
     };
+  }
+
+  async getSearchSuggestions(query: string): Promise<string[]> {
+    const normalized = query.trim().toLowerCase();
+    if (!normalized) {
+      return [];
+    }
+
+    const localMatches = [...MOCK_SONGS, ...MOCK_YOUTUBE]
+      .filter((item) => item.title.toLowerCase().includes(normalized))
+      .map((item) => item.title);
+
+    const remoteSuggestions = await fetchYoutubeAutocomplete(query, 8);
+    const seen = new Set<string>();
+    const merged: string[] = [];
+
+    for (const candidate of [...remoteSuggestions, ...localMatches]) {
+      const key = candidate.trim().toLowerCase();
+      if (key && !seen.has(key)) {
+        seen.add(key);
+        merged.push(candidate.trim());
+      }
+      if (merged.length >= 8) {
+        break;
+      }
+    }
+
+    return merged;
   }
 }

@@ -11,9 +11,12 @@ import type {
   AddSongToQueueUseCase,
   AutoCreateRoomUseCase,
   ChangeRoomTypeUseCase,
+  GetRecentSearchesUseCase,
+  GetSearchSuggestionsUseCase,
   GetYoutubeChatOptionUseCase,
   JoinRoomByCodeUseCase,
   LoadCachedChatHistoryUseCase,
+  RemoveRecentSearchUseCase,
   ReorderSongQueueUseCase,
   SearchMediaUseCase,
   SendChatMessageUseCase,
@@ -29,6 +32,9 @@ import type {
 
 export interface RoomControllerDeps {
   searchMedia: SearchMediaUseCase;
+  getSearchSuggestions: GetSearchSuggestionsUseCase;
+  getRecentSearches: GetRecentSearchesUseCase;
+  removeRecentSearch: RemoveRecentSearchUseCase;
   autoCreateRoom: AutoCreateRoomUseCase;
   shareInviteCode: ShareInviteCodeUseCase;
   joinByCode: JoinRoomByCodeUseCase;
@@ -47,6 +53,18 @@ export class RoomController {
 
   searchCatalog(query: string): Promise<MediaDiscoveryResult> {
     return this.deps.searchMedia.execute({ query });
+  }
+
+  getSearchSuggestions(query: string): Promise<string[]> {
+    return this.deps.getSearchSuggestions.execute({ query });
+  }
+
+  getRecentSearches(limit?: number): Promise<string[]> {
+    return this.deps.getRecentSearches.execute(limit ? { limit } : undefined);
+  }
+
+  removeRecentSearch(query: string): Promise<void> {
+    return this.deps.removeRecentSearch.execute({ query });
   }
 
   playMediaAndCreateRoom(groupId: string, selectedMedia: MediaItem): Promise<RoomSession> {

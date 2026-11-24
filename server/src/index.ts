@@ -14,6 +14,7 @@ import type {
   ErrorCode,
   ErrorEnvelope,
   MediaItemDto,
+  MediaSuggestionsResponse,
   PostMessageRequest,
   QueueAddPayload,
   QueueItemDto,
@@ -24,6 +25,7 @@ import type {
   StartSessionRequest,
   StateUpdatedPayload,
 } from './types/contracts.js';
+import { fetchYoutubeSuggestions, searchYoutubeVideos } from './services/youtube-proxy.js';
 
 dotenv.config();
 
@@ -71,7 +73,7 @@ const mediaCatalog: MediaItemDto[] = [
     stream_url: 'https://cdn.chilltogether.app/hls/m_987654321/master.m3u8',
     hls_url: 'https://cdn.chilltogether.app/hls/m_987654321/master.m3u8',
     duration_ms: 180000,
-    thumbnail_url: null,
+    thumbnail_url: 'https://picsum.photos/seed/lofi1/300/300',
   },
   {
     id: 'm_987654322',
@@ -80,7 +82,7 @@ const mediaCatalog: MediaItemDto[] = [
     stream_url: 'https://cdn.chilltogether.app/hls/m_987654322/master.m3u8',
     hls_url: 'https://cdn.chilltogether.app/hls/m_987654322/master.m3u8',
     duration_ms: 243000,
-    thumbnail_url: null,
+    thumbnail_url: 'https://picsum.photos/seed/citypop/300/300',
   },
   {
     id: 'yt_dQw4w9WgXcQ',
@@ -88,9 +90,13 @@ const mediaCatalog: MediaItemDto[] = [
     type: 'YOUTUBE',
     stream_url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
     duration_ms: 212000,
-    thumbnail_url: null,
+    thumbnail_url: 'https://picsum.photos/seed/synth1/480/270',
   },
 ];
+
+const mediaRegistryById = new Map<string, MediaItemDto>(
+  mediaCatalog.map((item) => [item.id, item]),
+);
 
 function createErrorEnvelope(code: ErrorCode, message: string): ErrorEnvelope {
   return {
@@ -134,6 +140,11 @@ interface AuthenticatedRequest extends Request {
 function requireBearerAuth(req: AuthenticatedRequest, res: Response, next: NextFunction): void {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) {
+    if (process.env.ALLOW_DEV_GUEST_AUTH === 'true') {
+      req.userId = 'usr_dev_guest';
+      next();
+      return;
+    }
     sendError(res, 401, 'TOKEN_EXPIRED', 'Missing or invalid bearer token.');
     return;
   }
@@ -277,30 +288,89 @@ app.post('/api/v1/auth/token', (req: Request, res: Response) => {
 });
 
 /** UC-03: Unified media catalog search returning Top Result Hero Card + Songs/YouTube carousels. */
-app.get('/api/v1/media', requireBearerAuth, (req: Request, res: Response) => {
-  const query = String(req.query.query ?? '').trim().toLowerCase();
+app.get('/api/v1/media', requireBearerAuth, async (req: Request, res: Response) => {
+  const rawQuery = String(req.query.query ?? '').trim();
+  const query = rawQuery.toLowerCase();
   const typeFilter = String(req.query.type ?? '').trim().toUpperCase();
-  const filtered = mediaCatalog.filter((item) => {
+
+  const localFiltered = mediaCatalog.filter((item) => {
     const matchesQuery = !query || item.title.toLowerCase().includes(query);
     const matchesType = !typeFilter || item.type === typeFilter;
     return matchesQuery && matchesType;
   });
-  const songs = filtered.filter((item) => item.type === 'SONG' || item.type === 'AUDIO');
-  const youtube = filtered.filter((item) => item.type === 'YOUTUBE' || item.type === 'VIDEO');
+
+  const songs = localFiltered.filter((item) => item.type === 'SONG' || item.type === 'AUDIO');
+  const localYoutube = localFiltered.filter(
+    (item) => item.type === 'YOUTUBE' || item.type === 'VIDEO',
+  );
+
+  const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim() ?? '';
+  let liveYoutube: MediaItemDto[] = [];
+  if (rawQuery && youtubeApiKey && typeFilter !== 'SONG' && typeFilter !== 'AUDIO') {
+    liveYoutube = await searchYoutubeVideos(rawQuery, youtubeApiKey);
+    for (const item of liveYoutube) {
+      mediaRegistryById.set(item.id, item);
+    }
+  }
+
+  const seenYoutubeIds = new Set(liveYoutube.map((item) => item.id));
+  const youtube = [...liveYoutube, ...localYoutube.filter((item) => !seenYoutubeIds.has(item.id))];
+  const items = [...songs, ...youtube];
+
+  const prefixMatch = query
+    ? items.find((item) => item.title.toLowerCase().startsWith(query))
+    : undefined;
+  const topResult = prefixMatch ?? songs[0] ?? youtube[0] ?? null;
+
   res.json({
-    top_result: filtered[0] ?? null,
+    top_result: topResult,
     songs,
     youtube,
-    items: filtered,
+    items,
     next_page: null,
   });
+});
+
+/** UC-03: YouTube-style search autocomplete suggestions combining catalog + YouTube suggest proxy. */
+app.get('/api/v1/media/suggestions', requireBearerAuth, async (req: Request, res: Response) => {
+  const rawQuery = String(req.query.query ?? '').trim();
+  if (!rawQuery) {
+    const emptyPayload: MediaSuggestionsResponse = { query: '', suggestions: [] };
+    res.json(emptyPayload);
+    return;
+  }
+
+  const normalized = rawQuery.toLowerCase();
+  const localSuggestions = mediaCatalog
+    .filter((item) => item.title.toLowerCase().includes(normalized))
+    .map((item) => item.title);
+  const remoteSuggestions = await fetchYoutubeSuggestions(rawQuery, 8);
+
+  const seen = new Set<string>();
+  const merged: string[] = [];
+  for (const candidate of [...remoteSuggestions, ...localSuggestions]) {
+    const key = candidate.trim().toLowerCase();
+    if (key && !seen.has(key)) {
+      seen.add(key);
+      merged.push(candidate.trim());
+    }
+    if (merged.length >= 8) {
+      break;
+    }
+  }
+
+  const payload: MediaSuggestionsResponse = {
+    query: rawQuery,
+    suggestions: merged,
+  };
+  res.json(payload);
 });
 
 /** UC-03/UC-04: Start a synchronized Music or Watch Party session and auto-provision invite code. */
 app.post('/api/v1/groups/:id/session/start', requireBearerAuth, (req: AuthenticatedRequest, res: Response) => {
   const groupId = String(req.params.id);
   const body = req.body as StartSessionRequest;
-  const media = mediaCatalog.find((m) => m.id === body.media_id);
+  const media = mediaRegistryById.get(body.media_id);
   if (!media) {
     sendError(res, 400, 'INVALID_MEDIA_ID', 'Requested media_id was not found in authorized catalog.');
     return;
@@ -321,6 +391,7 @@ app.post('/api/v1/groups/:id/session/start', requireBearerAuth, (req: Authentica
     session_id: room.sessionId,
     group_id: room.groupId,
     invite_code: room.inviteCode,
+    host_user_id: room.hostUserId,
     session_type: room.sessionType,
     current_media: room.currentMedia,
     sync_state: {
@@ -328,6 +399,7 @@ app.post('/api/v1/groups/:id/session/start', requireBearerAuth, (req: Authentica
       playback_position_ms: room.playbackPositionMs,
       server_timestamp_ms: Date.now(),
     },
+    active_participant_count: 1,
     queue: room.queue,
   });
 });

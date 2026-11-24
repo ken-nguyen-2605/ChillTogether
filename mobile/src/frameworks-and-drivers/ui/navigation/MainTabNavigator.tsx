@@ -10,7 +10,7 @@ import { ProfileScreen } from "../screens/ProfileScreen";
 
 export type MainTabParamList = {
   Feed: undefined;
-  Search: undefined;
+  Search: { initialQuery?: string; submitId?: number } | undefined;
   Library: undefined;
   Profile: undefined;
 };
@@ -67,10 +67,25 @@ export function MainTabNavigator({
       })}
     >
       <Tab.Screen name="Feed">
-        {() => <HomeScreen controller={controller} onEnteredRoom={onEnteredRoom} />}
+        {({ navigation }) => (
+          <HomeScreen
+            controller={controller}
+            onEnteredRoom={onEnteredRoom}
+            onSubmitSearch={(query) =>
+              navigation.navigate("Search", { initialQuery: query, submitId: Date.now() })
+            }
+          />
+        )}
       </Tab.Screen>
       <Tab.Screen name="Search">
-        {() => <SearchScreen controller={controller} onEnteredRoom={onEnteredRoom} />}
+        {({ route }) => (
+          <SearchScreen
+            controller={controller}
+            onEnteredRoom={onEnteredRoom}
+            initialQuery={route.params?.initialQuery}
+            submitId={route.params?.submitId}
+          />
+        )}
       </Tab.Screen>
       <Tab.Screen name="Library">
         {({ navigation }) => <LibraryScreen onBrowseFeed={() => navigation.navigate("Feed")} />}

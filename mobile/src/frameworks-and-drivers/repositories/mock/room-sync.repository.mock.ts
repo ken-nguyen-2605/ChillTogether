@@ -5,11 +5,23 @@ import type { IRoomSyncRepository, PlaybackControlInput } from "@application/rep
  * Layer 4 (Frameworks & Drivers): In-memory mock implementation of IRoomSyncRepository
  * simulating room creation, invite code joining, playback sync, and mode switching.
  */
+function generateMockInviteCode(): string {
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 6; i += 1) {
+    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return code;
+}
+
 export class MockRoomSyncRepository implements IRoomSyncRepository {
   private readonly sessionsByCode = new Map<string, RoomSession>();
 
   async createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession> {
-    const inviteCode = "CHILL1";
+    let inviteCode = generateMockInviteCode();
+    while (this.sessionsByCode.has(inviteCode)) {
+      inviteCode = generateMockInviteCode();
+    }
     const session = new RoomSession({
       sessionId: `sess_${Date.now()}`,
       groupId,

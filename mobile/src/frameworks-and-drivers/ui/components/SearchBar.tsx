@@ -7,6 +7,9 @@ export interface SearchBarProps {
   onChangeText: (text: string) => void;
   onSubmit: () => void;
   onClear: () => void;
+  onFocus?: () => void;
+  onBlur?: () => void;
+  inputRef?: React.RefObject<React.ComponentRef<typeof TextInput> | null>;
   placeholder?: string;
   autoFocus?: boolean;
 }
@@ -19,6 +22,9 @@ export function SearchBar({
   onChangeText,
   onSubmit,
   onClear,
+  onFocus,
+  onBlur,
+  inputRef,
   placeholder = "Search songs or YouTube videos...",
   autoFocus = false,
 }: SearchBarProps): React.JSX.Element {
@@ -26,13 +32,17 @@ export function SearchBar({
     <View className="flex-row items-center bg-[#171724] rounded-2xl px-3.5 py-1.5 gap-2.5">
       <Ionicons name="search" size={18} color="#8B5CF6" />
       <TextInput
+        ref={inputRef}
         className="flex-1 min-h-[42px] text-white text-sm"
         placeholder={placeholder}
         placeholderTextColor="#6E6E85"
         autoFocus={autoFocus}
         autoCorrect={false}
+        returnKeyType="search"
         value={value}
         onChangeText={onChangeText}
+        onFocus={onFocus}
+        onBlur={onBlur}
         onSubmitEditing={onSubmit}
       />
       {value.length > 0 ? (

@@ -24,6 +24,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
       }),
     });
     const session = mapSessionDtoToEntity(dto);
+    this.socket.connect(session.hostUserId);
     await this.socket.emitWithAck("room:join", { group_id: session.groupId });
     return session;
   }
@@ -34,6 +35,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
       body: JSON.stringify({ invite_code: inviteCode }),
     });
     const session = mapSessionDtoToEntity(dto);
+    this.socket.connect(session.hostUserId);
     await this.socket.emitWithAck("room:join", {
       group_id: session.groupId,
       invite_code: session.inviteCode,
