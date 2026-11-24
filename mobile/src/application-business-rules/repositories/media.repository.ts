@@ -1,4 +1,4 @@
-import type { MediaItem } from '@enterprise/entities';
+import type { MediaItem } from "@enterprise/entities";
 
 /**
  * Layer 2 (Application Business Rules): Media discovery repository contract and catalog result.

@@ -1,4 +1,4 @@
-import type { User, YoutubeLandscapeChatOption } from '@enterprise/entities';
+import type { User, YoutubeLandscapeChatOption } from "@enterprise/entities";
 
 /**
  * Layer 2 (Application Business Rules): Authentication repository contract and session DTO.

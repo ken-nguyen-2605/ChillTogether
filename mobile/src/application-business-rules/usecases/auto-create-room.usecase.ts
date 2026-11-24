@@ -1,5 +1,5 @@
-import type { MediaItem, RoomSession } from '@enterprise/entities';
-import { UseCase } from './usecase';
+import type { MediaItem, RoomSession } from "@enterprise/entities";
+import { UseCase } from "./usecase";
 
 export interface AutoCreateRoomInput {
   groupId: string;
@@ -7,4 +7,4 @@ export interface AutoCreateRoomInput {
 }
 
 /** UC-03 / UC-04: Play selected media and automatically provision a synchronized room. */
-export interface AutoCreateRoomUseCase extends UseCase<AutoCreateRoomInput, RoomSession> {}
+export type AutoCreateRoomUseCase = UseCase<AutoCreateRoomInput, RoomSession>;

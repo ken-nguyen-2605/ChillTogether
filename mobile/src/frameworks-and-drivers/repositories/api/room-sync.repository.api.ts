@@ -1,8 +1,8 @@
-import type { MediaItem, RoomMode, RoomSession } from '@enterprise/entities';
-import type { IRoomSyncRepository, PlaybackControlInput } from '@application/repositories';
-import { mapSessionDtoToEntity, type RawSessionDto } from '@interface/mappers/dto-mappers';
-import { ApiClient } from '../../network/api-client';
-import { SocketManager } from '../../network/socket-manager';
+import type { MediaItem, RoomMode, RoomSession } from "@enterprise/entities";
+import type { IRoomSyncRepository, PlaybackControlInput } from "@application/repositories";
+import { mapSessionDtoToEntity, type RawSessionDto } from "@interface/mappers/dto-mappers";
+import { ApiClient } from "../../network/api-client";
+import { SocketManager } from "../../network/socket-manager";
 
 /**
  * Layer 4 (Frameworks & Drivers): API + Socket.IO implementation of IRoomSyncRepository.
@@ -15,26 +15,26 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
 
   async createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession> {
     const dto = await this.api.request<RawSessionDto>(`/api/v1/groups/${groupId}/session/start`, {
-      method: 'POST',
+      method: "POST",
       body: JSON.stringify({
         media_id: media.id,
-        session_type: media.type === 'YOUTUBE' ? 'YOUTUBE' : 'MUSIC',
+        session_type: media.type === "YOUTUBE" ? "YOUTUBE" : "MUSIC",
         initial_position_ms: 0,
-        permission_mode: 'HOST_ONLY',
+        permission_mode: "HOST_ONLY",
       }),
     });
     const session = mapSessionDtoToEntity(dto);
-    await this.socket.emitWithAck('room:join', { group_id: session.groupId });
+    await this.socket.emitWithAck("room:join", { group_id: session.groupId });
     return session;
   }
 
   async joinRoomByInviteCode(inviteCode: string): Promise<RoomSession> {
-    const dto = await this.api.request<RawSessionDto>('/api/v1/rooms/join', {
-      method: 'POST',
+    const dto = await this.api.request<RawSessionDto>("/api/v1/rooms/join", {
+      method: "POST",
       body: JSON.stringify({ invite_code: inviteCode }),
     });
     const session = mapSessionDtoToEntity(dto);
-    await this.socket.emitWithAck('room:join', {
+    await this.socket.emitWithAck("room:join", {
       group_id: session.groupId,
       invite_code: session.inviteCode,
     });
@@ -42,7 +42,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
   }
 
   async emitPlaybackControl(input: PlaybackControlInput): Promise<void> {
-    await this.socket.emitWithAck('session:control_action', {
+    await this.socket.emitWithAck("session:control_action", {
       group_id: input.groupId,
       action: input.action,
       target_position_ms: input.targetPositionMs,
@@ -51,7 +51,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
   }
 
   async switchRoomMode(groupId: string, targetMode: RoomMode): Promise<void> {
-    await this.socket.emitWithAck('room:mode_switch', {
+    await this.socket.emitWithAck("room:mode_switch", {
       group_id: groupId,
       target_mode: targetMode,
     });

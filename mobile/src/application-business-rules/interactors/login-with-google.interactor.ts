@@ -1,8 +1,8 @@
-import type { AuthSessionResult, IAuthRepository } from '../repositories';
+import type { AuthSessionResult, IAuthRepository } from "../repositories";
 import {
   LoginWithGoogleUseCase,
   type LoginWithGoogleInput,
-} from '../usecases/login-with-google.usecase';
+} from "../usecases/login-with-google.usecase";
 
 /** UC-02b Interactor: Exchanges a Google OAuth 2.0 token for an app session. */
 export class LoginWithGoogleInteractor implements LoginWithGoogleUseCase {

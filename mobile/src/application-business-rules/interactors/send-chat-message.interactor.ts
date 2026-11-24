@@ -1,9 +1,9 @@
-import type { ChatMessage } from '@enterprise/entities';
-import type { IChatRepository } from '../repositories';
+import type { ChatMessage } from "@enterprise/entities";
+import type { IChatRepository } from "../repositories";
 import {
   SendChatMessageUseCase,
   type SendChatMessageInput,
-} from '../usecases/send-chat-message.usecase';
+} from "../usecases/send-chat-message.usecase";
 
 /** UC-09 Interactor: Sends a live room chat message with idempotent retry support. */
 export class SendChatMessageInteractor implements SendChatMessageUseCase {
@@ -12,12 +12,8 @@ export class SendChatMessageInteractor implements SendChatMessageUseCase {
   async execute(input: SendChatMessageInput): Promise<ChatMessage> {
     // TODO(UC-09): Queue PENDING message in SQLite when offline and flush on reconnect.
     if (!input.content.trim()) {
-      throw new Error('Message content cannot be empty.');
+      throw new Error("Message content cannot be empty.");
     }
-    return this.chatRepo.sendMessage(
-      input.groupId,
-      input.content.trim(),
-      input.msgType ?? 'TEXT',
-    );
+    return this.chatRepo.sendMessage(input.groupId, input.content.trim(), input.msgType ?? "TEXT");
   }
 }

@@ -1,5 +1,5 @@
-import { MediaItem, RoomSession, type RoomMode } from '@enterprise/entities';
-import type { IRoomSyncRepository, PlaybackControlInput } from '@application/repositories';
+import { MediaItem, RoomSession, type RoomMode } from "@enterprise/entities";
+import type { IRoomSyncRepository, PlaybackControlInput } from "@application/repositories";
 
 /**
  * Layer 4 (Frameworks & Drivers): In-memory mock implementation of IRoomSyncRepository
@@ -9,13 +9,13 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
   private readonly sessionsByCode = new Map<string, RoomSession>();
 
   async createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession> {
-    const inviteCode = 'CHILL1';
+    const inviteCode = "CHILL1";
     const session = new RoomSession({
       sessionId: `sess_${Date.now()}`,
       groupId,
       inviteCode,
-      hostUserId: 'user_mock_1',
-      mode: media.type === 'YOUTUBE' ? 'YOUTUBE' : 'MUSIC',
+      hostUserId: "user_mock_1",
+      mode: media.type === "YOUTUBE" ? "YOUTUBE" : "MUSIC",
       currentMedia: media,
       isPlaying: true,
       playbackPositionMs: 0,
@@ -37,15 +37,15 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
       sessionId: `sess_${Date.now()}`,
       groupId: `grp_${normalized}`,
       inviteCode: normalized,
-      hostUserId: 'user_mock_host',
-      mode: 'MUSIC',
+      hostUserId: "user_mock_host",
+      mode: "MUSIC",
       currentMedia: new MediaItem({
-        id: 'song_mock_joined',
-        title: 'Lofi Midnight Study Beats',
-        type: 'SONG',
-        streamUrl: 'https://example.com/audio/lofi-midnight.mp3',
+        id: "song_mock_joined",
+        title: "Lofi Midnight Study Beats",
+        type: "SONG",
+        streamUrl: "https://example.com/audio/lofi-midnight.mp3",
         durationMs: 198_000,
-        thumbnailUrl: 'https://picsum.photos/seed/lofi1/300/300',
+        thumbnailUrl: "https://picsum.photos/seed/lofi1/300/300",
       }),
       isPlaying: true,
       playbackPositionMs: 15_000,

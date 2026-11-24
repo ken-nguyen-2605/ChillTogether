@@ -1,5 +1,5 @@
-import { QueueItem } from '@enterprise/entities';
-import type { ISongQueueRepository } from '@application/repositories';
+import { QueueItem } from "@enterprise/entities";
+import type { ISongQueueRepository } from "@application/repositories";
 
 /**
  * Layer 4 (Frameworks & Drivers): In-memory mock implementation of ISongQueueRepository
@@ -15,7 +15,7 @@ export class MockSongQueueRepository implements ISongQueueRepository {
       groupId,
       mediaId,
       title: `Queued Track (${mediaId})`,
-      requesterId: 'user_mock_1',
+      requesterId: "user_mock_1",
       position: current.length,
     });
     const updated = [...current, nextItem];
@@ -25,12 +25,7 @@ export class MockSongQueueRepository implements ISongQueueRepository {
 
   async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItem[]> {
     const current = [...this.getOrSeedQueue(groupId)];
-    if (
-      fromIndex < 0 ||
-      fromIndex >= current.length ||
-      toIndex < 0 ||
-      toIndex >= current.length
-    ) {
+    if (fromIndex < 0 || fromIndex >= current.length || toIndex < 0 || toIndex >= current.length) {
       return current;
     }
     const [moved] = current.splice(fromIndex, 1);
@@ -57,19 +52,19 @@ export class MockSongQueueRepository implements ISongQueueRepository {
     }
     const seeded = [
       new QueueItem({
-        id: 'q_seed_1',
+        id: "q_seed_1",
         groupId,
-        mediaId: 'song_2',
-        title: 'City Pop Sunset Drive',
-        requesterId: 'user_mock_1',
+        mediaId: "song_2",
+        title: "City Pop Sunset Drive",
+        requesterId: "user_mock_1",
         position: 0,
       }),
       new QueueItem({
-        id: 'q_seed_2',
+        id: "q_seed_2",
         groupId,
-        mediaId: 'song_3',
-        title: 'Acoustic Rainy Cafe',
-        requesterId: 'user_mock_2',
+        mediaId: "song_3",
+        title: "Acoustic Rainy Cafe",
+        requesterId: "user_mock_2",
         position: 1,
       }),
     ];

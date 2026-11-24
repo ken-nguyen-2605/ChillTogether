@@ -7,7 +7,7 @@ import {
   type ChatMessageType,
   type MediaType,
   type RoomMode,
-} from '@enterprise/entities';
+} from "@enterprise/entities";
 
 /**
  * Layer 3 (Interface Adapters): DTO and SQLite persistence mappers converting
@@ -66,11 +66,11 @@ export interface RawMessageDto {
 }
 
 function normalizeMediaType(rawType: string): MediaType {
-  return rawType === 'YOUTUBE' || rawType === 'VIDEO' ? 'YOUTUBE' : 'SONG';
+  return rawType === "YOUTUBE" || rawType === "VIDEO" ? "YOUTUBE" : "SONG";
 }
 
 function normalizeRoomMode(rawMode: string): RoomMode {
-  return rawMode === 'YOUTUBE' || rawMode === 'WATCH_PARTY' ? 'YOUTUBE' : 'MUSIC';
+  return rawMode === "YOUTUBE" || rawMode === "WATCH_PARTY" ? "YOUTUBE" : "MUSIC";
 }
 
 export function mapUserDtoToEntity(dto: RawUserDto): User {
@@ -110,7 +110,7 @@ export function mapSessionDtoToEntity(dto: RawSessionDto): RoomSession {
     sessionId: dto.session_id,
     groupId: dto.group_id,
     inviteCode: dto.invite_code,
-    hostUserId: dto.host_user_id ?? 'host_unknown',
+    hostUserId: dto.host_user_id ?? "host_unknown",
     mode: normalizeRoomMode(dto.session_type),
     currentMedia: dto.current_media ? mapMediaDtoToEntity(dto.current_media) : null,
     isPlaying: dto.sync_state.is_playing,
@@ -122,7 +122,7 @@ export function mapSessionDtoToEntity(dto: RawSessionDto): RoomSession {
 
 export function mapMessageDtoToEntity(dto: RawMessageDto): ChatMessage {
   const msgType: ChatMessageType =
-    dto.msg_type === 'SYSTEM' || dto.msg_type === 'REACTION' ? dto.msg_type : 'TEXT';
+    dto.msg_type === "SYSTEM" || dto.msg_type === "REACTION" ? dto.msg_type : "TEXT";
   return new ChatMessage({
     id: dto.id,
     clientMessageId: dto.client_message_id ?? dto.id,

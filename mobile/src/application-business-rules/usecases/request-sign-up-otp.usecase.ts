@@ -1,4 +1,4 @@
-import { UseCase } from './usecase';
+import { UseCase } from "./usecase";
 
 export interface RequestSignUpOtpInput {
   email: string;
@@ -7,4 +7,4 @@ export interface RequestSignUpOtpInput {
 }
 
 /** UC-01: Request a 6-digit email OTP to initiate account registration. */
-export interface RequestSignUpOtpUseCase extends UseCase<RequestSignUpOtpInput, void> {}
+export type RequestSignUpOtpUseCase = UseCase<RequestSignUpOtpInput, void>;

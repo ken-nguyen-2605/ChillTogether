@@ -1,6 +1,6 @@
-import type { IMediaRepository, MediaDiscoveryResult } from '@application/repositories';
-import { mapMediaDtoToEntity, type RawMediaDto } from '@interface/mappers/dto-mappers';
-import { ApiClient } from '../../network/api-client';
+import type { IMediaRepository, MediaDiscoveryResult } from "@application/repositories";
+import { mapMediaDtoToEntity, type RawMediaDto } from "@interface/mappers/dto-mappers";
+import { ApiClient } from "../../network/api-client";
 
 /**
  * Layer 4 (Frameworks & Drivers): API-backed implementation of IMediaRepository.

@@ -1,5 +1,5 @@
-import type { MediaItem, QueueItem, RoomSession } from '@enterprise/entities';
-import { UseCase } from './usecase';
+import type { MediaItem, QueueItem, RoomSession } from "@enterprise/entities";
+import { UseCase } from "./usecase";
 
 export interface AddSongToQueueInput {
   session: RoomSession;
@@ -7,4 +7,4 @@ export interface AddSongToQueueInput {
 }
 
 /** UC-07: Append a song to the collaborative Music queue (Music mode only). */
-export interface AddSongToQueueUseCase extends UseCase<AddSongToQueueInput, QueueItem[]> {}
+export type AddSongToQueueUseCase = UseCase<AddSongToQueueInput, QueueItem[]>;

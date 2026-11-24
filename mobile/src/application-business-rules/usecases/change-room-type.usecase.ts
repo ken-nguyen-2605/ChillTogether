@@ -1,5 +1,5 @@
-import type { RoomMode } from '@enterprise/entities';
-import { UseCase } from './usecase';
+import type { RoomMode } from "@enterprise/entities";
+import { UseCase } from "./usecase";
 
 export interface ChangeRoomTypeInput {
   groupId: string;
@@ -7,4 +7,4 @@ export interface ChangeRoomTypeInput {
 }
 
 /** UC-10: Switch active room mode between MUSIC and YOUTUBE. */
-export interface ChangeRoomTypeUseCase extends UseCase<ChangeRoomTypeInput, void> {}
+export type ChangeRoomTypeUseCase = UseCase<ChangeRoomTypeInput, void>;

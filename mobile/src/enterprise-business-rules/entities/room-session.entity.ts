@@ -1,11 +1,11 @@
-import type { MediaItem } from './media-item.entity';
+import type { MediaItem } from "./media-item.entity";
 
 /**
  * Layer 1 (Enterprise Business Rules): RoomSession invariants covering
  * 6-character alphanumeric invite codes, room mode, persistence, and sync drift bounds.
  */
 
-export type RoomMode = 'MUSIC' | 'YOUTUBE';
+export type RoomMode = "MUSIC" | "YOUTUBE";
 
 export const INVITE_CODE_PATTERN = /^[A-Z0-9]{6}$/;
 export const MAX_SYNC_DRIFT_MS = 500;
@@ -39,10 +39,10 @@ export class RoomSession {
   constructor(props: RoomSessionProps) {
     const normalizedCode = props.inviteCode.trim().toUpperCase();
     if (!INVITE_CODE_PATTERN.test(normalizedCode)) {
-      throw new Error('Room inviteCode must be a 6-character alphanumeric string.');
+      throw new Error("Room inviteCode must be a 6-character alphanumeric string.");
     }
     if (props.playbackPositionMs < 0) {
-      throw new Error('playbackPositionMs must be non-negative.');
+      throw new Error("playbackPositionMs must be non-negative.");
     }
     this.sessionId = props.sessionId;
     this.groupId = props.groupId;
@@ -63,7 +63,9 @@ export class RoomSession {
 
   /** Determines whether local playback drift exceeds the synchronization threshold. */
   public needsDriftCorrection(localPositionMs: number, clockOffsetMs = 0): boolean {
-    const elapsedMs = this.isPlaying ? Math.max(0, Date.now() + clockOffsetMs - this.serverTimestampMs) : 0;
+    const elapsedMs = this.isPlaying
+      ? Math.max(0, Date.now() + clockOffsetMs - this.serverTimestampMs)
+      : 0;
     const expectedPositionMs = this.playbackPositionMs + elapsedMs;
     return Math.abs(expectedPositionMs - localPositionMs) > DRIFT_CORRECTION_THRESHOLD_MS;
   }

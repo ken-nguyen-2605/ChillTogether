@@ -1,9 +1,9 @@
-import type { ChatMessage } from '@enterprise/entities';
-import type { IChatRepository } from '../repositories';
+import type { ChatMessage } from "@enterprise/entities";
+import type { IChatRepository } from "../repositories";
 import {
   LoadCachedChatHistoryUseCase,
   type LoadCachedChatHistoryInput,
-} from '../usecases/load-cached-chat-history.usecase';
+} from "../usecases/load-cached-chat-history.usecase";
 
 /** UC-09 Interactor: Loads up to 100 cached messages per group for offline/cold start. */
 export class LoadCachedChatHistoryInteractor implements LoadCachedChatHistoryUseCase {

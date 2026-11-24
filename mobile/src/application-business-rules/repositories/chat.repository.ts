@@ -1,4 +1,4 @@
-import type { ChatMessage, ChatMessageType } from '@enterprise/entities';
+import type { ChatMessage, ChatMessageType } from "@enterprise/entities";
 
 /**
  * Layer 2 (Application Business Rules): Room chat repository contract.

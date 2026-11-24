@@ -1,8 +1,8 @@
-import type { IAuthRepository } from '../repositories';
+import type { IAuthRepository } from "../repositories";
 import {
   RequestSignUpOtpUseCase,
   type RequestSignUpOtpInput,
-} from '../usecases/request-sign-up-otp.usecase';
+} from "../usecases/request-sign-up-otp.usecase";
 
 /** UC-01 Interactor: Requests a 6-digit verification OTP for email sign-up. */
 export class RequestSignUpOtpInteractor implements RequestSignUpOtpUseCase {

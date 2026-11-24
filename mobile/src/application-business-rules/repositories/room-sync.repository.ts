@@ -1,4 +1,4 @@
-import type { MediaItem, RoomMode, RoomSession } from '@enterprise/entities';
+import type { MediaItem, RoomMode, RoomSession } from "@enterprise/entities";
 
 /**
  * Layer 2 (Application Business Rules): Room synchronization repository contract and playback input.
@@ -6,7 +6,7 @@ import type { MediaItem, RoomMode, RoomSession } from '@enterprise/entities';
 
 export interface PlaybackControlInput {
   groupId: string;
-  action: 'PLAY' | 'PAUSE' | 'SEEK';
+  action: "PLAY" | "PAUSE" | "SEEK";
   targetPositionMs: number;
 }
 
