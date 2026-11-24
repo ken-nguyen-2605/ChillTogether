@@ -1,0 +1,8 @@
+name: chilltogether-server
+description: Serverless AWS infrastructure (DynamoDB, Lambda, API Gateway HTTP & WebSocket) for ChillTogether
+runtime:
+  name: nodejs
+  options:
+    packagemanager: pnpm
+    typescript: true
+main: index.ts

@@ -1,0 +1,107 @@
+import type {
+  APIGatewayProxyResultV2,
+  APIGatewayProxyWebsocketEventV2,
+} from 'aws-lambda';
+import type {
+  ChatSendPayload,
+  ControlActionPayload,
+  QueueAddPayload,
+  QueueReorderPayload,
+  RoomJoinPayload,
+  RoomModeSwitchPayload,
+} from '../../types/contracts.js';
+import { mapErrorToWsPayload } from '../../interface-adapters/presenters/response.presenter.js';
+import { createServerContainer } from '../container.js';
+import { ApiGatewayWsBroadcaster } from './ws-broadcaster.js';
+
+const container = createServerContainer();
+
+function getBroadcaster(event: APIGatewayProxyWebsocketEventV2): ApiGatewayWsBroadcaster {
+  const endpoint =
+    process.env.WS_MANAGEMENT_ENDPOINT?.trim() ||
+    `https://${event.requestContext.domainName}/${event.requestContext.stage}`;
+  return new ApiGatewayWsBroadcaster(endpoint, container.connectionRepo);
+}
+
+/**
+ * AWS Lambda handler for API Gateway WebSocket API ($connect, $disconnect, $default).
+ */
+export async function handler(
+  event: APIGatewayProxyWebsocketEventV2,
+): Promise<APIGatewayProxyResultV2> {
+  const routeKey = event.requestContext.routeKey;
+  const connectionId = event.requestContext.connectionId;
+
+  if (routeKey === '$connect') {
+    await container.connectionRepo.saveConnection({
+      connectionId,
+      userId: 'usr_ws_guest',
+      groupId: null,
+      connectedAtMs: Date.now(),
+    });
+    return { statusCode: 200, body: 'Connected' };
+  }
+
+  if (routeKey === '$disconnect') {
+    await container.connectionRepo.removeConnection(connectionId);
+    return { statusCode: 200, body: 'Disconnected' };
+  }
+
+  try {
+    const existingConn = await container.connectionRepo.getConnection(connectionId);
+    const userId = existingConn?.userId ?? 'usr_ws_guest';
+    const parsed = event.body
+      ? (JSON.parse(event.body) as { action?: string; payload?: unknown })
+      : {};
+    const action = parsed.action ?? '';
+    const payload = parsed.payload ?? parsed;
+
+    const controller = container.createRealtimeController(getBroadcaster(event));
+
+    if (action === 'room:join') {
+      const result = await controller.handleRoomJoin(userId, payload as RoomJoinPayload);
+      await container.connectionRepo.saveConnection({
+        connectionId,
+        userId,
+        groupId: result.group_id,
+        connectedAtMs: existingConn?.connectedAtMs ?? Date.now(),
+      });
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
+
+    if (action === 'session:control_action') {
+      const result = await controller.handlePlaybackControl(userId, payload as ControlActionPayload);
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
+
+    if (action === 'queue:add') {
+      const result = await controller.handleQueueAdd(userId, payload as QueueAddPayload);
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
+
+    if (action === 'queue:reorder') {
+      const result = await controller.handleQueueReorder(payload as QueueReorderPayload);
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
+
+    if (action === 'chat:send') {
+      const result = await controller.handleChatSend(userId, payload as ChatSendPayload);
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
+
+    if (action === 'room:mode_switch') {
+      const result = await controller.handleRoomModeSwitch(userId, payload as RoomModeSwitchPayload);
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
+
+    return {
+      statusCode: 400,
+      body: JSON.stringify({ error: { code: 'INVALID_ACTION', message: `Unknown action: ${action}` } }),
+    };
+  } catch (err) {
+    return {
+      statusCode: 400,
+      body: JSON.stringify(mapErrorToWsPayload(err)),
+    };
+  }
+}

@@ -1,0 +1,136 @@
+import type {
+  IConnectionRepository,
+  IMediaCatalogRepository,
+  IRoomRepository,
+  IUserRepository,
+} from '../application-business-rules/repositories/index.js';
+import type { IRealtimeBroadcaster, ITokenService } from '../application-business-rules/services/index.js';
+import {
+  GetMediaSuggestionsUseCase,
+  GetRoomMessagesUseCase,
+  HandleChatSendUseCase,
+  HandlePlaybackControlUseCase,
+  HandleQueueAddUseCase,
+  HandleQueueReorderUseCase,
+  HandleRoomJoinUseCase,
+  HandleRoomModeSwitchUseCase,
+  IssueAuthTokenUseCase,
+  JoinRoomByCodeUseCase,
+  PostChatMessageUseCase,
+  SearchMediaUseCase,
+  SignUpUseCase,
+  StartRoomSessionUseCase,
+  VerifyOtpUseCase,
+} from '../application-business-rules/usecases/index.js';
+import {
+  AuthController,
+  MediaController,
+  RealtimeController,
+  RoomController,
+} from '../interface-adapters/controllers/index.js';
+import {
+  DynamoConnectionRepository,
+  DynamoMediaCatalogRepository,
+  DynamoRoomRepository,
+  DynamoUserRepository,
+  createDynamoDocumentClient,
+} from './dynamodb/index.js';
+import {
+  MemoryConnectionRepository,
+  MemoryMediaCatalogRepository,
+  MemoryRoomRepository,
+  MemoryUserRepository,
+} from './memory/index.js';
+import { JwtTokenService } from './security/jwt-token.service.js';
+
+export interface ServerContainer {
+  storageMode: 'dynamodb' | 'memory';
+  allowDevGuestAuth: boolean;
+  tokenService: ITokenService;
+  userRepo: IUserRepository;
+  mediaRepo: IMediaCatalogRepository;
+  roomRepo: IRoomRepository;
+  connectionRepo: IConnectionRepository;
+  authController: AuthController;
+  mediaController: MediaController;
+  roomController: RoomController;
+  createRealtimeController: (broadcaster: IRealtimeBroadcaster) => RealtimeController;
+}
+
+/**
+ * Layer 4 (Frameworks & Drivers): Composition root wiring DynamoDB (when DYNAMODB_TABLE_NAME
+ * is configured) or in-memory repositories into shared Layer 2 use cases and Layer 3 controllers.
+ */
+export function createServerContainer(): ServerContainer {
+  const jwtSecret = process.env.JWT_SECRET ?? 'dev-only-secret-change-in-env';
+  const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim() ?? '';
+  const allowDevGuestAuth = process.env.ALLOW_DEV_GUEST_AUTH === 'true';
+  const dynamoTableName = process.env.DYNAMODB_TABLE_NAME?.trim() ?? '';
+
+  const tokenService = new JwtTokenService(jwtSecret);
+
+  const isDynamo = Boolean(dynamoTableName);
+  const docClient = isDynamo ? createDynamoDocumentClient() : null;
+
+  const userRepo: IUserRepository =
+    isDynamo && docClient
+      ? new DynamoUserRepository(docClient, dynamoTableName)
+      : new MemoryUserRepository();
+
+  const mediaRepo: IMediaCatalogRepository =
+    isDynamo && docClient
+      ? new DynamoMediaCatalogRepository(docClient, dynamoTableName, youtubeApiKey)
+      : new MemoryMediaCatalogRepository(youtubeApiKey);
+
+  const roomRepo: IRoomRepository =
+    isDynamo && docClient
+      ? new DynamoRoomRepository(docClient, dynamoTableName)
+      : new MemoryRoomRepository();
+
+  const connectionRepo: IConnectionRepository =
+    isDynamo && docClient
+      ? new DynamoConnectionRepository(docClient, dynamoTableName)
+      : new MemoryConnectionRepository();
+
+  const authController = new AuthController(
+    new SignUpUseCase(userRepo),
+    new VerifyOtpUseCase(userRepo, tokenService),
+    new IssueAuthTokenUseCase(userRepo, tokenService),
+  );
+
+  const mediaController = new MediaController(
+    new SearchMediaUseCase(mediaRepo),
+    new GetMediaSuggestionsUseCase(mediaRepo),
+  );
+
+  const roomController = new RoomController(
+    new StartRoomSessionUseCase(roomRepo, mediaRepo),
+    new JoinRoomByCodeUseCase(roomRepo),
+    new PostChatMessageUseCase(roomRepo),
+    new GetRoomMessagesUseCase(roomRepo),
+  );
+
+  const createRealtimeController = (broadcaster: IRealtimeBroadcaster): RealtimeController =>
+    new RealtimeController(
+      new HandleRoomJoinUseCase(roomRepo),
+      new HandlePlaybackControlUseCase(roomRepo, broadcaster),
+      new HandleQueueAddUseCase(roomRepo, mediaRepo, broadcaster),
+      new HandleQueueReorderUseCase(roomRepo, broadcaster),
+      new HandleChatSendUseCase(roomRepo, broadcaster),
+      new HandleRoomModeSwitchUseCase(roomRepo, broadcaster),
+    );
+
+  return {
+    storageMode: isDynamo ? 'dynamodb' : 'memory',
+    allowDevGuestAuth,
+    tokenService,
+    userRepo,
+    mediaRepo,
+    roomRepo,
+    connectionRepo,
+    authController,
+    mediaController,
+    roomController,
+    createRealtimeController,
+  };
+}

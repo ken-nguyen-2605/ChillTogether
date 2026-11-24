@@ -1,4 +1,4 @@
-import type { MediaItemDto } from '../types/contracts.js';
+import type { MediaItemDto } from '../../types/contracts.js';
 
 interface CacheEntry<T> {
   value: T;
