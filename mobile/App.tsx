@@ -1,9 +1,9 @@
 import "./global.css";
-import React, { useMemo, useState } from "react";
-import { StatusBar, StyleSheet } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
+import { Share, StatusBar, StyleSheet } from "react-native";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import type { RoomSession } from "./src/enterprise-business-rules/entities";
+import { ChatMessage, RoomSession } from "./src/enterprise-business-rules/entities";
 import {
   AddSongToQueueInteractor,
   AutoCreateRoomInteractor,
@@ -59,6 +59,7 @@ const APP_THEME = {
 
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
+  const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
 
   const { controller, presenter } = useMemo(() => {
     const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo } = (() => {
@@ -105,6 +106,56 @@ export default function App(): React.JSX.Element {
     return { controller: ctrl, presenter: new RoomPresenter() };
   }, []);
 
+  const activeGroupId = activeSession?.groupId ?? null;
+  useEffect(() => {
+    if (!activeGroupId) {
+      return;
+    }
+    let active = true;
+    controller
+      .loadChatHistory(activeGroupId)
+      .then((history) => {
+        if (active) {
+          setRoomMessages(history);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setRoomMessages([]);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeGroupId, controller]);
+
+  function handleEnteredRoom(session: RoomSession): void {
+    setRoomMessages([]);
+    setActiveSession(session);
+  }
+
+  function handleSendRoomMessage(content: string, msgType: "TEXT" | "REACTION" = "TEXT"): void {
+    if (!activeSession) {
+      return;
+    }
+    const localMessage = new ChatMessage({
+      id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      clientMessageId: `cli_${Date.now()}`,
+      groupId: activeSession.groupId,
+      senderId: activeSession.hostUserId,
+      content,
+      msgType,
+      createdAt: new Date().toISOString(),
+    });
+    setRoomMessages((prev) => [...prev, localMessage]);
+
+    if (msgType === "TEXT") {
+      void controller.sendChatMessage(activeSession.groupId, content).catch(() => {
+        // Optimistic message remains visible in chat even when socket is offline.
+      });
+    }
+  }
+
   return (
     <SafeAreaProvider>
       <SafeAreaView
@@ -115,28 +166,75 @@ export default function App(): React.JSX.Element {
         {activeSession ? (
           <RoomScreen
             viewModel={presenter.presentRoom(activeSession, "CONNECTED")}
+            messages={roomMessages}
+            currentUserId={activeSession.hostUserId}
             onTogglePlayPause={() => {
-              void controller.togglePlayPause(
-                activeSession.groupId,
-                !activeSession.isPlaying,
-                activeSession.playbackPositionMs,
+              const nextPlaying = !activeSession.isPlaying;
+              setActiveSession(
+                new RoomSession({
+                  sessionId: activeSession.sessionId,
+                  groupId: activeSession.groupId,
+                  inviteCode: activeSession.inviteCode,
+                  hostUserId: activeSession.hostUserId,
+                  mode: activeSession.mode,
+                  currentMedia: activeSession.currentMedia,
+                  isPlaying: nextPlaying,
+                  playbackPositionMs: activeSession.playbackPositionMs,
+                  serverTimestampMs: Date.now(),
+                  activeParticipantCount: activeSession.activeParticipantCount,
+                }),
               );
+              void controller
+                .togglePlayPause(
+                  activeSession.groupId,
+                  nextPlaying,
+                  activeSession.playbackPositionMs,
+                )
+                .catch(() => {
+                  // Keep responsive UI state if socket ack fails in offline dev.
+                });
             }}
             onSwitchMode={() => {
               const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
-              void controller.switchMode(activeSession.groupId, nextMode);
+              setActiveSession(
+                new RoomSession({
+                  sessionId: activeSession.sessionId,
+                  groupId: activeSession.groupId,
+                  inviteCode: activeSession.inviteCode,
+                  hostUserId: activeSession.hostUserId,
+                  mode: nextMode,
+                  currentMedia: activeSession.currentMedia,
+                  isPlaying: activeSession.isPlaying,
+                  playbackPositionMs: activeSession.playbackPositionMs,
+                  serverTimestampMs: Date.now(),
+                  activeParticipantCount: activeSession.activeParticipantCount,
+                }),
+              );
+              void controller.switchMode(activeSession.groupId, nextMode).catch(() => {
+                // Keep responsive UI state if socket ack fails in offline dev.
+              });
             }}
             onShareInviteCode={() => {
               void controller.shareCode(activeSession.inviteCode);
+              void Share.share({
+                message: `Join my ChillTogether room with code: ${activeSession.inviteCode}`,
+              }).catch(() => {
+                // Ignore cancelled share sheet.
+              });
             }}
+            onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
+            onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
             onRetrySync={() => {
               void controller.joinRoom(activeSession.inviteCode).then(setActiveSession);
             }}
-            onLeaveRoom={() => setActiveSession(null)}
+            onLeaveRoom={() => {
+              setRoomMessages([]);
+              setActiveSession(null);
+            }}
           />
         ) : (
           <NavigationContainer theme={APP_THEME}>
-            <MainTabNavigator controller={controller} onEnteredRoom={setActiveSession} />
+            <MainTabNavigator controller={controller} onEnteredRoom={handleEnteredRoom} />
           </NavigationContainer>
         )}
       </SafeAreaView>

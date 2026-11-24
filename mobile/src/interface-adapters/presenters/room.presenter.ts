@@ -17,24 +17,39 @@ export interface RoomViewModel {
   isEmptyRoom: boolean;
   isLoadingSync: boolean;
   isConnectionLost: boolean;
+  roomTitle: string;
   inviteCode: string;
   mode: "MUSIC" | "YOUTUBE";
   showSongQueue: boolean;
   playerTitle: string;
+  isPlaying: boolean;
+  playbackPositionMs: number;
+  durationMs: number;
+  thumbnailUrl: string | null;
+  streamUrl: string | null;
+  participantCount: number;
   statusBannerText: string | null;
 }
 
 export class RoomPresenter {
   presentRoom(session: RoomSession | null, status: RoomConnectionStatus): RoomViewModel {
     if (!session || status === "SYNCING") {
+      const fallbackMode = session?.mode ?? "MUSIC";
       return {
         isEmptyRoom: false,
         isLoadingSync: true,
         isConnectionLost: false,
+        roomTitle: fallbackMode === "YOUTUBE" ? "Watch Party" : "Music Room",
         inviteCode: session?.inviteCode ?? "------",
-        mode: session?.mode ?? "MUSIC",
+        mode: fallbackMode,
         showSongQueue: false,
         playerTitle: "Syncing clock with host...",
+        isPlaying: false,
+        playbackPositionMs: 0,
+        durationMs: 0,
+        thumbnailUrl: null,
+        streamUrl: null,
+        participantCount: session?.activeParticipantCount ?? 1,
         statusBannerText: "Syncing clock with host... Matching everyone to the same moment.",
       };
     }
@@ -46,10 +61,17 @@ export class RoomPresenter {
       isEmptyRoom: isEmpty,
       isLoadingSync: false,
       isConnectionLost: isLost,
+      roomTitle: session.mode === "YOUTUBE" ? "Watch Party" : "Music Room",
       inviteCode: session.inviteCode,
       mode: session.mode,
       showSongQueue: session.mode === "MUSIC" && !isEmpty,
       playerTitle: session.currentMedia?.title ?? "THE ROOM IS READY",
+      isPlaying: session.isPlaying,
+      playbackPositionMs: session.playbackPositionMs,
+      durationMs: session.currentMedia?.durationMs ?? 0,
+      thumbnailUrl: session.currentMedia?.thumbnailUrl ?? null,
+      streamUrl: session.currentMedia?.streamUrl ?? null,
+      participantCount: session.activeParticipantCount,
       statusBannerText: isLost ? "Connection lost — Buffering from cache. Retrying..." : null,
     };
   }

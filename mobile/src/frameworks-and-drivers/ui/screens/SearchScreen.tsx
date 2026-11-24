@@ -15,6 +15,7 @@ import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
 import { SearchBar } from "../components/SearchBar";
 import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
 import { useSearchSuggestions } from "../hooks/useSearchSuggestions";
+import { normalizeForSearch } from "../utils/text-normalize";
 
 export interface SearchScreenProps {
   controller: RoomController;
@@ -32,10 +33,14 @@ function HighlightedSuggestionText({
   suggestion: string;
   query: string;
 }): React.JSX.Element {
-  const trimmed = query.trim();
-  if (trimmed && suggestion.toLowerCase().startsWith(trimmed.toLowerCase())) {
-    const prefix = suggestion.slice(0, trimmed.length);
-    const suffix = suggestion.slice(trimmed.length);
+  const nfcSuggestion = suggestion.normalize("NFC");
+  const nfcQuery = query.trim().normalize("NFC");
+  const normSuggestion = normalizeForSearch(nfcSuggestion);
+  const normQuery = normalizeForSearch(nfcQuery);
+
+  if (normQuery && normSuggestion.startsWith(normQuery)) {
+    const prefix = nfcSuggestion.slice(0, nfcQuery.length);
+    const suffix = nfcSuggestion.slice(nfcQuery.length);
     return (
       <Text className="flex-1 text-sm text-[#A1A1B5]" numberOfLines={1}>
         {prefix}
@@ -45,7 +50,7 @@ function HighlightedSuggestionText({
   }
   return (
     <Text className="flex-1 text-sm text-white" numberOfLines={1}>
-      {suggestion}
+      {nfcSuggestion}
     </Text>
   );
 }
@@ -78,8 +83,11 @@ export function SearchScreen({
   const { submittedQuery, catalog, isLoading, statusMessage, runSearch, selectMediaAndStartRoom } =
     useMediaDiscovery(controller, onEnteredRoom, { autoLoadInitialFeed: !submitId });
 
-  const { matchingRecents, liveSuggestions, refreshRecentSearches, removeRecentSearch } =
-    useSearchSuggestions(controller, query, isSuggesting);
+  const { matchingRecents, liveSuggestions, refreshRecentSearches } = useSearchSuggestions(
+    controller,
+    query,
+    isSuggesting,
+  );
 
   const executeSearch = useCallback(
     async (rawQuery: string): Promise<void> => {
@@ -193,15 +201,6 @@ export function SearchScreen({
                     <View style={{ transform: [{ rotate: "-45deg" }] }}>
                       <Ionicons name="arrow-up-outline" size={18} color="#8E8EA8" />
                     </View>
-                  </Pressable>
-                  <Pressable
-                    className="p-1"
-                    hitSlop={8}
-                    onPress={() => {
-                      void removeRecentSearch(term);
-                    }}
-                  >
-                    <Ionicons name="close" size={17} color="#6E6E85" />
                   </Pressable>
                 </View>
               ))}

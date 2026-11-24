@@ -1,6 +1,7 @@
 import { MediaItem } from "@enterprise/entities";
 import type { IMediaRepository, MediaDiscoveryResult } from "@application/repositories";
 import { fetchYoutubeAutocomplete } from "../../network/youtube-suggest";
+import { normalizeForSearch } from "../../ui/utils/text-normalize";
 
 /**
  * Layer 4 (Frameworks & Drivers): In-memory mock implementation of IMediaRepository
@@ -70,7 +71,7 @@ const MOCK_YOUTUBE: MediaItem[] = [
 
 export class MockMediaRepository implements IMediaRepository {
   async searchUnifiedCatalog(query: string): Promise<MediaDiscoveryResult> {
-    const normalized = query.trim().toLowerCase();
+    const normalized = normalizeForSearch(query);
     if (!normalized) {
       return {
         topResult: MOCK_SONGS[0] ?? MOCK_YOUTUBE[0] ?? null,
@@ -80,12 +81,14 @@ export class MockMediaRepository implements IMediaRepository {
     }
 
     const filterItems = (items: MediaItem[]): MediaItem[] =>
-      items.filter((item) => item.title.toLowerCase().includes(normalized));
+      items.filter((item) => normalizeForSearch(item.title).includes(normalized));
 
     const songs = filterItems(MOCK_SONGS);
     const youtube = filterItems(MOCK_YOUTUBE);
     const allMatches = [...songs, ...youtube];
-    const prefixMatch = allMatches.find((item) => item.title.toLowerCase().startsWith(normalized));
+    const prefixMatch = allMatches.find((item) =>
+      normalizeForSearch(item.title).startsWith(normalized),
+    );
 
     return {
       topResult: prefixMatch ?? songs[0] ?? youtube[0] ?? null,
@@ -95,13 +98,13 @@ export class MockMediaRepository implements IMediaRepository {
   }
 
   async getSearchSuggestions(query: string): Promise<string[]> {
-    const normalized = query.trim().toLowerCase();
+    const normalized = normalizeForSearch(query);
     if (!normalized) {
       return [];
     }
 
     const localMatches = [...MOCK_SONGS, ...MOCK_YOUTUBE]
-      .filter((item) => item.title.toLowerCase().includes(normalized))
+      .filter((item) => normalizeForSearch(item.title).includes(normalized))
       .map((item) => item.title);
 
     const remoteSuggestions = await fetchYoutubeAutocomplete(query, 8);
