@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { RoomController } from "@interface/controllers/room.controller";
+import { normalizeForSearch } from "../utils/text-normalize";
 
 interface AutocompleteState {
   query: string;
@@ -82,11 +83,11 @@ export function useSearchSuggestions(controller: RoomController, query: string, 
   );
 
   const matchingRecents = useMemo(() => {
-    if (!trimmedQuery) {
+    const normalizedQuery = normalizeForSearch(trimmedQuery);
+    if (!normalizedQuery) {
       return recentSearches;
     }
-    const normalized = trimmedQuery.toLowerCase();
-    return recentSearches.filter((item) => item.toLowerCase().includes(normalized));
+    return recentSearches.filter((item) => normalizeForSearch(item).includes(normalizedQuery));
   }, [recentSearches, trimmedQuery]);
 
   const liveSuggestions = useMemo(() => {
@@ -94,7 +95,9 @@ export function useSearchSuggestions(controller: RoomController, query: string, 
       return [];
     }
     const items =
-      autocomplete.query.toLowerCase() === trimmedQuery.toLowerCase() ? autocomplete.items : [];
+      normalizeForSearch(autocomplete.query) === normalizeForSearch(trimmedQuery)
+        ? autocomplete.items
+        : [];
     const seen = new Set(matchingRecents.map((item) => item.toLowerCase()));
     return items.filter((item) => !seen.has(item.toLowerCase()));
   }, [autocomplete, enabled, matchingRecents, trimmedQuery]);
