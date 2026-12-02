@@ -9,6 +9,7 @@ import {
   QueueItem,
   RoomSession,
   type MediaItem,
+  type YoutubeLandscapeChatOption,
 } from "./src/enterprise-business-rules/entities";
 import {
   AddSongToQueueInteractor,
@@ -82,6 +83,8 @@ export default function App(): React.JSX.Element {
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const [youtubeChatOption, setYoutubeChatOption] =
+    useState<YoutubeLandscapeChatOption>("OPTION_A_HIDE_VIDEO");
   const clockOffsetMsRef = useRef(0);
   const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
   const previousConnectionStatusRef = useRef<RoomConnectionStatus>("CONNECTED");
@@ -472,6 +475,21 @@ export default function App(): React.JSX.Element {
     [activeSession, clockOffsetMs, controller],
   );
 
+  useEffect(() => {
+    let active = true;
+    controller
+      .getYoutubeChatOption()
+      .then((option) => {
+        if (active) {
+          setYoutubeChatOption(option);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [activeSession, controller]);
+
   const handleShareInviteCode = useCallback(
     async (onCopied?: () => void): Promise<void> => {
       if (!activeSession) {
@@ -502,6 +520,10 @@ export default function App(): React.JSX.Element {
               queue={roomQueue}
               currentUserId={activeSession.hostUserId}
               clockOffsetMs={clockOffsetMs}
+              youtubeChatOption={youtubeChatOption}
+              onResolveLandscapeYoutubeChatTap={(isLandscape, preference) =>
+                presenter.resolveLandscapeYoutubeChatTap(isLandscape, preference)
+              }
               onTogglePlayPause={handleTogglePlayPause}
               onSetPlayState={handleSetPlayState}
               onSeek={handleSeek}
