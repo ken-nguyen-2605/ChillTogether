@@ -361,52 +361,67 @@ export default function App(): React.JSX.Element {
     }
   }
 
-  function handleTogglePlayPause(currentPositionMs: number): void {
-    if (!activeSession) {
-      return;
-    }
-    const nextPlaying = !activeSession.isPlaying;
-    const safePositionMs = Math.max(0, Math.round(currentPositionMs));
-    const estimatedServerNow = Date.now() + clockOffsetMs;
+  const handleSetPlayState = useCallback(
+    (nextPlaying: boolean, currentPositionMs: number): void => {
+      if (!activeSession || activeSession.isPlaying === nextPlaying) {
+        return;
+      }
+      const safePositionMs = Math.max(0, Math.round(currentPositionMs));
+      const estimatedServerNow = Date.now() + clockOffsetMs;
 
-    setActiveSession((prev) =>
-      prev
-        ? prev.withPlaybackState({
-            isPlaying: nextPlaying,
-            playbackPositionMs: safePositionMs,
-            serverTimestampMs: estimatedServerNow,
-          })
-        : prev,
-    );
+      setActiveSession((prev) =>
+        prev
+          ? prev.withPlaybackState({
+              isPlaying: nextPlaying,
+              playbackPositionMs: safePositionMs,
+              serverTimestampMs: estimatedServerNow,
+            })
+          : prev,
+      );
 
-    void controller
-      .togglePlayPause(activeSession.groupId, nextPlaying, safePositionMs)
-      .catch(() => {
+      void controller
+        .togglePlayPause(activeSession.groupId, nextPlaying, safePositionMs)
+        .catch(() => {
+          setConnectionStatus("CONNECTION_LOST");
+        });
+    },
+    [activeSession, clockOffsetMs, controller],
+  );
+
+  const handleTogglePlayPause = useCallback(
+    (currentPositionMs: number): void => {
+      if (!activeSession) {
+        return;
+      }
+      handleSetPlayState(!activeSession.isPlaying, currentPositionMs);
+    },
+    [activeSession, handleSetPlayState],
+  );
+
+  const handleSeek = useCallback(
+    (targetPositionMs: number): void => {
+      if (!activeSession) {
+        return;
+      }
+      const safePositionMs = Math.max(0, Math.round(targetPositionMs));
+      const estimatedServerNow = Date.now() + clockOffsetMs;
+
+      setActiveSession((prev) =>
+        prev
+          ? prev.withPlaybackState({
+              isPlaying: prev.isPlaying,
+              playbackPositionMs: safePositionMs,
+              serverTimestampMs: estimatedServerNow,
+            })
+          : prev,
+      );
+
+      void controller.seekTo(activeSession.groupId, safePositionMs).catch(() => {
         setConnectionStatus("CONNECTION_LOST");
       });
-  }
-
-  function handleSeek(targetPositionMs: number): void {
-    if (!activeSession) {
-      return;
-    }
-    const safePositionMs = Math.max(0, Math.round(targetPositionMs));
-    const estimatedServerNow = Date.now() + clockOffsetMs;
-
-    setActiveSession((prev) =>
-      prev
-        ? prev.withPlaybackState({
-            isPlaying: prev.isPlaying,
-            playbackPositionMs: safePositionMs,
-            serverTimestampMs: estimatedServerNow,
-          })
-        : prev,
-    );
-
-    void controller.seekTo(activeSession.groupId, safePositionMs).catch(() => {
-      setConnectionStatus("CONNECTION_LOST");
-    });
-  }
+    },
+    [activeSession, clockOffsetMs, controller],
+  );
 
   return (
     <SafeAreaProvider>
@@ -423,6 +438,7 @@ export default function App(): React.JSX.Element {
             currentUserId={activeSession.hostUserId}
             clockOffsetMs={clockOffsetMs}
             onTogglePlayPause={handleTogglePlayPause}
+            onSetPlayState={handleSetPlayState}
             onSeek={handleSeek}
             onSearchQueueSongs={handleSearchQueueSongs}
             onAddSongToQueue={handleAddSongToQueue}

@@ -93,10 +93,14 @@ export function SyncSeekBar({
       onResponderMove={handleResponderMove}
       onResponderRelease={handleResponderRelease}
       onResponderTerminate={handleResponderTerminate}
+      onResponderTerminationRequest={() => false}
       accessibilityRole="adjustable"
       accessibilityLabel="Playback seek bar"
     >
-      <View className={`h-1.5 w-full rounded-full ${trackBgClassName} justify-center`}>
+      <View
+        className={`h-1.5 w-full rounded-full ${trackBgClassName} justify-center`}
+        pointerEvents="none"
+      >
         <View className="h-full bg-[#8B5CF6] rounded-full" style={{ width: widthPercent }} />
         {durationMs > 0 ? (
           <View
