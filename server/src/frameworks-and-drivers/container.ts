@@ -14,6 +14,7 @@ import {
   HandleQueueReorderUseCase,
   HandleRoomJoinUseCase,
   HandleRoomModeSwitchUseCase,
+  HandleSyncPingUseCase,
   IssueAuthTokenUseCase,
   JoinRoomByCodeUseCase,
   PostChatMessageUseCase,
@@ -118,6 +119,7 @@ export function createServerContainer(): ServerContainer {
       new HandleQueueReorderUseCase(roomRepo, broadcaster),
       new HandleChatSendUseCase(roomRepo, broadcaster),
       new HandleRoomModeSwitchUseCase(roomRepo, broadcaster),
+      new HandleSyncPingUseCase(),
     );
 
   return {

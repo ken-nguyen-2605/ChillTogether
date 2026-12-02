@@ -9,6 +9,7 @@ import type {
   QueueReorderPayload,
   RoomJoinPayload,
   RoomModeSwitchPayload,
+  SyncPingPayload,
 } from '../../types/contracts.js';
 import { mapErrorToWsPayload } from '../../interface-adapters/presenters/response.presenter.js';
 import { createServerContainer } from '../container.js';
@@ -57,6 +58,11 @@ export async function handler(
     const payload = parsed.payload ?? parsed;
 
     const controller = container.createRealtimeController(getBroadcaster(event));
+
+    if (action === 'sync:ping') {
+      const result = controller.handleSyncPing(payload as SyncPingPayload);
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
 
     if (action === 'room:join') {
       const result = await controller.handleRoomJoin(userId, payload as RoomJoinPayload);

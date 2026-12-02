@@ -99,9 +99,11 @@ export interface StartSessionResponse {
   session_id: string;
   group_id: string;
   invite_code: string;
+  host_user_id?: string;
   session_type: SessionType;
   current_media: MediaItemDto | null;
   sync_state: SyncStateDto;
+  active_participant_count?: number;
   queue: QueueItemDto[];
 }
 
@@ -140,6 +142,22 @@ export interface StateUpdatedPayload {
   is_playing: boolean;
   playback_position_ms: number;
   server_timestamp_ms: number;
+  active_participant_count?: number;
+}
+
+export interface SyncPingPayload {
+  client_sent_at_ms: number;
+}
+
+export interface SyncPongResponse {
+  client_sent_at_ms: number;
+  server_received_at_ms: number;
+  server_sent_at_ms: number;
+}
+
+export interface RoomParticipantsPayload {
+  group_id: string;
+  active_participant_count: number;
 }
 
 export interface QueueAddPayload {

@@ -9,11 +9,15 @@ import type {
   RoomJoinPayload,
   RoomModeSwitchPayload,
   StateUpdatedPayload,
+  SyncPingPayload,
+  SyncPongResponse,
 } from '../../types/contracts.js';
 import {
   DomainError,
   assertValidChatMessage,
   assertValidPlaybackControl,
+  clampPlaybackPositionMs,
+  computeCurrentPlaybackPositionMs,
   reorderQueueItems,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
@@ -27,15 +31,32 @@ function toStateUpdate(
   room: RoomRuntimeState,
   triggeredBy: string,
   action: 'PLAY' | 'PAUSE' | 'SEEK',
+  nowMs = Date.now(),
 ): StateUpdatedPayload {
   return {
     group_id: room.groupId,
     triggered_by: triggeredBy,
     action,
     is_playing: room.isPlaying,
-    playback_position_ms: room.playbackPositionMs,
-    server_timestamp_ms: Date.now(),
+    playback_position_ms: computeCurrentPlaybackPositionMs(room, nowMs),
+    server_timestamp_ms: nowMs,
   };
+}
+
+/** UC-06: Lightweight NTP-style clock-offset handshake for <= 500 ms playback sync. */
+export class HandleSyncPingUseCase {
+  execute(payload: SyncPingPayload): SyncPongResponse {
+    const serverReceivedAtMs = Date.now();
+    const clientSentAtMs =
+      typeof payload?.client_sent_at_ms === 'number' && Number.isFinite(payload.client_sent_at_ms)
+        ? payload.client_sent_at_ms
+        : serverReceivedAtMs;
+    return {
+      client_sent_at_ms: clientSentAtMs,
+      server_received_at_ms: serverReceivedAtMs,
+      server_sent_at_ms: Date.now(),
+    };
+  }
 }
 
 /** Resolve and join a room via group_id or invite_code. */
@@ -56,10 +77,11 @@ export class HandleRoomJoinUseCase {
       throw new DomainError(404, 'ROOM_NOT_FOUND', 'Room not found or session ended.');
     }
 
+    const nowMs = Date.now();
     return {
       ok: true,
       group_id: room.groupId,
-      sync_state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE'),
+      sync_state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
     };
   }
 }
@@ -82,12 +104,19 @@ export class HandlePlaybackControlUseCase {
 
     assertValidPlaybackControl(input.payload.action, input.payload.target_position_ms);
 
-    room.isPlaying = input.payload.action !== 'PAUSE';
-    room.playbackPositionMs = input.payload.target_position_ms;
-    room.updatedAtMs = Date.now();
+    const nowMs = Date.now();
+    if (input.payload.action === 'PLAY') {
+      room.isPlaying = true;
+    } else if (input.payload.action === 'PAUSE') {
+      room.isPlaying = false;
+    }
+    // SEEK intentionally preserves the current room.isPlaying state.
+
+    room.playbackPositionMs = clampPlaybackPositionMs(room, input.payload.target_position_ms);
+    room.updatedAtMs = nowMs;
     await this.roomRepo.saveRoom(room);
 
-    const stateUpdate = toStateUpdate(room, input.userId, input.payload.action);
+    const stateUpdate = toStateUpdate(room, input.userId, input.payload.action, nowMs);
     await this.broadcaster.broadcastToRoom(room.groupId, 'session:state_updated', stateUpdate);
     return { ok: true, state: stateUpdate };
   }

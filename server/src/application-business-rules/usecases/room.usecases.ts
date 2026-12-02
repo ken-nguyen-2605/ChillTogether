@@ -8,6 +8,8 @@ import type {
 import {
   DomainError,
   assertValidChatMessage,
+  clampPlaybackPositionMs,
+  computeCurrentPlaybackPositionMs,
   generateInviteCode,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
@@ -63,11 +65,12 @@ export class StartRoomSessionUseCase {
       queue: [],
     };
 
+    const nowMs = Date.now();
     room.sessionType = input.body.session_type ?? 'MUSIC';
     room.currentMedia = media;
     room.isPlaying = true;
-    room.playbackPositionMs = Math.max(0, input.body.initial_position_ms ?? 0);
-    room.updatedAtMs = Date.now();
+    room.playbackPositionMs = clampPlaybackPositionMs(room, input.body.initial_position_ms ?? 0);
+    room.updatedAtMs = nowMs;
 
     await this.roomRepo.saveRoom(room);
 
@@ -81,7 +84,7 @@ export class StartRoomSessionUseCase {
       sync_state: {
         is_playing: room.isPlaying,
         playback_position_ms: room.playbackPositionMs,
-        server_timestamp_ms: Date.now(),
+        server_timestamp_ms: nowMs,
       },
       active_participant_count: 1,
       queue: room.queue,
@@ -100,16 +103,18 @@ export class JoinRoomByCodeUseCase {
       throw new DomainError(404, 'ROOM_NOT_FOUND', 'Room not found or session ended.');
     }
 
+    const nowMs = Date.now();
     return {
       session_id: room.sessionId,
       group_id: room.groupId,
       invite_code: room.inviteCode,
+      host_user_id: room.hostUserId,
       session_type: room.sessionType,
       current_media: room.currentMedia,
       sync_state: {
         is_playing: room.isPlaying,
-        playback_position_ms: room.playbackPositionMs,
-        server_timestamp_ms: Date.now(),
+        playback_position_ms: computeCurrentPlaybackPositionMs(room, nowMs),
+        server_timestamp_ms: nowMs,
       },
       queue: room.queue,
     };

@@ -1,36 +1,150 @@
 import { io, type Socket } from "socket.io-client";
+import type { RealtimeConnectionState } from "@application/repositories";
 
 /**
- * Layer 4 (Frameworks & Drivers): Socket.IO WSS manager for real-time sync, queue, chat, and mode switches.
+ * Layer 4 (Frameworks & Drivers): Socket.IO WSS manager for real-time sync, queue, chat,
+ * clock-offset measurement, and connection health tracking.
  */
+
+interface SyncPongPayload {
+  client_sent_at_ms: number;
+  server_received_at_ms: number;
+  server_sent_at_ms: number;
+}
+
+const DEFAULT_ACK_TIMEOUT_MS = 5000;
 
 export class SocketManager {
   private socket: Socket | null = null;
+  private lastUserId = "usr_anonymous";
+  private connectionState: RealtimeConnectionState = "SYNCING";
+  private readonly connectionListeners = new Set<(state: RealtimeConnectionState) => void>();
+  private readonly eventListeners = new Map<string, Set<(payload: unknown) => void>>();
 
   constructor(private readonly serverUrl: string = "http://localhost:4000") {}
 
+  getConnectionState(): RealtimeConnectionState {
+    return this.connectionState;
+  }
+
   connect(userId: string): Socket {
-    if (!this.socket) {
-      this.socket = io(this.serverUrl, {
-        transports: ["websocket"],
-        auth: { userId },
-      });
+    this.lastUserId = userId;
+    if (this.socket) {
+      if (!this.socket.connected) {
+        this.setConnectionState("SYNCING");
+        this.socket.connect();
+      }
+      return this.socket;
     }
-    return this.socket;
+
+    this.setConnectionState("SYNCING");
+    const socket = io(this.serverUrl, {
+      transports: ["websocket"],
+      auth: { userId },
+      reconnection: true,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+    });
+
+    socket.on("connect", () => {
+      this.setConnectionState("CONNECTED");
+    });
+
+    socket.on("disconnect", () => {
+      this.setConnectionState("CONNECTION_LOST");
+    });
+
+    socket.on("connect_error", () => {
+      this.setConnectionState("CONNECTION_LOST");
+    });
+
+    socket.io.on("reconnect_attempt", () => {
+      this.setConnectionState("SYNCING");
+    });
+
+    socket.io.on("reconnect", () => {
+      this.setConnectionState("CONNECTED");
+    });
+
+    for (const [event, listeners] of this.eventListeners.entries()) {
+      for (const listener of listeners) {
+        socket.on(event, listener);
+      }
+    }
+
+    this.socket = socket;
+    return socket;
+  }
+
+  async ensureConnected(userId?: string, timeoutMs = DEFAULT_ACK_TIMEOUT_MS): Promise<Socket> {
+    const socket = this.connect(userId ?? this.lastUserId);
+    if (socket.connected) {
+      return socket;
+    }
+
+    return new Promise<Socket>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        cleanup();
+        this.setConnectionState("CONNECTION_LOST");
+        reject(new Error("WebSocket connection timed out."));
+      }, timeoutMs);
+
+      const onConnect = () => {
+        cleanup();
+        resolve(socket);
+      };
+
+      const onError = (err: Error) => {
+        cleanup();
+        this.setConnectionState("CONNECTION_LOST");
+        reject(err);
+      };
+
+      const cleanup = () => {
+        clearTimeout(timer);
+        socket.off("connect", onConnect);
+        socket.off("connect_error", onError);
+      };
+
+      socket.on("connect", onConnect);
+      socket.on("connect_error", onError);
+    });
   }
 
   disconnect(): void {
-    this.socket?.disconnect();
-    this.socket = null;
+    if (this.socket) {
+      this.socket.removeAllListeners();
+      this.socket.disconnect();
+      this.socket = null;
+    }
+    this.setConnectionState("CONNECTION_LOST");
   }
 
-  emitWithAck<TResponse>(event: string, payload: unknown): Promise<TResponse> {
+  emitWithAck<TResponse>(
+    event: string,
+    payload: unknown,
+    timeoutMs = DEFAULT_ACK_TIMEOUT_MS,
+  ): Promise<TResponse> {
     return new Promise((resolve, reject) => {
       if (!this.socket) {
         reject(new Error("WebSocket is not connected."));
         return;
       }
+
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (!settled) {
+          settled = true;
+          reject(new Error(`Socket event "${event}" timed out.`));
+        }
+      }, timeoutMs);
+
       this.socket.emit(event, payload, (response: TResponse & { error?: { message: string } }) => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        clearTimeout(timer);
         if (response && typeof response === "object" && "error" in response && response.error) {
           reject(new Error(response.error.message));
           return;
@@ -40,10 +154,77 @@ export class SocketManager {
     });
   }
 
+  /**
+   * Measures server-minus-client wall-clock offset using NTP-style ping/pong sampling
+   * and returns the offset from the lowest-RTT sample so playback stays within <= 500 ms drift.
+   */
+  async measureClockOffsetMs(samples = 3): Promise<number> {
+    if (!this.socket?.connected) {
+      return 0;
+    }
+
+    let bestRtt = Number.POSITIVE_INFINITY;
+    let bestOffset = 0;
+
+    for (let i = 0; i < samples; i += 1) {
+      const t0 = Date.now();
+      try {
+        const pong = await this.emitWithAck<SyncPongPayload>(
+          "sync:ping",
+          { client_sent_at_ms: t0 },
+          2500,
+        );
+        const t3 = Date.now();
+        const rtt = Math.max(0, t3 - t0);
+        const t1 = pong.server_received_at_ms;
+        const t2 = pong.server_sent_at_ms;
+        const offset = Math.round((t1 - t0 + (t2 - t3)) / 2);
+        if (rtt < bestRtt) {
+          bestRtt = rtt;
+          bestOffset = offset;
+        }
+      } catch {
+        break;
+      }
+    }
+
+    return bestOffset;
+  }
+
   on<TPayload>(event: string, listener: (payload: TPayload) => void): () => void {
-    this.socket?.on(event, listener);
+    const wrapped = listener as (payload: unknown) => void;
+    let set = this.eventListeners.get(event);
+    if (!set) {
+      set = new Set();
+      this.eventListeners.set(event, set);
+    }
+    set.add(wrapped);
+    this.socket?.on(event, wrapped);
+
     return () => {
-      this.socket?.off(event, listener);
+      set?.delete(wrapped);
+      if (set && set.size === 0) {
+        this.eventListeners.delete(event);
+      }
+      this.socket?.off(event, wrapped);
     };
+  }
+
+  onConnectionStateChange(listener: (state: RealtimeConnectionState) => void): () => void {
+    this.connectionListeners.add(listener);
+    listener(this.connectionState);
+    return () => {
+      this.connectionListeners.delete(listener);
+    };
+  }
+
+  private setConnectionState(next: RealtimeConnectionState): void {
+    if (this.connectionState === next) {
+      return;
+    }
+    this.connectionState = next;
+    for (const listener of this.connectionListeners) {
+      listener(next);
+    }
   }
 }

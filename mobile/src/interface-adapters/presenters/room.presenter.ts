@@ -13,17 +13,23 @@ export interface YoutubeChatLayoutBehavior {
   focusKeyboardImmediately: boolean;
 }
 
+export type SyncBadgeLabel = "LIVE SYNC" | "SYNCING" | "PLAYING FROM CACHE";
+
 export interface RoomViewModel {
   isEmptyRoom: boolean;
   isLoadingSync: boolean;
   isConnectionLost: boolean;
+  connectionStatus: RoomConnectionStatus;
+  syncBadgeLabel: SyncBadgeLabel;
   roomTitle: string;
   inviteCode: string;
   mode: "MUSIC" | "YOUTUBE";
   showSongQueue: boolean;
+  mediaId: string | null;
   playerTitle: string;
   isPlaying: boolean;
   playbackPositionMs: number;
+  serverTimestampMs: number;
   durationMs: number;
   thumbnailUrl: string | null;
   streamUrl: string | null;
@@ -36,19 +42,23 @@ export class RoomPresenter {
     if (!session || status === "SYNCING") {
       const fallbackMode = session?.mode ?? "MUSIC";
       return {
-        isEmptyRoom: false,
+        isEmptyRoom: session ? session.currentMedia === null : false,
         isLoadingSync: true,
         isConnectionLost: false,
+        connectionStatus: "SYNCING",
+        syncBadgeLabel: "SYNCING",
         roomTitle: fallbackMode === "YOUTUBE" ? "Watch Party" : "Music Room",
         inviteCode: session?.inviteCode ?? "------",
         mode: fallbackMode,
-        showSongQueue: false,
-        playerTitle: "Syncing clock with host...",
-        isPlaying: false,
-        playbackPositionMs: 0,
-        durationMs: 0,
-        thumbnailUrl: null,
-        streamUrl: null,
+        showSongQueue: fallbackMode === "MUSIC" && Boolean(session?.currentMedia),
+        mediaId: session?.currentMedia?.id ?? null,
+        playerTitle: session?.currentMedia?.title ?? "Syncing clock with host...",
+        isPlaying: session?.isPlaying ?? false,
+        playbackPositionMs: session?.playbackPositionMs ?? 0,
+        serverTimestampMs: session?.serverTimestampMs ?? Date.now(),
+        durationMs: session?.currentMedia?.durationMs ?? 0,
+        thumbnailUrl: session?.currentMedia?.thumbnailUrl ?? null,
+        streamUrl: session?.currentMedia?.streamUrl ?? null,
         participantCount: session?.activeParticipantCount ?? 1,
         statusBannerText: "Syncing clock with host... Matching everyone to the same moment.",
       };
@@ -61,18 +71,24 @@ export class RoomPresenter {
       isEmptyRoom: isEmpty,
       isLoadingSync: false,
       isConnectionLost: isLost,
+      connectionStatus: status,
+      syncBadgeLabel: isLost ? "PLAYING FROM CACHE" : "LIVE SYNC",
       roomTitle: session.mode === "YOUTUBE" ? "Watch Party" : "Music Room",
       inviteCode: session.inviteCode,
       mode: session.mode,
       showSongQueue: session.mode === "MUSIC" && !isEmpty,
+      mediaId: session.currentMedia?.id ?? null,
       playerTitle: session.currentMedia?.title ?? "THE ROOM IS READY",
       isPlaying: session.isPlaying,
       playbackPositionMs: session.playbackPositionMs,
+      serverTimestampMs: session.serverTimestampMs,
       durationMs: session.currentMedia?.durationMs ?? 0,
       thumbnailUrl: session.currentMedia?.thumbnailUrl ?? null,
       streamUrl: session.currentMedia?.streamUrl ?? null,
       participantCount: session.activeParticipantCount,
-      statusBannerText: isLost ? "Connection lost — Buffering from cache. Retrying..." : null,
+      statusBannerText: isLost
+        ? "PLAYING FROM CACHE — Connection lost. Tap Retry Sync to resynchronize."
+        : null,
     };
   }
 

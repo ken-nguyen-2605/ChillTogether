@@ -11,6 +11,8 @@ export * from "./auto-create-room.usecase";
 export * from "./share-invite-code.usecase";
 export * from "./join-room-by-code.usecase";
 export * from "./sync-play-state.usecase";
+export * from "./resync-room.usecase";
+export * from "./observe-room-sync.usecase";
 export * from "./add-song-to-queue.usecase";
 export * from "./reorder-song-queue.usecase";
 export * from "./send-chat-message.usecase";

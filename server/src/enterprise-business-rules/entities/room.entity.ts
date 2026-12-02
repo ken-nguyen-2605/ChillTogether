@@ -29,13 +29,35 @@ export function generateInviteCode(): string {
 }
 
 export function assertValidPlaybackControl(action: string, targetPositionMs: number): void {
-  if (!['PLAY', 'PAUSE', 'SEEK'].includes(action) || targetPositionMs < 0) {
+  if (
+    !['PLAY', 'PAUSE', 'SEEK'].includes(action) ||
+    !Number.isFinite(targetPositionMs) ||
+    targetPositionMs < 0
+  ) {
     throw new DomainError(
       400,
       'INVALID_ACTION',
       'Unsupported playback action or negative target position.',
     );
   }
+}
+
+export function clampPlaybackPositionMs(room: RoomRuntimeState, positionMs: number): number {
+  const safePosition = Number.isFinite(positionMs) ? Math.max(0, Math.round(positionMs)) : 0;
+  const durationMs = room.currentMedia?.duration_ms ?? 0;
+  return durationMs > 0 ? Math.min(safePosition, durationMs) : safePosition;
+}
+
+export function computeCurrentPlaybackPositionMs(
+  room: RoomRuntimeState,
+  nowMs = Date.now(),
+): number {
+  const basePosition = Math.max(0, room.playbackPositionMs);
+  if (!room.isPlaying) {
+    return clampPlaybackPositionMs(room, basePosition);
+  }
+  const elapsedMs = Math.max(0, nowMs - room.updatedAtMs);
+  return clampPlaybackPositionMs(room, basePosition + elapsedMs);
 }
 
 export function reorderQueueItems(
