@@ -1,0 +1,111 @@
+import {
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  type DynamoDBDocumentClient,
+} from '@aws-sdk/lib-dynamodb';
+import type {
+  ChatMessageEntity,
+  RoomRuntimeState,
+} from '../../enterprise-business-rules/entities/index.js';
+import type { IRoomRepository } from '../../application-business-rules/repositories/index.js';
+import { DDB_GSI1_NAME, DynamoKeys } from './key-schema.js';
+
+/**
+ * Layer 4 (Frameworks & Drivers): DynamoDB single-table implementation of IRoomRepository.
+ */
+export class DynamoRoomRepository implements IRoomRepository {
+  constructor(
+    private readonly docClient: DynamoDBDocumentClient,
+    private readonly tableName: string,
+  ) {}
+
+  async findByGroupId(groupId: string): Promise<RoomRuntimeState | null> {
+    const res = await this.docClient.send(
+      new GetCommand({
+        TableName: this.tableName,
+        Key: DynamoKeys.roomByGroupId(groupId),
+      }),
+    );
+    return (res.Item?.data as RoomRuntimeState | undefined) ?? null;
+  }
+
+  async findByInviteCode(inviteCode: string): Promise<RoomRuntimeState | null> {
+    const gsi = DynamoKeys.inviteCodeGsi(inviteCode);
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        IndexName: DDB_GSI1_NAME,
+        KeyConditionExpression: 'GSI1PK = :pk AND GSI1SK = :sk',
+        ExpressionAttributeValues: {
+          ':pk': gsi.GSI1PK,
+          ':sk': gsi.GSI1SK,
+        },
+        Limit: 1,
+      }),
+    );
+    return (res.Items?.[0]?.data as RoomRuntimeState | undefined) ?? null;
+  }
+
+  async saveRoom(room: RoomRuntimeState): Promise<void> {
+    await this.docClient.send(
+      new PutCommand({
+        TableName: this.tableName,
+        Item: {
+          ...DynamoKeys.roomByGroupId(room.groupId),
+          ...DynamoKeys.inviteCodeGsi(room.inviteCode),
+          entityType: 'ROOM',
+          data: room,
+        },
+      }),
+    );
+  }
+
+  async findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null> {
+    const gsi = DynamoKeys.clientMessageGsi(clientMessageId);
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        IndexName: DDB_GSI1_NAME,
+        KeyConditionExpression: 'GSI1PK = :pk AND GSI1SK = :sk',
+        ExpressionAttributeValues: {
+          ':pk': gsi.GSI1PK,
+          ':sk': gsi.GSI1SK,
+        },
+        Limit: 1,
+      }),
+    );
+    return (res.Items?.[0]?.data as ChatMessageEntity | undefined) ?? null;
+  }
+
+  async saveMessage(message: ChatMessageEntity): Promise<void> {
+    await this.docClient.send(
+      new PutCommand({
+        TableName: this.tableName,
+        Item: {
+          ...DynamoKeys.messageByGroup(message.group_id, message.created_at, message.id),
+          ...DynamoKeys.clientMessageGsi(message.client_message_id),
+          entityType: 'MESSAGE',
+          data: message,
+        },
+      }),
+    );
+  }
+
+  async listMessages(groupId: string, limit = 100): Promise<ChatMessageEntity[]> {
+    const res = await this.docClient.send(
+      new QueryCommand({
+        TableName: this.tableName,
+        KeyConditionExpression: 'PK = :pk AND begins_with(SK, :prefix)',
+        ExpressionAttributeValues: {
+          ':pk': `ROOM#${groupId}`,
+          ':prefix': 'MSG#',
+        },
+        ScanIndexForward: false,
+        Limit: limit,
+      }),
+    );
+    const items = (res.Items ?? []).map((item) => item.data as ChatMessageEntity);
+    return items.reverse();
+  }
+}

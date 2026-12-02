@@ -65,3 +65,6 @@ Thumbs.db
 # AI Skills
 .agents/
 skills-lock.json
+
+# Pulumi
+.pulumi/
