@@ -18,6 +18,8 @@ import type {
   LoadCachedChatHistoryUseCase,
   ObserveRoomSyncInput,
   ObserveRoomSyncUseCase,
+  ObserveSongQueueInput,
+  ObserveSongQueueUseCase,
   RemoveRecentSearchUseCase,
   ReorderSongQueueUseCase,
   ResyncRoomOutput,
@@ -27,6 +29,7 @@ import type {
   SendChatMessageUseCase,
   SetYoutubeChatOptionUseCase,
   ShareInviteCodeUseCase,
+  SongQueueSubscription,
   SyncPlayStateUseCase,
 } from "@application/usecases";
 
@@ -47,6 +50,7 @@ export interface RoomControllerDeps {
   resyncRoom: ResyncRoomUseCase;
   observeRoomSync: ObserveRoomSyncUseCase;
   addSongToQueue: AddSongToQueueUseCase;
+  observeSongQueue: ObserveSongQueueUseCase;
   reorderQueue: ReorderSongQueueUseCase;
   sendChatMessage: SendChatMessageUseCase;
   loadChatHistory: LoadCachedChatHistoryUseCase;
@@ -110,8 +114,12 @@ export class RoomController {
     return this.deps.observeRoomSync.execute(input);
   }
 
-  addSong(session: RoomSession, media: MediaItem): Promise<QueueItem[]> {
-    return this.deps.addSongToQueue.execute({ session, media });
+  addSong(session: RoomSession, media: MediaItem, requesterId?: string): Promise<QueueItem[]> {
+    return this.deps.addSongToQueue.execute({ session, media, requesterId });
+  }
+
+  observeSongQueue(input: ObserveSongQueueInput): Promise<SongQueueSubscription> {
+    return this.deps.observeSongQueue.execute(input);
   }
 
   reorderSong(session: RoomSession, fromIndex: number, toIndex: number): Promise<QueueItem[]> {

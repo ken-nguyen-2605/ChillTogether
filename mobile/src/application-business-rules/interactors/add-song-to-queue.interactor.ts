@@ -1,19 +1,29 @@
-import type { QueueItem } from "@enterprise/entities";
+import { QueueItem } from "@enterprise/entities";
 import type { ISongQueueRepository } from "../repositories";
 import {
   AddSongToQueueUseCase,
   type AddSongToQueueInput,
 } from "../usecases/add-song-to-queue.usecase";
 
-/** UC-07 Interactor: Appends a song to the shared Music queue (< 400 ms sync). */
+/**
+ * UC-07 Interactor: Enforces Music-mode and `MediaItem.supportsQueue()` invariants,
+ * appends the song to the collaborative Music queue, and returns the ordered queue (< 400 ms).
+ */
 export class AddSongToQueueInteractor implements AddSongToQueueUseCase {
   constructor(private readonly queueRepo: ISongQueueRepository) {}
 
   async execute(input: AddSongToQueueInput): Promise<QueueItem[]> {
-    // TODO(UC-07): Enforce Music-mode queue invariant and apply optimistic queue append.
-    if (input.session.mode !== "MUSIC" || !input.media.supportsQueue()) {
-      throw new Error("Only songs in a Music room can be added to the shared queue.");
+    if (!input.session.supportsQueue()) {
+      throw new Error("Shared queue is only available in Music mode.");
     }
-    return this.queueRepo.addSongToQueue(input.session.groupId, input.media.id);
+    if (!input.media.supportsQueue()) {
+      throw new Error("Only songs can be added to the shared Music queue.");
+    }
+    const updated = await this.queueRepo.addSongToQueue(
+      input.session.groupId,
+      input.media,
+      input.requesterId ?? input.session.hostUserId,
+    );
+    return QueueItem.normalizeOrder(updated);
   }
 }

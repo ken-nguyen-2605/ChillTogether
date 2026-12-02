@@ -3,7 +3,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Share, StatusBar, StyleSheet } from "react-native";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { ChatMessage, RoomSession } from "./src/enterprise-business-rules/entities";
+import {
+  ChatMessage,
+  QueueItem,
+  RoomSession,
+  type MediaItem,
+} from "./src/enterprise-business-rules/entities";
 import {
   AddSongToQueueInteractor,
   AutoCreateRoomInteractor,
@@ -14,6 +19,7 @@ import {
   JoinRoomByCodeInteractor,
   LoadCachedChatHistoryInteractor,
   ObserveRoomSyncInteractor,
+  ObserveSongQueueInteractor,
   RemoveRecentSearchInteractor,
   ReorderSongQueueInteractor,
   ResyncRoomInteractor,
@@ -66,6 +72,7 @@ const APP_THEME = {
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
+  const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
   const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
@@ -107,6 +114,7 @@ export default function App(): React.JSX.Element {
       resyncRoom: new ResyncRoomInteractor(roomRepo),
       observeRoomSync: new ObserveRoomSyncInteractor(roomRepo),
       addSongToQueue: new AddSongToQueueInteractor(queueRepo),
+      observeSongQueue: new ObserveSongQueueInteractor(queueRepo),
       reorderQueue: new ReorderSongQueueInteractor(queueRepo),
       sendChatMessage: new SendChatMessageInteractor(chatRepo),
       loadChatHistory: new LoadCachedChatHistoryInteractor(chatRepo),
@@ -120,6 +128,7 @@ export default function App(): React.JSX.Element {
 
   const activeGroupId = activeSession?.groupId ?? null;
   const activeInviteCode = activeSession?.inviteCode ?? undefined;
+  const activeMode = activeSession?.mode ?? null;
 
   const syncRoomFromServer = useCallback(
     async (groupId: string, inviteCode?: string) => {
@@ -240,13 +249,95 @@ export default function App(): React.JSX.Element {
     };
   }, [activeGroupId, activeInviteCode, controller, performRoomResync, syncRoomFromServer]);
 
+  // Subscribe to collaborative song queue updates in Music mode (UC-07 / FR-05).
+  useEffect(() => {
+    if (!activeGroupId || activeMode !== "MUSIC") {
+      return;
+    }
+    let cancelled = false;
+    let unsubscribeQueue: (() => void) | null = null;
+
+    void controller
+      .observeSongQueue({
+        groupId: activeGroupId,
+        onQueueUpdated: (nextQueue) => {
+          if (!cancelled) {
+            setRoomQueue(nextQueue);
+          }
+        },
+      })
+      .then(({ initialQueue, unsubscribe }) => {
+        if (cancelled) {
+          unsubscribe();
+          return;
+        }
+        unsubscribeQueue = unsubscribe;
+        setRoomQueue(initialQueue);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setRoomQueue([]);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      unsubscribeQueue?.();
+    };
+  }, [activeGroupId, activeMode, controller]);
+
   function handleEnteredRoom(session: RoomSession): void {
     setRoomMessages([]);
+    setRoomQueue([]);
     setClockOffsetMs(0);
     setConnectionStatus("SYNCING");
     previousConnectionStatusRef.current = "SYNCING";
     setActiveSession(session);
   }
+
+  const handleSearchQueueSongs = useCallback(
+    async (query: string): Promise<MediaItem[]> => {
+      const discovery = await controller.searchCatalog(query);
+      return discovery.songs.filter((item) => item.supportsQueue());
+    },
+    [controller],
+  );
+
+  const handleAddSongToQueue = useCallback(
+    async (media: MediaItem): Promise<void> => {
+      if (!activeSession) {
+        return;
+      }
+      if (!activeSession.supportsQueue() || !media.supportsQueue()) {
+        throw new Error("Only songs in a Music room can be added to the shared queue.");
+      }
+
+      const previousQueue = roomQueue;
+      const optimisticItemId = `optimistic_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      setRoomQueue((prev) =>
+        QueueItem.append(prev, {
+          id: optimisticItemId,
+          groupId: activeSession.groupId,
+          mediaId: media.id,
+          title: media.title,
+          requesterId: activeSession.hostUserId,
+        }),
+      );
+
+      try {
+        const authoritativeQueue = await controller.addSong(
+          activeSession,
+          media,
+          activeSession.hostUserId,
+        );
+        setRoomQueue(authoritativeQueue);
+      } catch (err) {
+        setRoomQueue(previousQueue);
+        throw err;
+      }
+    },
+    [activeSession, controller, roomQueue],
+  );
 
   function handleSendRoomMessage(content: string, msgType: "TEXT" | "REACTION" = "TEXT"): void {
     if (!activeSession) {
@@ -328,12 +419,16 @@ export default function App(): React.JSX.Element {
           <RoomScreen
             viewModel={presenter.presentRoom(activeSession, connectionStatus)}
             messages={roomMessages}
+            queue={roomQueue}
             currentUserId={activeSession.hostUserId}
             clockOffsetMs={clockOffsetMs}
             onTogglePlayPause={handleTogglePlayPause}
             onSeek={handleSeek}
+            onSearchQueueSongs={handleSearchQueueSongs}
+            onAddSongToQueue={handleAddSongToQueue}
             onSwitchMode={() => {
               const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
+              setRoomQueue([]);
               setActiveSession(
                 new RoomSession({
                   sessionId: activeSession.sessionId,
@@ -369,6 +464,7 @@ export default function App(): React.JSX.Element {
               syncSubscriptionRef.current?.leaveRoom();
               syncSubscriptionRef.current = null;
               setRoomMessages([]);
+              setRoomQueue([]);
               setClockOffsetMs(0);
               setConnectionStatus("CONNECTED");
               setActiveSession(null);

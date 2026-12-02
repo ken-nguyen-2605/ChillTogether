@@ -105,6 +105,10 @@ export function mapQueueDtoToEntity(groupId: string, dto: RawQueueItemDto): Queu
   });
 }
 
+export function mapQueueDtosToEntities(groupId: string, dtos: RawQueueItemDto[]): QueueItem[] {
+  return QueueItem.normalizeOrder(dtos.map((dto) => mapQueueDtoToEntity(groupId, dto)));
+}
+
 export function mapSessionDtoToEntity(dto: RawSessionDto): RoomSession {
   return new RoomSession({
     sessionId: dto.session_id,
