@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { RoomSession } from "@enterprise/entities";
+import { INVITE_CODE_PATTERN, type RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
 import { SearchBar } from "../components/SearchBar";
@@ -15,7 +15,7 @@ import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
 
 export interface HomeScreenProps {
   controller: RoomController;
-  onEnteredRoom: (session: RoomSession) => void;
+  onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
   onSubmitSearch: (query: string) => void;
 }
 
@@ -36,11 +36,12 @@ export function HomeScreen({
 }: HomeScreenProps): React.JSX.Element {
   const [searchInput, setSearchInput] = useState("");
   const [inviteCode, setInviteCode] = useState("");
+  const [isJoining, setIsJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
   const {
     submittedQuery,
     catalog,
     isLoading,
-    setIsLoading,
     statusMessage,
     setStatusMessage,
     selectMediaAndStartRoom,
@@ -55,20 +56,36 @@ export function HomeScreen({
     onSubmitSearch(trimmed);
   }
 
+  function handleInviteCodeChange(text: string): void {
+    const sanitized = text
+      .replace(/[^a-zA-Z0-9]/g, "")
+      .toUpperCase()
+      .slice(0, 6);
+    setInviteCode(sanitized);
+    if (joinError) {
+      setJoinError(null);
+    }
+  }
+
   async function handleJoinByCode(): Promise<void> {
-    if (!inviteCode.trim()) {
-      setStatusMessage("Enter a 6-character invite code to join.");
+    if (isJoining) {
       return;
     }
-    setIsLoading(true);
+    const normalized = inviteCode.trim().toUpperCase();
+    if (!INVITE_CODE_PATTERN.test(normalized)) {
+      setJoinError("Enter a valid 6-character invite code.");
+      return;
+    }
+    setJoinError(null);
+    setIsJoining(true);
     try {
-      const session = await controller.joinRoom(inviteCode);
-      setStatusMessage(null);
-      onEnteredRoom(session);
+      const { session, clockOffsetMs } = await controller.joinRoom(normalized);
+      setInviteCode("");
+      onEnteredRoom(session, clockOffsetMs);
     } catch (err) {
-      setStatusMessage(err instanceof Error ? err.message : "Room not found or session ended.");
+      setJoinError(err instanceof Error ? err.message : "Room not found or session ended.");
     } finally {
-      setIsLoading(false);
+      setIsJoining(false);
     }
   }
 
@@ -125,28 +142,77 @@ export function HomeScreen({
         </View>
         <View className="flex-row items-center gap-2.5">
           <TextInput
+            testID="invite-code-input"
             className="flex-1 min-h-[46px] bg-[#0D0D15] border border-[#252538] text-white rounded-xl px-3.5 text-sm font-medium tracking-wider"
             placeholder="e.g. CHILL1"
             placeholderTextColor="#66667D"
             autoCapitalize="characters"
+            autoCorrect={false}
+            editable={!isJoining}
             maxLength={6}
             returnKeyType="go"
             value={inviteCode}
-            onChangeText={setInviteCode}
+            onChangeText={handleInviteCodeChange}
             onSubmitEditing={() => {
               void handleJoinByCode();
             }}
           />
           <Pressable
-            className="min-w-[84px] min-h-[46px] px-4 rounded-xl bg-[#7C3AED] flex-row justify-center items-center gap-1.5"
+            testID="join-room-button"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isJoining }}
+            disabled={isJoining}
+            className={`min-w-[84px] min-h-[46px] px-4 rounded-xl flex-row justify-center items-center gap-1.5 ${
+              isJoining ? "bg-[#5B21B6] opacity-80" : "bg-[#7C3AED]"
+            }`}
             onPress={() => {
               void handleJoinByCode();
             }}
           >
-            <Text className="text-white font-bold text-sm">Join</Text>
-            <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+            {isJoining ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <>
+                <Text className="text-white font-bold text-sm">Join</Text>
+                <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+              </>
+            )}
           </Pressable>
         </View>
+
+        {isJoining ? (
+          <View
+            testID="join-sync-skeleton"
+            className="bg-[#121024] border border-[#2D264B] rounded-xl p-3 gap-2.5"
+          >
+            <View className="flex-row items-center gap-2.5">
+              <ActivityIndicator size="small" color="#A78BFA" />
+              <View className="flex-1 gap-0.5">
+                <Text className="text-xs font-bold text-white">Syncing clock with host...</Text>
+                <Text className="text-[11px] text-[#9E9EB8]">
+                  Joining room & aligning playback timestamp...
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center gap-2.5">
+              <View className="w-10 h-10 rounded-lg bg-[#231D3D]" />
+              <View className="flex-1 gap-1.5">
+                <View className="h-2.5 w-3/4 rounded-full bg-[#231D3D]" />
+                <View className="h-2 w-1/2 rounded-full bg-[#1C1833]" />
+              </View>
+            </View>
+          </View>
+        ) : null}
+
+        {joinError ? (
+          <View
+            testID="join-room-error"
+            className="bg-[#2D141C] border border-[#7F1D1D] rounded-xl px-3.5 py-2.5 flex-row items-center gap-2"
+          >
+            <Ionicons name="alert-circle-outline" size={16} color="#FCA5A5" />
+            <Text className="flex-1 text-xs font-medium text-[#FECACA]">{joinError}</Text>
+          </View>
+        ) : null}
       </View>
 
       {statusMessage ? (

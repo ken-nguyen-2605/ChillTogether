@@ -14,6 +14,7 @@ import type {
   HandleQueueReorderUseCase,
   HandleRoomJoinUseCase,
   HandleRoomModeSwitchUseCase,
+  HandleRoomPresenceUseCase,
   HandleSyncPingUseCase,
 } from '../../application-business-rules/usecases/index.js';
 
@@ -23,6 +24,7 @@ import type {
 export class RealtimeController {
   constructor(
     private readonly handleRoomJoinUseCase: HandleRoomJoinUseCase,
+    private readonly handleRoomPresenceUseCase: HandleRoomPresenceUseCase,
     private readonly handlePlaybackControlUseCase: HandlePlaybackControlUseCase,
     private readonly handleQueueAddUseCase: HandleQueueAddUseCase,
     private readonly handleQueueReorderUseCase: HandleQueueReorderUseCase,
@@ -37,6 +39,10 @@ export class RealtimeController {
 
   handleRoomJoin(userId: string, payload: RoomJoinPayload) {
     return this.handleRoomJoinUseCase.execute({ userId, payload });
+  }
+
+  handleRoomPresence(groupId: string, activeParticipantCount: number) {
+    return this.handleRoomPresenceUseCase.execute({ groupId, activeParticipantCount });
   }
 
   handlePlaybackControl(userId: string, payload: ControlActionPayload) {

@@ -46,14 +46,35 @@ CREATE TABLE IF NOT EXISTS media_items (
 );
 
 CREATE TABLE IF NOT EXISTS active_rooms (
-  group_id UUID PRIMARY KEY REFERENCES chat_groups(id) ON DELETE CASCADE,
-  host_user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  current_media_id UUID REFERENCES media_items(id) ON DELETE SET NULL,
+  group_id VARCHAR(128) PRIMARY KEY,
+  session_id VARCHAR(128) NOT NULL,
+  invite_code VARCHAR(6) NOT NULL UNIQUE,
+  host_user_id VARCHAR(128) NOT NULL,
+  current_media_id VARCHAR(128),
+  current_media JSONB,
   session_type VARCHAR(16) NOT NULL CHECK (session_type IN ('MUSIC', 'YOUTUBE', 'WATCH_PARTY')),
   is_playing BOOLEAN NOT NULL DEFAULT FALSE,
   playback_pos_ms BIGINT NOT NULL DEFAULT 0,
+  active_participant_count INT NOT NULL DEFAULT 1 CHECK (active_participant_count >= 1),
+  queue JSONB NOT NULL DEFAULT '[]'::jsonb,
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+CREATE INDEX IF NOT EXISTS idx_active_rooms_invite_code
+  ON active_rooms (invite_code);
+
+CREATE TABLE IF NOT EXISTS room_messages (
+  id VARCHAR(128) PRIMARY KEY,
+  client_message_id VARCHAR(128) NOT NULL UNIQUE,
+  group_id VARCHAR(128) NOT NULL,
+  sender_id VARCHAR(128) NOT NULL,
+  content TEXT NOT NULL,
+  msg_type VARCHAR(16) NOT NULL CHECK (msg_type IN ('TEXT', 'SYSTEM', 'REACTION')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_room_messages_group_created
+  ON room_messages (group_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS queue_items (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

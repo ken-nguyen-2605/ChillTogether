@@ -1,3 +1,4 @@
+import { Pool } from 'pg';
 import type {
   IConnectionRepository,
   IMediaCatalogRepository,
@@ -14,6 +15,7 @@ import {
   HandleQueueReorderUseCase,
   HandleRoomJoinUseCase,
   HandleRoomModeSwitchUseCase,
+  HandleRoomPresenceUseCase,
   HandleSyncPingUseCase,
   IssueAuthTokenUseCase,
   JoinRoomByCodeUseCase,
@@ -42,10 +44,12 @@ import {
   MemoryRoomRepository,
   MemoryUserRepository,
 } from './memory/index.js';
+import { PostgresRoomRepository } from './postgres/index.js';
 import { JwtTokenService } from './security/jwt-token.service.js';
 
 export interface ServerContainer {
-  storageMode: 'dynamodb' | 'memory';
+  storageMode: 'dynamodb' | 'postgres' | 'memory';
+  pgPool: Pool | null;
   allowDevGuestAuth: boolean;
   tokenService: ITokenService;
   userRepo: IUserRepository;
@@ -60,18 +64,24 @@ export interface ServerContainer {
 
 /**
  * Layer 4 (Frameworks & Drivers): Composition root wiring DynamoDB (when DYNAMODB_TABLE_NAME
- * is configured) or in-memory repositories into shared Layer 2 use cases and Layer 3 controllers.
+ * is configured), PostgreSQL (when DATABASE_URL is configured), or in-memory repositories
+ * into shared Layer 2 use cases and Layer 3 controllers.
  */
 export function createServerContainer(): ServerContainer {
   const jwtSecret = process.env.JWT_SECRET ?? 'dev-only-secret-change-in-env';
   const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim() ?? '';
   const allowDevGuestAuth = process.env.ALLOW_DEV_GUEST_AUTH === 'true';
   const dynamoTableName = process.env.DYNAMODB_TABLE_NAME?.trim() ?? '';
+  const databaseUrl = process.env.DATABASE_URL?.trim() ?? '';
 
   const tokenService = new JwtTokenService(jwtSecret);
 
   const isDynamo = Boolean(dynamoTableName);
   const docClient = isDynamo ? createDynamoDocumentClient() : null;
+  const pgPool =
+    !isDynamo && databaseUrl
+      ? new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000 })
+      : null;
 
   const userRepo: IUserRepository =
     isDynamo && docClient
@@ -86,7 +96,9 @@ export function createServerContainer(): ServerContainer {
   const roomRepo: IRoomRepository =
     isDynamo && docClient
       ? new DynamoRoomRepository(docClient, dynamoTableName)
-      : new MemoryRoomRepository();
+      : pgPool
+        ? new PostgresRoomRepository(pgPool)
+        : new MemoryRoomRepository();
 
   const connectionRepo: IConnectionRepository =
     isDynamo && docClient
@@ -114,6 +126,7 @@ export function createServerContainer(): ServerContainer {
   const createRealtimeController = (broadcaster: IRealtimeBroadcaster): RealtimeController =>
     new RealtimeController(
       new HandleRoomJoinUseCase(roomRepo),
+      new HandleRoomPresenceUseCase(roomRepo),
       new HandlePlaybackControlUseCase(roomRepo, broadcaster),
       new HandleQueueAddUseCase(roomRepo, mediaRepo, broadcaster),
       new HandleQueueReorderUseCase(roomRepo, broadcaster),
@@ -123,7 +136,8 @@ export function createServerContainer(): ServerContainer {
     );
 
   return {
-    storageMode: isDynamo ? 'dynamodb' : 'memory',
+    storageMode: isDynamo ? 'dynamodb' : pgPool ? 'postgres' : 'memory',
+    pgPool,
     allowDevGuestAuth,
     tokenService,
     userRepo,

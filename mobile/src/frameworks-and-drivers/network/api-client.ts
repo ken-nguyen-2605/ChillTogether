@@ -12,6 +12,17 @@ export interface ApiErrorPayload {
   };
 }
 
+export class ApiHttpError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = "ApiHttpError";
+  }
+}
+
 interface SourceCodeSpec {
   getConstants?: () => { scriptURL?: string };
   scriptURL?: string;
@@ -99,7 +110,11 @@ export class ApiClient {
 
     if (!response.ok) {
       const apiErr = parsed as Partial<ApiErrorPayload>;
-      throw new Error(apiErr.error?.message ?? `Request failed (${response.status})`);
+      throw new ApiHttpError(
+        response.status,
+        apiErr.error?.message ?? `Request failed (${response.status})`,
+        apiErr.error?.code,
+      );
     }
     return parsed as T;
   }

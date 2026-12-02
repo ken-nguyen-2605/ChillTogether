@@ -10,6 +10,8 @@ export interface IRoomRepository {
   findByGroupId(groupId: string): Promise<RoomRuntimeState | null>;
   findByInviteCode(inviteCode: string): Promise<RoomRuntimeState | null>;
   saveRoom(room: RoomRuntimeState): Promise<void>;
+  updateParticipantCount(groupId: string, activeParticipantCount: number): Promise<RoomRuntimeState | null>;
+  deleteRoom(groupId: string): Promise<void>;
   findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null>;
   saveMessage(message: ChatMessageEntity): Promise<void>;
   listMessages(groupId: string, limit?: number): Promise<ChatMessageEntity[]>;

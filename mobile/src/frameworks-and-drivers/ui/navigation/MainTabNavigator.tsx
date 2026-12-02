@@ -19,7 +19,7 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export interface MainTabNavigatorProps {
   controller: RoomController;
-  onEnteredRoom: (session: RoomSession) => void;
+  onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
 }
 
 const TAB_ICONS: Record<
