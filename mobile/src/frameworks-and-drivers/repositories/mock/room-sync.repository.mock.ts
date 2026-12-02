@@ -1,9 +1,14 @@
 import { MediaItem, RoomSession, type RoomMode } from "@enterprise/entities";
-import type { IRoomSyncRepository, PlaybackControlInput } from "@application/repositories";
+import type {
+  IRoomSyncRepository,
+  PlaybackControlInput,
+  RealtimeConnectionState,
+  RoomPlaybackStateEvent,
+} from "@application/repositories";
 
 /**
  * Layer 4 (Frameworks & Drivers): In-memory mock implementation of IRoomSyncRepository
- * simulating room creation, invite code joining, playback sync, and mode switching.
+ * simulating room creation, invite code joining, playback sync broadcasts, and mode switching.
  */
 function generateMockInviteCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -16,6 +21,13 @@ function generateMockInviteCode(): string {
 
 export class MockRoomSyncRepository implements IRoomSyncRepository {
   private readonly sessionsByCode = new Map<string, RoomSession>();
+  private readonly sessionsByGroupId = new Map<string, RoomSession>();
+  private readonly playbackListeners = new Map<
+    string,
+    Set<(event: RoomPlaybackStateEvent) => void>
+  >();
+  private readonly connectionListeners = new Set<(state: RealtimeConnectionState) => void>();
+  private connectionState: RealtimeConnectionState = "CONNECTED";
 
   async createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession> {
     let inviteCode = generateMockInviteCode();
@@ -35,6 +47,7 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
       activeParticipantCount: 1,
     });
     this.sessionsByCode.set(inviteCode, session);
+    this.sessionsByGroupId.set(groupId, session);
     return session;
   }
 
@@ -42,7 +55,15 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
     const normalized = inviteCode.trim().toUpperCase();
     const existing = this.sessionsByCode.get(normalized);
     if (existing) {
-      return existing;
+      const nowMs = Date.now();
+      const projected = existing.withPlaybackState({
+        isPlaying: existing.isPlaying,
+        playbackPositionMs: existing.getExpectedPositionMs(nowMs),
+        serverTimestampMs: nowMs,
+      });
+      this.sessionsByCode.set(normalized, projected);
+      this.sessionsByGroupId.set(projected.groupId, projected);
+      return projected;
     }
 
     const fallback = new RoomSession({
@@ -65,10 +86,102 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
       activeParticipantCount: 2,
     });
     this.sessionsByCode.set(normalized, fallback);
+    this.sessionsByGroupId.set(fallback.groupId, fallback);
     return fallback;
   }
 
-  async emitPlaybackControl(_input: PlaybackControlInput): Promise<void> {
+  async emitPlaybackControl(input: PlaybackControlInput): Promise<void> {
+    const nowMs = Date.now();
+    const existing = this.sessionsByGroupId.get(input.groupId);
+    const nextIsPlaying =
+      input.action === "PLAY"
+        ? true
+        : input.action === "PAUSE"
+          ? false
+          : (existing?.isPlaying ?? false);
+
+    if (existing) {
+      const updated = existing.withPlaybackState({
+        isPlaying: nextIsPlaying,
+        playbackPositionMs: input.targetPositionMs,
+        serverTimestampMs: nowMs,
+      });
+      this.sessionsByGroupId.set(input.groupId, updated);
+      this.sessionsByCode.set(updated.inviteCode, updated);
+    }
+
+    const event: RoomPlaybackStateEvent = {
+      groupId: input.groupId,
+      triggeredBy: existing?.hostUserId ?? "user_mock_1",
+      action: input.action,
+      isPlaying: nextIsPlaying,
+      playbackPositionMs: input.targetPositionMs,
+      serverTimestampMs: nowMs,
+      activeParticipantCount: existing?.activeParticipantCount ?? 1,
+    };
+
+    const listeners = this.playbackListeners.get(input.groupId);
+    if (listeners) {
+      for (const listener of listeners) {
+        listener(event);
+      }
+    }
+  }
+
+  async measureClockOffsetMs(): Promise<number> {
+    return 0;
+  }
+
+  async requestRoomSync(groupId: string): Promise<RoomPlaybackStateEvent | null> {
+    const existing = this.sessionsByGroupId.get(groupId);
+    if (!existing) {
+      return null;
+    }
+    const nowMs = Date.now();
+    return {
+      groupId: existing.groupId,
+      triggeredBy: existing.hostUserId,
+      action: existing.isPlaying ? "PLAY" : "PAUSE",
+      isPlaying: existing.isPlaying,
+      playbackPositionMs: existing.getExpectedPositionMs(nowMs),
+      serverTimestampMs: nowMs,
+      activeParticipantCount: existing.activeParticipantCount,
+    };
+  }
+
+  subscribePlaybackState(
+    groupId: string,
+    listener: (event: RoomPlaybackStateEvent) => void,
+  ): () => void {
+    let set = this.playbackListeners.get(groupId);
+    if (!set) {
+      set = new Set();
+      this.playbackListeners.set(groupId, set);
+    }
+    set.add(listener);
+    return () => {
+      set?.delete(listener);
+      if (set && set.size === 0) {
+        this.playbackListeners.delete(groupId);
+      }
+    };
+  }
+
+  subscribeConnectionState(listener: (state: RealtimeConnectionState) => void): () => void {
+    this.connectionListeners.add(listener);
+    listener(this.connectionState);
+    return () => {
+      this.connectionListeners.delete(listener);
+    };
+  }
+
+  subscribeParticipantCount(_groupId: string, _listener: (count: number) => void): () => void {
+    return () => {
+      // No-op in mock mode.
+    };
+  }
+
+  leaveRoom(_groupId: string): void {
     // No-op in mock mode.
   }
 

@@ -5,6 +5,7 @@ import type {
   QueueReorderPayload,
   RoomJoinPayload,
   RoomModeSwitchPayload,
+  SyncPingPayload,
 } from '../../types/contracts.js';
 import type {
   HandleChatSendUseCase,
@@ -13,6 +14,7 @@ import type {
   HandleQueueReorderUseCase,
   HandleRoomJoinUseCase,
   HandleRoomModeSwitchUseCase,
+  HandleSyncPingUseCase,
 } from '../../application-business-rules/usecases/index.js';
 
 /**
@@ -26,7 +28,12 @@ export class RealtimeController {
     private readonly handleQueueReorderUseCase: HandleQueueReorderUseCase,
     private readonly handleChatSendUseCase: HandleChatSendUseCase,
     private readonly handleRoomModeSwitchUseCase: HandleRoomModeSwitchUseCase,
+    private readonly handleSyncPingUseCase: HandleSyncPingUseCase,
   ) {}
+
+  handleSyncPing(payload: SyncPingPayload) {
+    return this.handleSyncPingUseCase.execute(payload);
+  }
 
   handleRoomJoin(userId: string, payload: RoomJoinPayload) {
     return this.handleRoomJoinUseCase.execute({ userId, payload });

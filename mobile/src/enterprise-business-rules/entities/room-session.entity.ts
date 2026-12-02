@@ -61,12 +61,67 @@ export class RoomSession {
     return this.activeParticipantCount >= 1;
   }
 
-  /** Determines whether local playback drift exceeds the synchronization threshold. */
-  public needsDriftCorrection(localPositionMs: number, clockOffsetMs = 0): boolean {
+  /** Projects the authoritative playback timestamp at `nowMs` adjusted for clock offset. */
+  public getExpectedPositionMs(nowMs = Date.now(), clockOffsetMs = 0): number {
     const elapsedMs = this.isPlaying
-      ? Math.max(0, Date.now() + clockOffsetMs - this.serverTimestampMs)
+      ? Math.max(0, nowMs + clockOffsetMs - this.serverTimestampMs)
       : 0;
-    const expectedPositionMs = this.playbackPositionMs + elapsedMs;
-    return Math.abs(expectedPositionMs - localPositionMs) > DRIFT_CORRECTION_THRESHOLD_MS;
+    const projected = Math.max(0, this.playbackPositionMs + elapsedMs);
+    const durationMs = this.currentMedia?.durationMs ?? 0;
+    return durationMs > 0 ? Math.min(projected, durationMs) : projected;
+  }
+
+  /** Signed drift in milliseconds (`expected - local`). */
+  public computeDriftMs(localPositionMs: number, nowMs = Date.now(), clockOffsetMs = 0): number {
+    return this.getExpectedPositionMs(nowMs, clockOffsetMs) - localPositionMs;
+  }
+
+  /** Determines whether local playback drift exceeds the synchronization threshold (<= 500 ms SLA). */
+  public needsDriftCorrection(
+    localPositionMs: number,
+    clockOffsetMs = 0,
+    nowMs = Date.now(),
+  ): boolean {
+    return (
+      Math.abs(this.computeDriftMs(localPositionMs, nowMs, clockOffsetMs)) >
+      DRIFT_CORRECTION_THRESHOLD_MS
+    );
+  }
+
+  /** Returns an immutable updated copy with fresh authoritative playback sync state. */
+  public withPlaybackState(update: {
+    isPlaying: boolean;
+    playbackPositionMs: number;
+    serverTimestampMs: number;
+    activeParticipantCount?: number;
+  }): RoomSession {
+    return new RoomSession({
+      sessionId: this.sessionId,
+      groupId: this.groupId,
+      inviteCode: this.inviteCode,
+      hostUserId: this.hostUserId,
+      mode: this.mode,
+      currentMedia: this.currentMedia,
+      isPlaying: update.isPlaying,
+      playbackPositionMs: Math.max(0, Math.round(update.playbackPositionMs)),
+      serverTimestampMs: update.serverTimestampMs,
+      activeParticipantCount: update.activeParticipantCount ?? this.activeParticipantCount,
+    });
+  }
+
+  /** Returns an immutable updated copy with a new participant count. */
+  public withParticipantCount(activeParticipantCount: number): RoomSession {
+    return new RoomSession({
+      sessionId: this.sessionId,
+      groupId: this.groupId,
+      inviteCode: this.inviteCode,
+      hostUserId: this.hostUserId,
+      mode: this.mode,
+      currentMedia: this.currentMedia,
+      isPlaying: this.isPlaying,
+      playbackPositionMs: this.playbackPositionMs,
+      serverTimestampMs: this.serverTimestampMs,
+      activeParticipantCount,
+    });
   }
 }

@@ -16,8 +16,13 @@ import type {
   GetYoutubeChatOptionUseCase,
   JoinRoomByCodeUseCase,
   LoadCachedChatHistoryUseCase,
+  ObserveRoomSyncInput,
+  ObserveRoomSyncUseCase,
   RemoveRecentSearchUseCase,
   ReorderSongQueueUseCase,
+  ResyncRoomOutput,
+  ResyncRoomUseCase,
+  RoomSyncSubscription,
   SearchMediaUseCase,
   SendChatMessageUseCase,
   SetYoutubeChatOptionUseCase,
@@ -39,6 +44,8 @@ export interface RoomControllerDeps {
   shareInviteCode: ShareInviteCodeUseCase;
   joinByCode: JoinRoomByCodeUseCase;
   syncPlayState: SyncPlayStateUseCase;
+  resyncRoom: ResyncRoomUseCase;
+  observeRoomSync: ObserveRoomSyncUseCase;
   addSongToQueue: AddSongToQueueUseCase;
   reorderQueue: ReorderSongQueueUseCase;
   sendChatMessage: SendChatMessageUseCase;
@@ -93,6 +100,14 @@ export class RoomController {
       action: "SEEK",
       targetPositionMs,
     });
+  }
+
+  resyncRoom(groupId: string, inviteCode?: string): Promise<ResyncRoomOutput> {
+    return this.deps.resyncRoom.execute({ groupId, inviteCode });
+  }
+
+  observeRoomSync(input: ObserveRoomSyncInput): Promise<RoomSyncSubscription> {
+    return this.deps.observeRoomSync.execute(input);
   }
 
   addSong(session: RoomSession, media: MediaItem): Promise<QueueItem[]> {

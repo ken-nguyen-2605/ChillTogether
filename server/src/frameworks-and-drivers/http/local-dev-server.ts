@@ -13,6 +13,7 @@ import type {
   RoomJoinPayload,
   RoomModeSwitchPayload,
   StartSessionRequest,
+  SyncPingPayload,
 } from '../../types/contracts.js';
 import type { IRealtimeBroadcaster } from '../../application-business-rules/services/index.js';
 import { resolveAuthenticatedUserId } from '../../interface-adapters/auth/bearer-auth.js';
@@ -204,12 +205,62 @@ export function startLocalDevServer(): void {
       }
     };
 
+    const emitParticipantCount = (groupId: string): number => {
+      const count = Math.max(1, io.sockets.adapter.rooms.get(groupId)?.size ?? 1);
+      io.to(groupId).emit('room:participants_updated', {
+        group_id: groupId,
+        active_participant_count: count,
+      });
+      return count;
+    };
+
+    socket.on('sync:ping', (payload: SyncPingPayload, ack?: (resp: unknown) => void) => {
+      void runSocketAction(async () => realtimeController.handleSyncPing(payload), ack);
+    });
+
     socket.on('room:join', (payload: RoomJoinPayload, ack?: (resp: unknown) => void) => {
       void runSocketAction(async () => {
         const result = await realtimeController.handleRoomJoin(userId, payload);
         await socket.join(result.group_id);
-        return result;
+        const activeParticipantCount = emitParticipantCount(result.group_id);
+        return {
+          ...result,
+          sync_state: result.sync_state
+            ? { ...result.sync_state, active_participant_count: activeParticipantCount }
+            : null,
+        };
       }, ack);
+    });
+
+    socket.on('room:leave', (payload: { group_id?: string }, ack?: (resp: unknown) => void) => {
+      void runSocketAction(async () => {
+        if (payload?.group_id) {
+          await socket.leave(payload.group_id);
+          const remaining = io.sockets.adapter.rooms.get(payload.group_id)?.size ?? 0;
+          if (remaining > 0) {
+            io.to(payload.group_id).emit('room:participants_updated', {
+              group_id: payload.group_id,
+              active_participant_count: remaining,
+            });
+          }
+        }
+        return { ok: true };
+      }, ack);
+    });
+
+    socket.on('disconnecting', () => {
+      for (const roomId of socket.rooms) {
+        if (roomId === socket.id) {
+          continue;
+        }
+        const remaining = Math.max(0, (io.sockets.adapter.rooms.get(roomId)?.size ?? 1) - 1);
+        if (remaining > 0) {
+          io.to(roomId).emit('room:participants_updated', {
+            group_id: roomId,
+            active_participant_count: remaining,
+          });
+        }
+      }
     });
 
     socket.on(

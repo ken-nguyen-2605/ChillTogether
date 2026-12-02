@@ -110,6 +110,7 @@ All design deviations between the Assignment 01 specification and the Assignment
 | :--- | :--- | :--- | :--- |
 | 2026-11-16 | Project Scaffold | Assignment 01 Ch. 4 & Ch. 5 | Initial repository scaffold aligning `mobile/` 4-layer Clean Architecture and `server/` unified Express + Socket.IO + PostgreSQL contracts. |
 | 2026-11-16 | Monorepo & Tooling | Assignment 01 Ch. 4 | Adopted **PNPM Workspaces + Turborepo** (`node-linker=hoisted`) and Expo (`expo-sqlite`, `expo-secure-store`, `expo-screen-orientation`) for fast cached monorepo tasks and unified cross-platform builds. |
+| 2026-12-02 | Synchronized Media Playback (UC-06) | Assignment 01 Ch. 4 & FR-04 | Integrated `react-native-youtube-iframe` (`react-native-webview`) for Watch Party playback and `expo-audio` (official Expo SDK 58 audio module) for Music playback so synchronized playback and `<= 500 ms` drift correction run natively inside Expo Go without requiring custom native prebuilds. |
 
 ## Start project locally
 

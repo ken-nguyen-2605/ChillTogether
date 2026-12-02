@@ -5,7 +5,10 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "dark",
-    "platforms": ["ios", "android"],
+    "platforms": [
+      "ios",
+      "android"
+    ],
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.chilltogether.mobile"
@@ -16,7 +19,8 @@
     "plugins": [
       "expo-sqlite",
       "expo-secure-store",
-      "expo-screen-orientation"
+      "expo-screen-orientation",
+      "expo-audio"
     ]
   }
 }

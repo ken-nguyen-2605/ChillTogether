@@ -1,5 +1,5 @@
 import "./global.css";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Share, StatusBar, StyleSheet } from "react-native";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -13,16 +13,22 @@ import {
   GetYoutubeChatOptionInteractor,
   JoinRoomByCodeInteractor,
   LoadCachedChatHistoryInteractor,
+  ObserveRoomSyncInteractor,
   RemoveRecentSearchInteractor,
   ReorderSongQueueInteractor,
+  ResyncRoomInteractor,
   SearchMediaInteractor,
   SendChatMessageInteractor,
   SetYoutubeChatOptionInteractor,
   ShareInviteCodeInteractor,
   SyncPlayStateInteractor,
 } from "./src/application-business-rules/interactors";
+import type { RoomSyncSubscription } from "./src/application-business-rules/usecases";
 import { RoomController } from "./src/interface-adapters/controllers/room.controller";
-import { RoomPresenter } from "./src/interface-adapters/presenters/room.presenter";
+import {
+  RoomPresenter,
+  type RoomConnectionStatus,
+} from "./src/interface-adapters/presenters/room.presenter";
 import { ApiClient, resolveApiBaseUrl } from "./src/frameworks-and-drivers/network/api-client";
 import { SocketManager } from "./src/frameworks-and-drivers/network/socket-manager";
 import {
@@ -60,6 +66,10 @@ const APP_THEME = {
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
+  const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
+  const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
+  const previousConnectionStatusRef = useRef<RoomConnectionStatus>("CONNECTED");
 
   const { controller, presenter } = useMemo(() => {
     const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo } = (() => {
@@ -94,6 +104,8 @@ export default function App(): React.JSX.Element {
       shareInviteCode: new ShareInviteCodeInteractor(roomRepo),
       joinByCode: new JoinRoomByCodeInteractor(roomRepo),
       syncPlayState: new SyncPlayStateInteractor(roomRepo),
+      resyncRoom: new ResyncRoomInteractor(roomRepo),
+      observeRoomSync: new ObserveRoomSyncInteractor(roomRepo),
       addSongToQueue: new AddSongToQueueInteractor(queueRepo),
       reorderQueue: new ReorderSongQueueInteractor(queueRepo),
       sendChatMessage: new SendChatMessageInteractor(chatRepo),
@@ -107,6 +119,53 @@ export default function App(): React.JSX.Element {
   }, []);
 
   const activeGroupId = activeSession?.groupId ?? null;
+  const activeInviteCode = activeSession?.inviteCode ?? undefined;
+
+  const syncRoomFromServer = useCallback(
+    async (groupId: string, inviteCode?: string) => {
+      try {
+        const resync = await controller.resyncRoom(groupId, inviteCode);
+        setClockOffsetMs(resync.clockOffsetMs);
+        if (resync.state) {
+          const syncedState = resync.state;
+          setActiveSession((prev) =>
+            prev && prev.groupId === groupId
+              ? prev.withPlaybackState({
+                  isPlaying: syncedState.isPlaying,
+                  playbackPositionMs: syncedState.playbackPositionMs,
+                  serverTimestampMs: syncedState.serverTimestampMs,
+                  activeParticipantCount: syncedState.activeParticipantCount,
+                })
+              : prev,
+          );
+        }
+        setConnectionStatus("CONNECTED");
+      } catch {
+        if (inviteCode) {
+          try {
+            const refreshed = await controller.joinRoom(inviteCode);
+            setActiveSession(refreshed);
+            setConnectionStatus("CONNECTED");
+            return;
+          } catch {
+            // Fall through to connection lost recovery banner.
+          }
+        }
+        setConnectionStatus("CONNECTION_LOST");
+      }
+    },
+    [controller],
+  );
+
+  const performRoomResync = useCallback(
+    async (groupId: string, inviteCode?: string) => {
+      setConnectionStatus("SYNCING");
+      await syncRoomFromServer(groupId, inviteCode);
+    },
+    [syncRoomFromServer],
+  );
+
+  // Load room chat history when entering a room.
   useEffect(() => {
     if (!activeGroupId) {
       return;
@@ -129,8 +188,63 @@ export default function App(): React.JSX.Element {
     };
   }, [activeGroupId, controller]);
 
+  // Subscribe to real-time playback sync broadcasts, connection health, and clock offset.
+  useEffect(() => {
+    if (!activeGroupId) {
+      return;
+    }
+    let cancelled = false;
+
+    void controller
+      .observeRoomSync({
+        groupId: activeGroupId,
+        onPlaybackState: (event) => {
+          setActiveSession((prev) =>
+            prev && prev.groupId === event.groupId
+              ? prev.withPlaybackState({
+                  isPlaying: event.isPlaying,
+                  playbackPositionMs: event.playbackPositionMs,
+                  serverTimestampMs: event.serverTimestampMs,
+                  activeParticipantCount: event.activeParticipantCount,
+                })
+              : prev,
+          );
+        },
+        onConnectionState: (nextState) => {
+          const prevState = previousConnectionStatusRef.current;
+          previousConnectionStatusRef.current = nextState;
+          setConnectionStatus(nextState);
+          if (nextState === "CONNECTED" && prevState === "CONNECTION_LOST") {
+            void performRoomResync(activeGroupId, activeInviteCode);
+          }
+        },
+        onParticipantCount: (count) => {
+          setActiveSession((prev) =>
+            prev && prev.groupId === activeGroupId ? prev.withParticipantCount(count) : prev,
+          );
+        },
+      })
+      .then((subscription) => {
+        if (cancelled) {
+          subscription.unsubscribe();
+          return;
+        }
+        syncSubscriptionRef.current = subscription;
+        void syncRoomFromServer(activeGroupId, activeInviteCode);
+      });
+
+    return () => {
+      cancelled = true;
+      syncSubscriptionRef.current?.unsubscribe();
+      syncSubscriptionRef.current = null;
+    };
+  }, [activeGroupId, activeInviteCode, controller, performRoomResync, syncRoomFromServer]);
+
   function handleEnteredRoom(session: RoomSession): void {
     setRoomMessages([]);
+    setClockOffsetMs(0);
+    setConnectionStatus("SYNCING");
+    previousConnectionStatusRef.current = "SYNCING";
     setActiveSession(session);
   }
 
@@ -156,6 +270,53 @@ export default function App(): React.JSX.Element {
     }
   }
 
+  function handleTogglePlayPause(currentPositionMs: number): void {
+    if (!activeSession) {
+      return;
+    }
+    const nextPlaying = !activeSession.isPlaying;
+    const safePositionMs = Math.max(0, Math.round(currentPositionMs));
+    const estimatedServerNow = Date.now() + clockOffsetMs;
+
+    setActiveSession((prev) =>
+      prev
+        ? prev.withPlaybackState({
+            isPlaying: nextPlaying,
+            playbackPositionMs: safePositionMs,
+            serverTimestampMs: estimatedServerNow,
+          })
+        : prev,
+    );
+
+    void controller
+      .togglePlayPause(activeSession.groupId, nextPlaying, safePositionMs)
+      .catch(() => {
+        setConnectionStatus("CONNECTION_LOST");
+      });
+  }
+
+  function handleSeek(targetPositionMs: number): void {
+    if (!activeSession) {
+      return;
+    }
+    const safePositionMs = Math.max(0, Math.round(targetPositionMs));
+    const estimatedServerNow = Date.now() + clockOffsetMs;
+
+    setActiveSession((prev) =>
+      prev
+        ? prev.withPlaybackState({
+            isPlaying: prev.isPlaying,
+            playbackPositionMs: safePositionMs,
+            serverTimestampMs: estimatedServerNow,
+          })
+        : prev,
+    );
+
+    void controller.seekTo(activeSession.groupId, safePositionMs).catch(() => {
+      setConnectionStatus("CONNECTION_LOST");
+    });
+  }
+
   return (
     <SafeAreaProvider>
       <SafeAreaView
@@ -165,35 +326,12 @@ export default function App(): React.JSX.Element {
         <StatusBar barStyle="light-content" />
         {activeSession ? (
           <RoomScreen
-            viewModel={presenter.presentRoom(activeSession, "CONNECTED")}
+            viewModel={presenter.presentRoom(activeSession, connectionStatus)}
             messages={roomMessages}
             currentUserId={activeSession.hostUserId}
-            onTogglePlayPause={() => {
-              const nextPlaying = !activeSession.isPlaying;
-              setActiveSession(
-                new RoomSession({
-                  sessionId: activeSession.sessionId,
-                  groupId: activeSession.groupId,
-                  inviteCode: activeSession.inviteCode,
-                  hostUserId: activeSession.hostUserId,
-                  mode: activeSession.mode,
-                  currentMedia: activeSession.currentMedia,
-                  isPlaying: nextPlaying,
-                  playbackPositionMs: activeSession.playbackPositionMs,
-                  serverTimestampMs: Date.now(),
-                  activeParticipantCount: activeSession.activeParticipantCount,
-                }),
-              );
-              void controller
-                .togglePlayPause(
-                  activeSession.groupId,
-                  nextPlaying,
-                  activeSession.playbackPositionMs,
-                )
-                .catch(() => {
-                  // Keep responsive UI state if socket ack fails in offline dev.
-                });
-            }}
+            clockOffsetMs={clockOffsetMs}
+            onTogglePlayPause={handleTogglePlayPause}
+            onSeek={handleSeek}
             onSwitchMode={() => {
               const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
               setActiveSession(
@@ -206,7 +344,7 @@ export default function App(): React.JSX.Element {
                   currentMedia: activeSession.currentMedia,
                   isPlaying: activeSession.isPlaying,
                   playbackPositionMs: activeSession.playbackPositionMs,
-                  serverTimestampMs: Date.now(),
+                  serverTimestampMs: Date.now() + clockOffsetMs,
                   activeParticipantCount: activeSession.activeParticipantCount,
                 }),
               );
@@ -225,10 +363,14 @@ export default function App(): React.JSX.Element {
             onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
             onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
             onRetrySync={() => {
-              void controller.joinRoom(activeSession.inviteCode).then(setActiveSession);
+              void performRoomResync(activeSession.groupId, activeSession.inviteCode);
             }}
             onLeaveRoom={() => {
+              syncSubscriptionRef.current?.leaveRoom();
+              syncSubscriptionRef.current = null;
               setRoomMessages([]);
+              setClockOffsetMs(0);
+              setConnectionStatus("CONNECTED");
               setActiveSession(null);
             }}
           />

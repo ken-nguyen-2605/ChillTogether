@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -8,15 +8,24 @@ import {
   Text,
   TextInput,
   View,
+  type LayoutChangeEvent,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { ChatMessage, QueueItem } from "@enterprise/entities";
 import type { RoomViewModel } from "@interface/presenters/room.presenter";
+import {
+  computeExpectedPlaybackPositionMs,
+  extractYoutubeVideoId,
+} from "../../media/media-url-utils";
+import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
+import { YoutubeSyncPlayer } from "../../media/YoutubeSyncPlayer";
 import { formatDuration } from "../components/MediaDiscoverySections";
+import { SyncSeekBar } from "../components/SyncSeekBar";
 
 /**
  * Layer 4 (Frameworks & Drivers): Synchronized Room screen supporting YouTube Watch Party
- * stage, Music split-view + Shared Queue, quick reactions, and real-time Room Chat.
+ * (`react-native-youtube-iframe`), Music Mode (`expo-audio`), interactive Play/Pause/Seek,
+ * `LIVE SYNC` / `PLAYING FROM CACHE` status indicators, quick reactions, and real-time Room Chat.
  */
 
 export interface RoomScreenProps {
@@ -24,7 +33,9 @@ export interface RoomScreenProps {
   messages: ChatMessage[];
   queue?: QueueItem[];
   currentUserId?: string;
-  onTogglePlayPause: () => void;
+  clockOffsetMs?: number;
+  onTogglePlayPause: (currentPositionMs: number) => void;
+  onSeek: (targetPositionMs: number) => void;
   onSwitchMode: () => void;
   onShareInviteCode: () => void;
   onSendMessage: (content: string) => void;
@@ -36,6 +47,8 @@ export interface RoomScreenProps {
 const QUICK_REACTIONS = ["🔥", "😂", "😮", "💜"] as const;
 
 const AVATAR_COLORS = ["#E57373", "#64B5F6", "#FFD54F", "#81C784"] as const;
+
+const SKIP_STEP_MS = 10_000;
 
 function formatMessageTime(isoDate: string): string {
   const date = new Date(isoDate);
@@ -62,7 +75,9 @@ export function RoomScreen({
   messages,
   queue = [],
   currentUserId = "user_local",
+  clockOffsetMs = 0,
   onTogglePlayPause,
+  onSeek,
   onSwitchMode,
   onShareInviteCode,
   onSendMessage,
@@ -75,32 +90,145 @@ export function RoomScreen({
   const [showMenu, setShowMenu] = useState(false);
   const [isFullscreenStage, setIsFullscreenStage] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
-  const [elapsedTickMs, setElapsedTickMs] = useState(0);
+  const [stageLayout, setStageLayout] = useState({ width: 0, height: 0 });
+  const [youtubeErrorState, setYoutubeErrorState] = useState<{
+    videoId: string | null;
+    message: string;
+  } | null>(null);
+  const [detectedDurationState, setDetectedDurationState] = useState<{
+    videoId: string | null;
+    durationMs: number;
+  } | null>(null);
+  const [reportedYoutubePos, setReportedYoutubePos] = useState<{
+    stamp: number;
+    positionMs: number;
+  } | null>(null);
+  const [youtubeClockNowMs, setYoutubeClockNowMs] = useState(() => Date.now());
+  const [scrubPreviewMs, setScrubPreviewMs] = useState<number | null>(null);
+  const [showStageOverlay, setShowStageOverlay] = useState(true);
 
+  const youtubeVideoId = useMemo(
+    () =>
+      viewModel.mode === "YOUTUBE"
+        ? extractYoutubeVideoId(viewModel.streamUrl, viewModel.mediaId)
+        : null,
+    [viewModel.mode, viewModel.streamUrl, viewModel.mediaId],
+  );
+
+  const youtubeError =
+    youtubeErrorState?.videoId === youtubeVideoId ? youtubeErrorState.message : null;
+  const detectedYoutubeDurationMs =
+    detectedDurationState?.videoId === youtubeVideoId ? detectedDurationState.durationMs : 0;
+  const effectiveYoutubeDurationMs =
+    viewModel.durationMs > 0 ? viewModel.durationMs : detectedYoutubeDurationMs;
+
+  // Keep YouTube fallback clock ticking smoothly when iframe is loading or errored.
   useEffect(() => {
-    if (!viewModel.isPlaying || viewModel.isEmptyRoom) {
+    if (viewModel.mode !== "YOUTUBE" || !viewModel.isPlaying || viewModel.isEmptyRoom) {
       return;
     }
+
     const timer = setInterval(() => {
-      setElapsedTickMs((prev) => prev + 1000);
-    }, 1000);
+      setYoutubeClockNowMs(Date.now());
+    }, 500);
     return () => {
       clearInterval(timer);
     };
-  }, [viewModel.isPlaying, viewModel.isEmptyRoom]);
+  }, [viewModel.mode, viewModel.isPlaying, viewModel.isEmptyRoom]);
 
-  const rawElapsedMs = viewModel.playbackPositionMs + elapsedTickMs;
-  const displayElapsedMs =
-    viewModel.durationMs > 0 ? Math.min(rawElapsedMs, viewModel.durationMs) : rawElapsedMs;
-  const progressRatio =
-    viewModel.durationMs > 0
-      ? Math.min(1, Math.max(0, displayElapsedMs / viewModel.durationMs))
-      : 0;
-  const progressPercent = `${Math.round(progressRatio * 100)}%` as `${number}%`;
+  const fallbackYoutubePositionMs = computeExpectedPlaybackPositionMs({
+    isPlaying: viewModel.isPlaying,
+    playbackPositionMs: viewModel.playbackPositionMs,
+    serverTimestampMs: viewModel.serverTimestampMs,
+    durationMs: effectiveYoutubeDurationMs,
+    clockOffsetMs,
+    nowMs: youtubeClockNowMs,
+  });
+
+  const youtubePositionMs =
+    reportedYoutubePos?.stamp === viewModel.serverTimestampMs
+      ? reportedYoutubePos.positionMs
+      : fallbackYoutubePositionMs;
+
+  const handleYoutubePositionChange = useCallback(
+    (positionMs: number) => {
+      setReportedYoutubePos({ stamp: viewModel.serverTimestampMs, positionMs });
+    },
+    [viewModel.serverTimestampMs],
+  );
+
+  const handleYoutubeDurationDetected = useCallback(
+    (durationMs: number) => {
+      setDetectedDurationState({ videoId: youtubeVideoId, durationMs });
+    },
+    [youtubeVideoId],
+  );
+
+  const handleYoutubePlayerError = useCallback(
+    (message: string) => {
+      setYoutubeErrorState({ videoId: youtubeVideoId, message });
+    },
+    [youtubeVideoId],
+  );
+
+  // Music mode synchronized audio player (Expo Audio with <= 500 ms drift correction).
+  const audioPlayer = useAudioSyncPlayer({
+    enabled: viewModel.mode === "MUSIC" && !viewModel.isEmptyRoom,
+    streamUrl: viewModel.streamUrl,
+    isPlaying: viewModel.isPlaying,
+    playbackPositionMs: viewModel.playbackPositionMs,
+    serverTimestampMs: viewModel.serverTimestampMs,
+    durationMs: viewModel.durationMs,
+    clockOffsetMs,
+  });
+
+  const activeDurationMs =
+    viewModel.mode === "MUSIC" ? audioPlayer.durationMs : effectiveYoutubeDurationMs;
+  const activePositionMs = viewModel.mode === "MUSIC" ? audioPlayer.positionMs : youtubePositionMs;
+  const displayElapsedMs = scrubPreviewMs ?? activePositionMs;
 
   const listenerLabel = `${viewModel.participantCount} ${
     viewModel.participantCount === 1 ? "listener" : "listeners"
   }`;
+
+  const syncDotColor = viewModel.connectionStatus === "CONNECTED" ? "#22C55E" : "#F59E0B";
+  const headerSyncText =
+    viewModel.connectionStatus === "CONNECTED"
+      ? `Synced · ${listenerLabel}`
+      : viewModel.connectionStatus === "SYNCING"
+        ? `Syncing · ${listenerLabel}`
+        : `Playing from cache · ${listenerLabel}`;
+
+  const handleStageLayout = useCallback((event: LayoutChangeEvent) => {
+    const { width, height } = event.nativeEvent.layout;
+    setStageLayout((prev) =>
+      Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1
+        ? prev
+        : { width, height },
+    );
+  }, []);
+
+  const handleSeekByDelta = useCallback(
+    (deltaMs: number) => {
+      const next = Math.max(
+        0,
+        activeDurationMs > 0
+          ? Math.min(activeDurationMs, activePositionMs + deltaMs)
+          : activePositionMs + deltaMs,
+      );
+      setScrubPreviewMs(null);
+      onSeek(next);
+    },
+    [activeDurationMs, activePositionMs, onSeek],
+  );
+
+  const handleSeekComplete = useCallback(
+    (targetMs: number) => {
+      setScrubPreviewMs(null);
+      onSeek(targetMs);
+    },
+    [onSeek],
+  );
 
   function handleSharePress(): void {
     onShareInviteCode();
@@ -116,6 +244,8 @@ export function RoomScreen({
     setDraftMessage("");
     onSendMessage(trimmed);
   }
+
+  const controlsVisible = showStageOverlay || !viewModel.isPlaying || viewModel.isEmptyRoom;
 
   return (
     <KeyboardAvoidingView
@@ -138,8 +268,8 @@ export function RoomScreen({
           </Text>
           <View className="flex-row items-center gap-2 mt-0.5">
             <View className="flex-row items-center gap-1.5">
-              <View className="w-2 h-2 rounded-full bg-[#22C55E]" />
-              <Text className="text-xs text-[#9E9EB8]">Synced · {listenerLabel}</Text>
+              <View className="w-2 h-2 rounded-full" style={{ backgroundColor: syncDotColor }} />
+              <Text className="text-xs text-[#9E9EB8]">{headerSyncText}</Text>
             </View>
             <Pressable
               className="px-2 py-0.5 rounded-full bg-[#1C192E] border border-[#2D264B]"
@@ -196,13 +326,23 @@ export function RoomScreen({
         </View>
       ) : null}
 
-      {/* Sync / Connection Error Banner */}
+      {/* Sync / Connection-Lost Recovery Banner ("PLAYING FROM CACHE" / "Retry Sync") */}
       {viewModel.statusBannerText ? (
-        <View className="mx-4 mb-2.5 bg-[#3B2F12] rounded-xl p-3 flex-row justify-between items-center gap-2.5">
-          <Text className="flex-1 text-[#FDE68A] text-xs">{viewModel.statusBannerText}</Text>
+        <View className="mx-4 mb-2.5 bg-[#3B2F12] border border-[#6B4F14] rounded-xl p-3 flex-row justify-between items-center gap-2.5">
+          <View className="flex-1 gap-1">
+            {viewModel.isConnectionLost ? (
+              <View className="flex-row items-center gap-1.5">
+                <View className="w-2 h-2 rounded-full bg-[#F59E0B]" />
+                <Text className="text-[10px] font-extrabold tracking-wider text-[#FBBF24] uppercase">
+                  PLAYING FROM CACHE
+                </Text>
+              </View>
+            ) : null}
+            <Text className="text-[#FDE68A] text-xs">{viewModel.statusBannerText}</Text>
+          </View>
           {viewModel.isConnectionLost ? (
             <Pressable
-              className="min-h-[36px] px-3 rounded-lg bg-[#F59E0B] justify-center items-center"
+              className="min-h-[36px] px-3.5 rounded-lg bg-[#F59E0B] justify-center items-center"
               onPress={onRetrySync}
             >
               <Text className="text-[#111827] font-bold text-xs">Retry Sync</Text>
@@ -217,102 +357,169 @@ export function RoomScreen({
           className={`${
             isFullscreenStage ? "flex-1" : "aspect-video"
           } w-full bg-[#151226] relative overflow-hidden`}
+          onLayout={handleStageLayout}
         >
-          {viewModel.thumbnailUrl ? (
+          {/* Embedded YouTube Player (react-native-youtube-iframe) or Thumbnail Fallback */}
+          {youtubeVideoId && !youtubeError && !viewModel.isEmptyRoom && stageLayout.width > 0 ? (
+            <View className="w-full h-full items-center justify-center bg-black">
+              <YoutubeSyncPlayer
+                videoId={youtubeVideoId}
+                isPlaying={viewModel.isPlaying}
+                playbackPositionMs={viewModel.playbackPositionMs}
+                serverTimestampMs={viewModel.serverTimestampMs}
+                durationMs={effectiveYoutubeDurationMs}
+                clockOffsetMs={clockOffsetMs}
+                width={stageLayout.width}
+                height={
+                  stageLayout.height > 0
+                    ? stageLayout.height
+                    : Math.round((stageLayout.width * 9) / 16)
+                }
+                onPositionChange={handleYoutubePositionChange}
+                onDurationDetected={handleYoutubeDurationDetected}
+                onPlayerError={handleYoutubePlayerError}
+              />
+            </View>
+          ) : viewModel.thumbnailUrl ? (
             <Image
               source={{ uri: viewModel.thumbnailUrl }}
               className="w-full h-full"
               resizeMode="cover"
             />
           ) : null}
-          <View className="absolute inset-0 bg-black/45 justify-between p-3.5">
-            {/* Top Stage Overlay */}
-            <View className="flex-row items-start justify-between gap-3">
-              <View className="flex-row items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65">
-                <View className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                <Text className="text-[10px] font-bold tracking-wider text-white">LIVE SYNC</Text>
-              </View>
 
-              <View className="flex-1 items-end">
-                <Text className="text-[10px] font-bold tracking-wider text-[#C4B5FD] uppercase">
-                  NOW WATCHING
-                </Text>
-                <Text className="text-sm font-bold text-white text-right mt-0.5" numberOfLines={2}>
-                  {viewModel.playerTitle}
-                </Text>
-              </View>
-            </View>
+          {/* Tap target to show/hide video controls while playing */}
+          <Pressable
+            className="absolute inset-0"
+            onPress={() => setShowStageOverlay((prev) => !prev)}
+          >
+            {controlsVisible ? (
+              <View className="flex-1 bg-black/45 justify-between p-3.5">
+                {/* Top Stage Overlay */}
+                <View className="flex-row items-start justify-between gap-3">
+                  <View className="flex-row items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/65">
+                    <View
+                      className="w-2 h-2 rounded-full"
+                      style={{ backgroundColor: syncDotColor }}
+                    />
+                    <Text className="text-[10px] font-bold tracking-wider text-white">
+                      {viewModel.syncBadgeLabel}
+                    </Text>
+                  </View>
 
-            {/* Center Play/Pause Button */}
-            {!viewModel.isEmptyRoom ? (
-              <View className="items-center justify-center">
-                <Pressable
-                  className="w-14 h-14 rounded-full bg-black/55 border border-white/25 items-center justify-center"
-                  onPress={onTogglePlayPause}
-                >
-                  <Ionicons
-                    name={viewModel.isPlaying ? "pause" : "play"}
-                    size={26}
-                    color="#FFFFFF"
+                  <View className="flex-1 items-end">
+                    <Text className="text-[10px] font-bold tracking-wider text-[#C4B5FD] uppercase">
+                      NOW WATCHING
+                    </Text>
+                    <Text
+                      className="text-sm font-bold text-white text-right mt-0.5"
+                      numberOfLines={2}
+                    >
+                      {viewModel.playerTitle}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Center Transport Controls (-10s, Play/Pause, +10s) */}
+                {!viewModel.isEmptyRoom ? (
+                  <View className="flex-row items-center justify-center gap-6">
+                    <Pressable
+                      className="w-11 h-11 rounded-full bg-black/50 border border-white/20 items-center justify-center"
+                      hitSlop={8}
+                      onPress={() => handleSeekByDelta(-SKIP_STEP_MS)}
+                    >
+                      <Ionicons name="play-back" size={18} color="#FFFFFF" />
+                    </Pressable>
+                    <Pressable
+                      className="w-14 h-14 rounded-full bg-black/60 border border-white/30 items-center justify-center"
+                      onPress={() => onTogglePlayPause(displayElapsedMs)}
+                    >
+                      <Ionicons
+                        name={viewModel.isPlaying ? "pause" : "play"}
+                        size={26}
+                        color="#FFFFFF"
+                      />
+                    </Pressable>
+                    <Pressable
+                      className="w-11 h-11 rounded-full bg-black/50 border border-white/20 items-center justify-center"
+                      hitSlop={8}
+                      onPress={() => handleSeekByDelta(SKIP_STEP_MS)}
+                    >
+                      <Ionicons name="play-forward" size={18} color="#FFFFFF" />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View className="items-center justify-center px-6">
+                    <Text className="text-xs text-[#D4D4E8] text-center">
+                      Pick a video or switch to Music to start watching together.
+                    </Text>
+                  </View>
+                )}
+
+                {/* Bottom Synchronized Seek Bar & Controls */}
+                <View className="gap-1">
+                  <SyncSeekBar
+                    positionMs={activePositionMs}
+                    durationMs={activeDurationMs}
+                    disabled={viewModel.isEmptyRoom}
+                    trackBgClassName="bg-white/25"
+                    onScrubPreview={setScrubPreviewMs}
+                    onSeekComplete={handleSeekComplete}
                   />
-                </Pressable>
+
+                  <View className="flex-row items-center justify-between">
+                    <View className="flex-row items-center gap-3">
+                      <Pressable hitSlop={8} onPress={() => onTogglePlayPause(displayElapsedMs)}>
+                        <Ionicons
+                          name={viewModel.isPlaying ? "pause" : "play"}
+                          size={18}
+                          color="#FFFFFF"
+                        />
+                      </Pressable>
+                      <Text className="text-xs font-medium text-white">
+                        {formatDuration(displayElapsedMs)}
+                        {activeDurationMs > 0 ? ` / ${formatDuration(activeDurationMs)}` : ""}
+                      </Text>
+                    </View>
+
+                    <View className="flex-row items-center gap-3.5">
+                      <Pressable
+                        className="flex-row items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50"
+                        onPress={onSwitchMode}
+                      >
+                        <Ionicons name="musical-notes-outline" size={14} color="#FFFFFF" />
+                        <Text className="text-xs font-semibold text-white">Switch</Text>
+                      </Pressable>
+                      <Pressable hitSlop={8} onPress={() => setIsFullscreenStage((prev) => !prev)}>
+                        <Ionicons
+                          name={isFullscreenStage ? "contract-outline" : "expand-outline"}
+                          size={18}
+                          color="#FFFFFF"
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
               </View>
             ) : (
-              <View className="items-center justify-center px-6">
-                <Text className="text-xs text-[#D4D4E8] text-center">
-                  Pick a video or switch to Music to start watching together.
-                </Text>
-              </View>
-            )}
-
-            {/* Bottom Progress & Controls */}
-            <View className="gap-2">
-              <View className="h-1 w-full rounded-full bg-white/25 overflow-hidden">
-                <View
-                  className="h-full bg-[#8B5CF6] rounded-full"
-                  style={{ width: progressPercent }}
-                />
-              </View>
-
-              <View className="flex-row items-center justify-between">
-                <View className="flex-row items-center gap-3">
-                  <Pressable hitSlop={8} onPress={onTogglePlayPause}>
-                    <Ionicons
-                      name={viewModel.isPlaying ? "pause" : "play"}
-                      size={18}
-                      color="#FFFFFF"
-                    />
-                  </Pressable>
-                  <Text className="text-xs font-medium text-white">
-                    {formatDuration(displayElapsedMs)}
-                    {viewModel.durationMs > 0 ? ` / ${formatDuration(viewModel.durationMs)}` : ""}
+              <View className="p-3 flex-row items-start justify-between">
+                <View className="flex-row items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55">
+                  <View
+                    className="w-2 h-2 rounded-full"
+                    style={{ backgroundColor: syncDotColor }}
+                  />
+                  <Text className="text-[10px] font-bold tracking-wider text-white">
+                    {viewModel.syncBadgeLabel}
                   </Text>
                 </View>
-
-                <View className="flex-row items-center gap-3.5">
-                  <Pressable
-                    className="flex-row items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50"
-                    onPress={onSwitchMode}
-                  >
-                    <Ionicons name="musical-notes-outline" size={14} color="#FFFFFF" />
-                    <Text className="text-xs font-semibold text-white">Switch</Text>
-                  </Pressable>
-                  <Pressable hitSlop={8} onPress={() => setIsFullscreenStage((prev) => !prev)}>
-                    <Ionicons
-                      name={isFullscreenStage ? "contract-outline" : "expand-outline"}
-                      size={18}
-                      color="#FFFFFF"
-                    />
-                  </Pressable>
-                </View>
               </View>
-            </View>
-          </View>
+            )}
+          </Pressable>
         </View>
       ) : (
         <View className="px-4 gap-2.5">
           {/* Music Mode Now Playing Card */}
-          <View className="bg-[#161326] rounded-2xl p-3.5 border border-[#262040] gap-3">
+          <View className="bg-[#161326] rounded-2xl p-3.5 border border-[#262040] gap-2">
             <View className="flex-row items-center gap-3">
               <View className="w-14 h-14 rounded-xl bg-[#241B42] overflow-hidden items-center justify-center">
                 {viewModel.thumbnailUrl ? (
@@ -327,9 +534,12 @@ export function RoomScreen({
               </View>
               <View className="flex-1 gap-0.5">
                 <View className="flex-row items-center gap-1.5">
-                  <View className="w-1.5 h-1.5 rounded-full bg-[#22C55E]" />
+                  <View
+                    className="w-1.5 h-1.5 rounded-full"
+                    style={{ backgroundColor: syncDotColor }}
+                  />
                   <Text className="text-[10px] font-bold tracking-wider text-[#A78BFA] uppercase">
-                    LIVE SYNC · NOW PLAYING
+                    {viewModel.syncBadgeLabel} · NOW PLAYING
                   </Text>
                 </View>
                 <Text className="text-sm font-bold text-white" numberOfLines={1}>
@@ -337,26 +547,51 @@ export function RoomScreen({
                 </Text>
                 <Text className="text-[11px] text-[#9E9EB8]">
                   {formatDuration(displayElapsedMs)}
-                  {viewModel.durationMs > 0 ? ` / ${formatDuration(viewModel.durationMs)}` : ""}
+                  {activeDurationMs > 0 ? ` / ${formatDuration(activeDurationMs)}` : ""}
+                  {audioPlayer.isBuffering ? " · Buffering..." : ""}
                 </Text>
               </View>
-              <Pressable
-                className="w-10 h-10 rounded-full bg-[#7C3AED] items-center justify-center"
-                onPress={onTogglePlayPause}
-              >
-                <Ionicons name={viewModel.isPlaying ? "pause" : "play"} size={18} color="#FFFFFF" />
-              </Pressable>
+              <View className="flex-row items-center gap-1.5">
+                <Pressable
+                  className="w-8 h-8 rounded-full bg-[#221D3A] items-center justify-center"
+                  hitSlop={6}
+                  onPress={() => handleSeekByDelta(-SKIP_STEP_MS)}
+                >
+                  <Ionicons name="play-back" size={14} color="#DDD6FE" />
+                </Pressable>
+                <Pressable
+                  className="w-10 h-10 rounded-full bg-[#7C3AED] items-center justify-center"
+                  onPress={() => onTogglePlayPause(displayElapsedMs)}
+                >
+                  <Ionicons
+                    name={viewModel.isPlaying ? "pause" : "play"}
+                    size={18}
+                    color="#FFFFFF"
+                  />
+                </Pressable>
+                <Pressable
+                  className="w-8 h-8 rounded-full bg-[#221D3A] items-center justify-center"
+                  hitSlop={6}
+                  onPress={() => handleSeekByDelta(SKIP_STEP_MS)}
+                >
+                  <Ionicons name="play-forward" size={14} color="#DDD6FE" />
+                </Pressable>
+              </View>
             </View>
 
             <View className="flex-row items-center gap-3">
-              <View className="flex-1 h-1 rounded-full bg-[#2A2642] overflow-hidden">
-                <View
-                  className="h-full bg-[#8B5CF6] rounded-full"
-                  style={{ width: progressPercent }}
+              <View className="flex-1">
+                <SyncSeekBar
+                  positionMs={activePositionMs}
+                  durationMs={activeDurationMs}
+                  disabled={viewModel.isEmptyRoom}
+                  trackBgClassName="bg-[#2A2642]"
+                  onScrubPreview={setScrubPreviewMs}
+                  onSeekComplete={handleSeekComplete}
                 />
               </View>
               <Pressable
-                className="flex-row items-center gap-1 px-2.5 py-1 rounded-lg bg-[#221D3A]"
+                className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#221D3A]"
                 onPress={onSwitchMode}
               >
                 <Ionicons name="logo-youtube" size={12} color="#DDD6FE" />
