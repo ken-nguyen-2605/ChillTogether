@@ -18,7 +18,7 @@ NFR-P01 & Screen transition & Under 300 ms P95 from tap to stable local screen o
 NFR-P02 & REST response & Under 2 s P95 for non-streaming API calls on baseline network; excludes HLS transfer (provisional). \\
 NFR-P03 & Realtime event & At most 150 ms for chat/control WSS delivery on specified 4G/Wi-Fi test profile (proposal target). \\
 NFR-P04 & First frame & At most 1.5 s from play action to first audio/video frame on same profile (proposal target). \\
-NFR-P05 & Synchronization & Drift correction triggers above 300 ms; bounded 0.95x/1.05x correction or seek; steady music offset at most 200 ms and Watch Party seek error at most 500 ms (proposal targets). \\
+NFR-P05 & Synchronization & Music drift correction triggers above 300 ms (steady offset at most 200 ms, seek bound 500 ms). Because the YouTube IFrame Player API does not expose 0.95x/1.05x speed nudging and hard seeks incur keyframe/WKWebView jitter, Watch Party triggers guarded hard seeks above 600 ms with 450 ms initial adaptive buffer-lag lead compensation (capped at 1200 ms), 4 s settle cooldown, 600 ms pause debounce, and max 1 follow-up seek. \\
 NFR-P06 & Crash reliability & Crash-free sessions at least 99.9\% over a 7-day acceptance run; provisional target, report device/OS and denominator. \\
 \bottomrule
 \end{longtable}

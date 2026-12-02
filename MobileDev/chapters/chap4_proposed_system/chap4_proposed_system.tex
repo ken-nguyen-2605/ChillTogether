@@ -8,7 +8,7 @@ This chapter presents the end-to-end architectural design of \textbf{ChillTogeth
 % ==============================================================================
 \section{Technology Stack and Justification}
 
-The technology selections balance cross-platform mobile developer velocity, low-latency real-time synchronization ($\le 500\text{ ms}$ playback drift), and relational data integrity for user accounts, rooms, song queues, and chat histories. Table~\ref{tab:tech_stack} summarizes the core stack across the mobile client, backend server, database, and external integrations.
+The technology selections balance cross-platform mobile developer velocity, low-latency real-time synchronization ($\le 500\text{ ms}$ Music playback drift and $\le 600\text{ ms}$ YouTube Watch Party drift), and relational data integrity for user accounts, rooms, song queues, and chat histories. Table~\ref{tab:tech_stack} summarizes the core stack across the mobile client, backend server, database, and external integrations.
 
 {\small
 \begin{longtable}{p{2.8cm} p{3.6cm} p{\dimexpr\textwidth-6.4cm-6\tabcolsep\relax}}
@@ -216,7 +216,7 @@ In accordance with the \textbf{Dependency Rule}, source code dependencies point 
     \begin{itemize}
         \item \texttt{User}: Account identity, verification status, and profile invariants.
         \item \texttt{MediaItem}: Unified media representation discriminated by type (\texttt{SONG} vs.\ \texttt{YOUTUBE}), enforcing that YouTube items play directly without a queue while Songs support queue operations.
-        \item \texttt{RoomSession}: Enforces the 6-character alphanumeric \texttt{inviteCode}, active room mode (\texttt{MUSIC} or \texttt{YOUTUBE}), room persistence rule (session stays alive while $\ge 1$ member is connected), and synchronization drift threshold ($\le 500\text{ ms}$).
+        \item \texttt{RoomSession}: Enforces the 6-character alphanumeric \texttt{inviteCode}, active room mode (\texttt{MUSIC} or \texttt{YOUTUBE}), room persistence rule (session stays alive while $\ge 1$ member is connected), and synchronization drift bounds ($\le 500\text{ ms}$ for Music; $\le 600\text{ ms}$ YouTube Watch Party iframe tolerance).
         \item \texttt{QueueItem} \& \texttt{ChatMessage}: Domain models governing zero-based song queue ordering and chronological chat messages.
     \end{itemize}
 
@@ -265,7 +265,7 @@ Figure~\ref{fig:seq_room_lifecycle} illustrates the media-first workflow: search
 % 4.4.2 PLAYBACK SYNC & COLLABORATIVE SONG QUEUE (UC-07, UC-08, UC-09)
 % ------------------------------------------------------------------------------
 \subsection{Flow 2: Synchronized Playback State \& Collaborative Song Queue (UC-07 -- UC-09)}
-Figure~\ref{fig:seq_sync_queue} models real-time playback synchronization (play, pause, seek within $\le 500\text{ ms}$ drift across both Songs and YouTube in \texttt{UC-07}) and Music-specific collaborative song queue management (adding a new song to the shared playlist in \texttt{UC-08} and drag-and-drop queue reordering in \texttt{UC-09}).
+Figure~\ref{fig:seq_sync_queue} models real-time playback synchronization (play, pause, seek within $\le 500\text{ ms}$ drift for Music and $\le 600\text{ ms}$ for YouTube Watch Party in \texttt{UC-07}) and Music-specific collaborative song queue management (adding a new song to the shared playlist in \texttt{UC-08} and drag-and-drop queue reordering in \texttt{UC-09}).
 
 \begin{figure}[H]
 \centering

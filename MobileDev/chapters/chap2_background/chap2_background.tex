@@ -348,9 +348,9 @@ UC-11 & Configure Default Chat Option YouTube & End User & Extends \textit{UC-09
 \textbf{Main Flow} 
  & 1. End User taps \texttt{Play}, \texttt{Pause}, or scrubs the seek bar to timestamp $t_{seek}$. \\
  & 2. System broadcasts the playback state and reference timestamp to all room members. \\
- & 3. Connected clients adjust their Music or YouTube player to match $t_{seek}$ within $\le 500\text{ ms}$. \\
+ & 3. Connected clients adjust their Music player within $\le 500\text{ ms}$ ($\le 200\text{ ms}$ steady offset) or their YouTube Watch Party player within $\le 600\text{ ms}$ using adaptive buffer-lag lead compensation over the YouTube IFrame Player API. \\
 \textbf{Acceptance} 
- & \textbf{Given} multiple users in a room, \textbf{When} any user plays, pauses, or seeks, \textbf{Then} all connected players synchronize within $\le 500\text{ ms}$ drift. \\
+ & \textbf{Given} multiple users in a room, \textbf{When} any user plays, pauses, or seeks, \textbf{Then} Music players synchronize within $\le 500\text{ ms}$ drift and YouTube Watch Party players synchronize within $\le 600\text{ ms}$ drift without redundant re-buffering loops. \\
 \end{longtable}
 }
 

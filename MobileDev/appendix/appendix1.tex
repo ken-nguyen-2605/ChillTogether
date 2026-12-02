@@ -22,8 +22,9 @@ Prototype & Screen descriptions and palette supplied. & Static mockups included 
 
 \section{Acceptance target checklist}
 The primary numerical targets to verify are WSS chat/control latency at most 150 ms,
-first frame at most 1.5 s, music offset at most 200 ms, drift-trigger threshold 300 ms,
-Watch Party seek error at most 500 ms, reconnect within 5 s, battery at most 8\%/hour
+first frame at most 1.5 s, music offset at most 200 ms, drift-trigger threshold 300 ms
+(Music) and 600 ms (YouTube Watch Party with adaptive seek-lead compensation), Watch
+Party steady/seek drift at most 600 ms, reconnect within 5 s, battery at most 8\%/hour
 for background audio and 15\%/hour for video at 50\% brightness. The additional screen,
 API, crash, memory, and CPU budgets in Chapter 3 are provisional and need an agreed
 test-device matrix.
@@ -44,7 +45,7 @@ TC-02 & Search/playback & Search catalog and play authorized HLS; measure first 
 TC-03 & Realtime chat & Send text/emoji between clients; measure event delivery and message persistence. & FR-03, NFR-P03 \\
 TC-04 & Group music & Host play/pause; measure control latency at most 150 ms and drift at most 200 ms. & FR-04, NFR-P03/NFR-P05 \\
 TC-05 & Queue permissions & Authorized member adds item; unauthorized user receives rejection; clients agree on order. & FR-04 \\
-TC-06 & Watch Party seek & Seek to 05:30; verify client error at most 500 ms and correct server timestamp. & FR-05, NFR-P05 \\
+TC-06 & Watch Party seek & Seek to 05:30; verify client error at most 600 ms with correct server timestamp and no redundant re-buffering loops. & FR-05, NFR-P05 \\
 TC-07 & Late join/reconnect & Join active room or restore network; align to room snapshot within 5 s of network return. & NFR-O02 \\
 TC-08 & Offline history & Disconnect after sync; show latest 100 messages with cached label. & NFR-O01 \\
 TC-09 & Background/PiP & Lock screen during audio and navigate away during video; verify OS controls/PiP. & US3 \\
