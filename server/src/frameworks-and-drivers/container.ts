@@ -4,11 +4,7 @@ import type {
   IRoomRepository,
   IUserRepository,
 } from '../application-business-rules/repositories/index.js';
-import type {
-  IMusicProvider,
-  IRealtimeBroadcaster,
-  ITokenService,
-} from '../application-business-rules/services/index.js';
+import type { IRealtimeBroadcaster, ITokenService } from '../application-business-rules/services/index.js';
 import {
   GetMediaSuggestionsUseCase,
   GetRoomMessagesUseCase,
@@ -46,14 +42,12 @@ import {
   MemoryRoomRepository,
   MemoryUserRepository,
 } from './memory/index.js';
-import { AudiusMusicProvider, NoopMusicProvider } from './external/audius-music.provider.js';
 import { JwtTokenService } from './security/jwt-token.service.js';
 
 export interface ServerContainer {
   storageMode: 'dynamodb' | 'memory';
   allowDevGuestAuth: boolean;
   tokenService: ITokenService;
-  musicProvider: IMusicProvider;
   userRepo: IUserRepository;
   mediaRepo: IMediaCatalogRepository;
   roomRepo: IRoomRepository;
@@ -68,23 +62,6 @@ export interface ServerContainer {
  * Layer 4 (Frameworks & Drivers): Composition root wiring DynamoDB (when DYNAMODB_TABLE_NAME
  * is configured) or in-memory repositories into shared Layer 2 use cases and Layer 3 controllers.
  */
-function createMusicProvider(): IMusicProvider {
-  const providerName = (process.env.MUSIC_PROVIDER ?? 'audius').trim().toLowerCase();
-  if (providerName === 'none') {
-    return new NoopMusicProvider();
-  }
-  if (providerName && providerName !== 'audius') {
-    console.warn(`[container] Unknown MUSIC_PROVIDER="${providerName}"; falling back to "audius".`);
-  }
-
-  const baseUrl = process.env.AUDIUS_API_BASE_URL?.trim();
-  const appName = process.env.AUDIUS_APP_NAME?.trim();
-  return new AudiusMusicProvider({
-    ...(baseUrl ? { baseUrl } : {}),
-    ...(appName ? { appName } : {}),
-  });
-}
-
 export function createServerContainer(): ServerContainer {
   const jwtSecret = process.env.JWT_SECRET ?? 'dev-only-secret-change-in-env';
   const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim() ?? '';
@@ -92,7 +69,6 @@ export function createServerContainer(): ServerContainer {
   const dynamoTableName = process.env.DYNAMODB_TABLE_NAME?.trim() ?? '';
 
   const tokenService = new JwtTokenService(jwtSecret);
-  const musicProvider = createMusicProvider();
 
   const isDynamo = Boolean(dynamoTableName);
   const docClient = isDynamo ? createDynamoDocumentClient() : null;
@@ -104,8 +80,8 @@ export function createServerContainer(): ServerContainer {
 
   const mediaRepo: IMediaCatalogRepository =
     isDynamo && docClient
-      ? new DynamoMediaCatalogRepository(docClient, dynamoTableName, youtubeApiKey, musicProvider)
-      : new MemoryMediaCatalogRepository(youtubeApiKey, musicProvider);
+      ? new DynamoMediaCatalogRepository(docClient, dynamoTableName, youtubeApiKey)
+      : new MemoryMediaCatalogRepository(youtubeApiKey);
 
   const roomRepo: IRoomRepository =
     isDynamo && docClient
@@ -150,7 +126,6 @@ export function createServerContainer(): ServerContainer {
     storageMode: isDynamo ? 'dynamodb' : 'memory',
     allowDevGuestAuth,
     tokenService,
-    musicProvider,
     userRepo,
     mediaRepo,
     roomRepo,
