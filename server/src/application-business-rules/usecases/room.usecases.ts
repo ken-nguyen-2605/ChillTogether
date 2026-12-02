@@ -7,10 +7,12 @@ import type {
 } from '../../types/contracts.js';
 import {
   DomainError,
+  INVITE_CODE_PATTERN,
   assertValidChatMessage,
   clampPlaybackPositionMs,
   computeCurrentPlaybackPositionMs,
   generateInviteCode,
+  isRoomAlive,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
 import type { IMediaCatalogRepository, IRoomRepository } from '../repositories/index.js';
@@ -62,6 +64,7 @@ export class StartRoomSessionUseCase {
       isPlaying: false,
       playbackPositionMs: 0,
       updatedAtMs: Date.now(),
+      activeParticipantCount: 1,
       queue: [],
     };
 
@@ -70,6 +73,7 @@ export class StartRoomSessionUseCase {
     room.currentMedia = media;
     room.isPlaying = true;
     room.playbackPositionMs = clampPlaybackPositionMs(room, input.body.initial_position_ms ?? 0);
+    room.activeParticipantCount = Math.max(1, room.activeParticipantCount);
     room.updatedAtMs = nowMs;
 
     await this.roomRepo.saveRoom(room);
@@ -98,8 +102,12 @@ export class JoinRoomByCodeUseCase {
 
   async execute(input: { inviteCode?: string }): Promise<StartSessionResponse> {
     const normalizedCode = input.inviteCode?.trim().toUpperCase() ?? '';
-    const room = normalizedCode ? await this.roomRepo.findByInviteCode(normalizedCode) : null;
-    if (!room) {
+    if (!INVITE_CODE_PATTERN.test(normalizedCode)) {
+      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Room not found or session ended.');
+    }
+
+    const room = await this.roomRepo.findByInviteCode(normalizedCode);
+    if (!room || !isRoomAlive(room)) {
       throw new DomainError(404, 'ROOM_NOT_FOUND', 'Room not found or session ended.');
     }
 
@@ -116,7 +124,8 @@ export class JoinRoomByCodeUseCase {
         playback_position_ms: computeCurrentPlaybackPositionMs(room, nowMs),
         server_timestamp_ms: nowMs,
       },
-      queue: room.queue,
+      active_participant_count: Math.max(1, room.activeParticipantCount),
+      queue: room.sessionType === 'MUSIC' ? room.queue : [],
     };
   }
 }
@@ -157,6 +166,7 @@ export class PostChatMessageUseCase {
         isPlaying: false,
         playbackPositionMs: 0,
         updatedAtMs: Date.now(),
+        activeParticipantCount: 1,
         queue: [],
       });
     }

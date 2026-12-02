@@ -31,6 +31,30 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
   private readonly connectionListeners = new Set<(state: RealtimeConnectionState) => void>();
   private connectionState: RealtimeConnectionState = "CONNECTED";
 
+  constructor() {
+    const demoSession = new RoomSession({
+      sessionId: "sess_demo_chill1",
+      groupId: "grp_demo_chill1",
+      inviteCode: "CHILL1",
+      hostUserId: "user_mock_host",
+      mode: "MUSIC",
+      currentMedia: new MediaItem({
+        id: "song_mock_joined",
+        title: "Lofi Midnight Study Beats",
+        type: "SONG",
+        streamUrl: "https://example.com/audio/lofi-midnight.mp3",
+        durationMs: 198_000,
+        thumbnailUrl: "https://picsum.photos/seed/lofi1/300/300",
+      }),
+      isPlaying: true,
+      playbackPositionMs: 15_000,
+      serverTimestampMs: Date.now(),
+      activeParticipantCount: 1,
+    });
+    this.sessionsByCode.set(demoSession.inviteCode, demoSession);
+    this.sessionsByGroupId.set(demoSession.groupId, demoSession);
+  }
+
   async createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession> {
     let inviteCode = generateMockInviteCode();
     while (this.sessionsByCode.has(inviteCode)) {
@@ -56,40 +80,19 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
   async joinRoomByInviteCode(inviteCode: string): Promise<RoomSession> {
     const normalized = inviteCode.trim().toUpperCase();
     const existing = this.sessionsByCode.get(normalized);
-    if (existing) {
-      const nowMs = Date.now();
-      const projected = existing.withPlaybackState({
-        isPlaying: existing.isPlaying,
-        playbackPositionMs: existing.getExpectedPositionMs(nowMs),
-        serverTimestampMs: nowMs,
-      });
-      this.sessionsByCode.set(normalized, projected);
-      this.sessionsByGroupId.set(projected.groupId, projected);
-      return projected;
+    if (!existing || !existing.isAlive()) {
+      throw new Error("Room not found or session ended.");
     }
-
-    const fallback = new RoomSession({
-      sessionId: `sess_${Date.now()}`,
-      groupId: `grp_${normalized}`,
-      inviteCode: normalized,
-      hostUserId: "user_mock_host",
-      mode: "MUSIC",
-      currentMedia: new MediaItem({
-        id: "song_mock_joined",
-        title: "Lofi Midnight Study Beats",
-        type: "SONG",
-        streamUrl: "https://example.com/audio/lofi-midnight.mp3",
-        durationMs: 198_000,
-        thumbnailUrl: "https://picsum.photos/seed/lofi1/300/300",
-      }),
-      isPlaying: true,
-      playbackPositionMs: 15_000,
-      serverTimestampMs: Date.now(),
-      activeParticipantCount: 2,
+    const nowMs = Date.now();
+    const projected = existing.withPlaybackState({
+      isPlaying: existing.isPlaying,
+      playbackPositionMs: existing.getExpectedPositionMs(nowMs),
+      serverTimestampMs: nowMs,
+      activeParticipantCount: existing.activeParticipantCount + 1,
     });
-    this.sessionsByCode.set(normalized, fallback);
-    this.sessionsByGroupId.set(fallback.groupId, fallback);
-    return fallback;
+    this.sessionsByCode.set(normalized, projected);
+    this.sessionsByGroupId.set(projected.groupId, projected);
+    return projected;
   }
 
   async emitPlaybackControl(input: PlaybackControlInput): Promise<void> {
@@ -181,7 +184,21 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
     return () => {};
   }
 
-  leaveRoom(_groupId: string): void {}
+  leaveRoom(groupId: string): void {
+    const existing = this.sessionsByGroupId.get(groupId);
+    if (!existing) {
+      return;
+    }
+    const remaining = existing.activeParticipantCount - 1;
+    if (remaining <= 0) {
+      this.sessionsByGroupId.delete(groupId);
+      this.sessionsByCode.delete(existing.inviteCode);
+      return;
+    }
+    const updated = existing.withParticipantCount(remaining);
+    this.sessionsByGroupId.set(groupId, updated);
+    this.sessionsByCode.set(updated.inviteCode, updated);
+  }
 
   async switchRoomMode(_groupId: string, _targetMode: RoomMode): Promise<void> {}
 

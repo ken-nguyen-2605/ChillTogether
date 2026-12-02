@@ -170,7 +170,10 @@ export default function App(): React.JSX.Element {
       } catch {
         if (inviteCode) {
           try {
-            const refreshed = await controller.joinRoom(inviteCode);
+            const { session: refreshed, clockOffsetMs: refreshedOffset } =
+              await controller.joinRoom(inviteCode);
+            setClockOffsetMs(refreshedOffset);
+            clockOffsetMsRef.current = refreshedOffset;
             setActiveSession(refreshed);
             setConnectionStatus("CONNECTED");
             return;
@@ -308,10 +311,11 @@ export default function App(): React.JSX.Element {
     };
   }, [activeGroupId, activeMode, controller]);
 
-  function handleEnteredRoom(session: RoomSession): void {
+  function handleEnteredRoom(session: RoomSession, initialClockOffsetMs = 0): void {
     setRoomMessages([]);
     setRoomQueue([]);
-    setClockOffsetMs(0);
+    setClockOffsetMs(initialClockOffsetMs);
+    clockOffsetMsRef.current = initialClockOffsetMs;
     setConnectionStatus("SYNCING");
     previousConnectionStatusRef.current = "SYNCING";
     setActiveSession(session);

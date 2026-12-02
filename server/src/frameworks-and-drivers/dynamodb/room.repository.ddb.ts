@@ -1,4 +1,5 @@
 import {
+  DeleteCommand,
   GetCommand,
   PutCommand,
   QueryCommand,
@@ -57,6 +58,33 @@ export class DynamoRoomRepository implements IRoomRepository {
           entityType: 'ROOM',
           data: room,
         },
+      }),
+    );
+  }
+
+  async updateParticipantCount(
+    groupId: string,
+    activeParticipantCount: number,
+  ): Promise<RoomRuntimeState | null> {
+    if (activeParticipantCount <= 0) {
+      await this.deleteRoom(groupId);
+      return null;
+    }
+    const existing = await this.findByGroupId(groupId);
+    if (!existing) {
+      return null;
+    }
+    existing.activeParticipantCount = activeParticipantCount;
+    existing.updatedAtMs = Date.now();
+    await this.saveRoom(existing);
+    return existing;
+  }
+
+  async deleteRoom(groupId: string): Promise<void> {
+    await this.docClient.send(
+      new DeleteCommand({
+        TableName: this.tableName,
+        Key: DynamoKeys.roomByGroupId(groupId),
       }),
     );
   }

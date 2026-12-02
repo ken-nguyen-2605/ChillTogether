@@ -14,6 +14,7 @@ import type {
   GetRecentSearchesUseCase,
   GetSearchSuggestionsUseCase,
   GetYoutubeChatOptionUseCase,
+  JoinRoomByCodeOutput,
   JoinRoomByCodeUseCase,
   LoadCachedChatHistoryUseCase,
   ObserveRoomSyncInput,
@@ -86,7 +87,7 @@ export class RoomController {
     return this.deps.shareInviteCode.execute({ inviteCode, roomTitle, onCopied });
   }
 
-  joinRoom(inviteCode: string): Promise<RoomSession> {
+  joinRoom(inviteCode: string): Promise<JoinRoomByCodeOutput> {
     return this.deps.joinByCode.execute({ inviteCode });
   }
 

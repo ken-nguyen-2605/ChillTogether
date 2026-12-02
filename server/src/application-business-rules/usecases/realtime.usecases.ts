@@ -20,6 +20,7 @@ import {
   assertValidPlaybackControl,
   clampPlaybackPositionMs,
   computeCurrentPlaybackPositionMs,
+  isRoomAlive,
   reorderQueueItems,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
@@ -74,13 +75,15 @@ export class HandleRoomJoinUseCase {
     sync_state: StateUpdatedPayload | null;
     queue: QueueItemDto[];
   }> {
-    const room = input.payload.group_id
+    let room = input.payload.group_id
       ? await this.roomRepo.findByGroupId(input.payload.group_id)
-      : input.payload.invite_code
-        ? await this.roomRepo.findByInviteCode(input.payload.invite_code.toUpperCase())
-        : null;
+      : null;
 
-    if (!room) {
+    if (!room && input.payload.invite_code) {
+      room = await this.roomRepo.findByInviteCode(input.payload.invite_code.trim().toUpperCase());
+    }
+
+    if (!room || !isRoomAlive(room)) {
       throw new DomainError(404, 'ROOM_NOT_FOUND', 'Room not found or session ended.');
     }
 
@@ -88,9 +91,28 @@ export class HandleRoomJoinUseCase {
     return {
       ok: true,
       group_id: room.groupId,
-      sync_state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
+      sync_state: {
+        ...toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
+        active_participant_count: Math.max(1, room.activeParticipantCount),
+      },
       queue: room.sessionType === 'MUSIC' ? room.queue : [],
     };
+  }
+}
+
+export class HandleRoomPresenceUseCase {
+  constructor(private readonly roomRepo: IRoomRepository) {}
+
+  async execute(input: {
+    groupId: string;
+    activeParticipantCount: number;
+  }): Promise<{ alive: boolean; activeParticipantCount: number }> {
+    if (input.activeParticipantCount <= 0) {
+      await this.roomRepo.deleteRoom(input.groupId);
+      return { alive: false, activeParticipantCount: 0 };
+    }
+    await this.roomRepo.updateParticipantCount(input.groupId, input.activeParticipantCount);
+    return { alive: true, activeParticipantCount: input.activeParticipantCount };
   }
 }
 

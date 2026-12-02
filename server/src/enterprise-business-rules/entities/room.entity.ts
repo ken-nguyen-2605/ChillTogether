@@ -6,6 +6,8 @@ import { DomainError } from './domain-error.js';
  * Layer 1 (Enterprise Business Rules): Room session and queue invariants.
  */
 
+export const INVITE_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+
 export interface RoomRuntimeState {
   sessionId: string;
   groupId: string;
@@ -16,7 +18,12 @@ export interface RoomRuntimeState {
   isPlaying: boolean;
   playbackPositionMs: number;
   updatedAtMs: number;
+  activeParticipantCount: number;
   queue: QueueItemDto[];
+}
+
+export function isRoomAlive(room: RoomRuntimeState): boolean {
+  return room.activeParticipantCount >= 1;
 }
 
 export function generateInviteCode(): string {

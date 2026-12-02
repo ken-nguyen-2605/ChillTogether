@@ -1,7 +1,6 @@
 import http from 'node:http';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { Pool } from 'pg';
 import { Server as SocketIOServer, type Socket } from 'socket.io';
 import type {
   AuthTokenRequest,
@@ -46,11 +45,18 @@ function sendHttpResponse(res: Response, response: HttpResponse): void {
  */
 export function startLocalDevServer(): void {
   const port = Number(process.env.PORT ?? 4000);
-  const dbPool = process.env.DATABASE_URL
-    ? new Pool({ connectionString: process.env.DATABASE_URL })
-    : null;
-
   const container = createServerContainer();
+  const dbPool = container.pgPool;
+  const pendingCloseTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+  const cancelPendingClose = (groupId: string): void => {
+    const timer = pendingCloseTimers.get(groupId);
+    if (timer) {
+      clearTimeout(timer);
+      pendingCloseTimers.delete(groupId);
+    }
+  };
+
   const app = express();
   app.use(cors());
   app.use(express.json({ limit: '256kb' }));
@@ -156,11 +162,16 @@ export function startLocalDevServer(): void {
   app.post(
     '/api/v1/rooms/join',
     requireAuth,
-    handleAsync((req) =>
-      container.roomController.joinByCode({
+    handleAsync(async (req) => {
+      const response = await container.roomController.joinByCode({
         inviteCode: (req.body as { invite_code?: string }).invite_code,
-      }),
-    ),
+      });
+      const body = response.body as { group_id?: string };
+      if (response.statusCode === 200 && body?.group_id) {
+        cancelPendingClose(body.group_id);
+      }
+      return response;
+    }),
   );
 
   app.post(
@@ -221,8 +232,14 @@ export function startLocalDevServer(): void {
     socket.on('room:join', (payload: RoomJoinPayload, ack?: (resp: unknown) => void) => {
       void runSocketAction(async () => {
         const result = await realtimeController.handleRoomJoin(userId, payload);
+        cancelPendingClose(result.group_id);
         await socket.join(result.group_id);
-        const activeParticipantCount = emitParticipantCount(result.group_id);
+        const activeParticipantCount = Math.max(
+          1,
+          io.sockets.adapter.rooms.get(result.group_id)?.size ?? 1,
+        );
+        await realtimeController.handleRoomPresence(result.group_id, activeParticipantCount);
+        emitParticipantCount(result.group_id);
         console.info(
           `[SERVER-SYNC] room:join ${JSON.stringify({
             socketId: socket.id,
@@ -245,11 +262,14 @@ export function startLocalDevServer(): void {
     socket.on('room:leave', (payload: { group_id?: string }, ack?: (resp: unknown) => void) => {
       void runSocketAction(async () => {
         if (payload?.group_id) {
-          await socket.leave(payload.group_id);
-          const remaining = io.sockets.adapter.rooms.get(payload.group_id)?.size ?? 0;
+          const groupId = payload.group_id;
+          cancelPendingClose(groupId);
+          await socket.leave(groupId);
+          const remaining = io.sockets.adapter.rooms.get(groupId)?.size ?? 0;
+          await realtimeController.handleRoomPresence(groupId, remaining);
           if (remaining > 0) {
-            io.to(payload.group_id).emit('room:participants_updated', {
-              group_id: payload.group_id,
+            io.to(groupId).emit('room:participants_updated', {
+              group_id: groupId,
               active_participant_count: remaining,
             });
           }
@@ -264,11 +284,22 @@ export function startLocalDevServer(): void {
           continue;
         }
         const remaining = Math.max(0, (io.sockets.adapter.rooms.get(roomId)?.size ?? 1) - 1);
-        if (remaining > 0) {
+        if (remaining >= 1) {
+          void realtimeController.handleRoomPresence(roomId, remaining);
           io.to(roomId).emit('room:participants_updated', {
             group_id: roomId,
             active_participant_count: remaining,
           });
+        } else {
+          cancelPendingClose(roomId);
+          const timer = setTimeout(() => {
+            pendingCloseTimers.delete(roomId);
+            const currentCount = io.sockets.adapter.rooms.get(roomId)?.size ?? 0;
+            if (currentCount === 0) {
+              void realtimeController.handleRoomPresence(roomId, 0);
+            }
+          }, 5000);
+          pendingCloseTimers.set(roomId, timer);
         }
       }
     });

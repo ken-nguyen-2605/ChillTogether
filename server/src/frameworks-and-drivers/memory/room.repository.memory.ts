@@ -30,6 +30,32 @@ export class MemoryRoomRepository implements IRoomRepository {
     this.groupIdByInviteCode.set(room.inviteCode.toUpperCase(), room.groupId);
   }
 
+  async updateParticipantCount(
+    groupId: string,
+    activeParticipantCount: number,
+  ): Promise<RoomRuntimeState | null> {
+    if (activeParticipantCount <= 0) {
+      await this.deleteRoom(groupId);
+      return null;
+    }
+    const existing = this.roomsByGroupId.get(groupId);
+    if (!existing) {
+      return null;
+    }
+    existing.activeParticipantCount = activeParticipantCount;
+    existing.updatedAtMs = Date.now();
+    this.roomsByGroupId.set(groupId, existing);
+    return existing;
+  }
+
+  async deleteRoom(groupId: string): Promise<void> {
+    const existing = this.roomsByGroupId.get(groupId);
+    if (existing) {
+      this.groupIdByInviteCode.delete(existing.inviteCode.toUpperCase());
+      this.roomsByGroupId.delete(groupId);
+    }
+  }
+
   async findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null> {
     return this.seenClientMessageIds.get(clientMessageId) ?? null;
   }

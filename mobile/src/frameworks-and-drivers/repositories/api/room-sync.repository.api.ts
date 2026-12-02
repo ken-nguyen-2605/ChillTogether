@@ -8,7 +8,7 @@ import type {
   ShareInviteCodePayload,
 } from "@application/repositories";
 import { mapSessionDtoToEntity, type RawSessionDto } from "@interface/mappers/dto-mappers";
-import { ApiClient } from "../../network/api-client";
+import { ApiClient, ApiHttpError } from "../../network/api-client";
 import { SocketManager } from "../../network/socket-manager";
 import {
   copyTextToNativeClipboard,
@@ -49,6 +49,8 @@ function mapRawStateUpdate(raw: RawStateUpdatedPayload): RoomPlaybackStateEvent 
 }
 
 export class ApiRoomSyncRepository implements IRoomSyncRepository {
+  private readonly localUserId = `usr_client_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
   constructor(
     private readonly api: ApiClient,
     private readonly socket: SocketManager,
@@ -83,17 +85,30 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
   }
 
   async joinRoomByInviteCode(inviteCode: string): Promise<RoomSession> {
-    const dto = await this.api.request<RawSessionDto>("/api/v1/rooms/join", {
-      method: "POST",
-      body: JSON.stringify({ invite_code: inviteCode }),
-    });
+    let dto: RawSessionDto;
+    try {
+      dto = await this.api.request<RawSessionDto>("/api/v1/rooms/join", {
+        method: "POST",
+        body: JSON.stringify({ invite_code: inviteCode }),
+      });
+    } catch (err) {
+      if (err instanceof ApiHttpError && (err.status === 404 || err.code === "ROOM_NOT_FOUND")) {
+        throw new Error("Room not found or session ended.");
+      }
+      throw err;
+    }
+
     let session = mapSessionDtoToEntity(dto);
     try {
-      await this.socket.ensureConnected(session.hostUserId);
-      const joinAck = await this.socket.emitWithAck<RawRoomJoinAck>("room:join", {
-        group_id: session.groupId,
-        invite_code: session.inviteCode,
-      });
+      await this.socket.ensureConnected(this.localUserId, 1200);
+      const joinAck = await this.socket.emitWithAck<RawRoomJoinAck>(
+        "room:join",
+        {
+          group_id: session.groupId,
+          invite_code: session.inviteCode,
+        },
+        1200,
+      );
       if (joinAck?.sync_state) {
         session = session.withPlaybackState({
           isPlaying: joinAck.sync_state.is_playing,

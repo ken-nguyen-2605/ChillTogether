@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  ActivityIndicator,
   Image,
   KeyboardAvoidingView,
   Platform,
@@ -375,7 +376,32 @@ export function RoomScreen({
         </View>
       ) : null}
 
-      {viewModel.mode === "YOUTUBE" ? (
+      {viewModel.isLoadingSync ? (
+        <View className="px-4">
+          <View
+            testID="room-sync-skeleton"
+            className="bg-[#161326] rounded-2xl p-4 border border-[#262040] gap-3"
+          >
+            <View className="flex-row items-center gap-2.5">
+              <ActivityIndicator size="small" color="#A78BFA" />
+              <View className="flex-1 gap-0.5">
+                <Text className="text-sm font-bold text-white">Syncing clock with host...</Text>
+                <Text className="text-xs text-[#9E9EB8]">
+                  Aligning playback to host timestamp...
+                </Text>
+              </View>
+            </View>
+            <View className="flex-row items-center gap-3">
+              <View className="w-14 h-14 rounded-xl bg-[#241B42]" />
+              <View className="flex-1 gap-2">
+                <View className="h-3 w-4/5 rounded-full bg-[#241B42]" />
+                <View className="h-2.5 w-1/2 rounded-full bg-[#1E1738]" />
+              </View>
+            </View>
+            <View className="h-2 w-full rounded-full bg-[#2A2642]" />
+          </View>
+        </View>
+      ) : viewModel.mode === "YOUTUBE" ? (
         <View>
           <View
             className="aspect-video w-full bg-black overflow-hidden"
