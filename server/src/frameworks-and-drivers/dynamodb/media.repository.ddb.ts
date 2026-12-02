@@ -6,13 +6,16 @@ import {
 import type { MediaItemDto } from '../../types/contracts.js';
 import { DEFAULT_MEDIA_CATALOG } from '../../enterprise-business-rules/entities/index.js';
 import type { IMediaCatalogRepository } from '../../application-business-rules/repositories/index.js';
-import { fetchYoutubeSuggestions, searchYoutubeVideos } from '../external/youtube-proxy.js';
+import type { IMusicProvider } from '../../application-business-rules/services/index.js';
+import { NoopMusicProvider } from '../external/audius-music.provider.js';
+import { searchMergedMediaCatalog } from '../external/media-catalog-search.js';
+import { fetchYoutubeSuggestions } from '../external/youtube-proxy.js';
 import { DynamoKeys } from './key-schema.js';
 
 const MEDIA_CACHE_TTL_SECONDS = 24 * 60 * 60;
 
 /**
- * Layer 4 (Frameworks & Drivers): DynamoDB-backed media catalog cache + YouTube API v3 proxy.
+ * Layer 4 (Frameworks & Drivers): DynamoDB-backed media catalog cache + pluggable music + YouTube API v3 proxy.
  */
 export class DynamoMediaCatalogRepository implements IMediaCatalogRepository {
   private readonly defaultById = new Map<string, MediaItemDto>(
@@ -23,35 +26,22 @@ export class DynamoMediaCatalogRepository implements IMediaCatalogRepository {
     private readonly docClient: DynamoDBDocumentClient,
     private readonly tableName: string,
     private readonly youtubeApiKey: string,
+    private readonly musicProvider: IMusicProvider = new NoopMusicProvider(),
   ) {}
 
   async searchCatalog(query: string, typeFilter?: string): Promise<MediaItemDto[]> {
-    const rawQuery = query.trim();
-    const normalized = rawQuery.toLowerCase();
-    const filterType = (typeFilter ?? '').trim().toUpperCase();
-
-    const localFiltered = DEFAULT_MEDIA_CATALOG.filter((item) => {
-      const matchesQuery = !normalized || item.title.toLowerCase().includes(normalized);
-      const matchesType = !filterType || item.type === filterType;
-      return matchesQuery && matchesType;
+    const { items, fetchedItems } = await searchMergedMediaCatalog({
+      query,
+      typeFilter,
+      youtubeApiKey: this.youtubeApiKey,
+      musicProvider: this.musicProvider,
     });
 
-    const songs = localFiltered.filter((item) => item.type === 'SONG' || item.type === 'AUDIO');
-    const localYoutube = localFiltered.filter(
-      (item) => item.type === 'YOUTUBE' || item.type === 'VIDEO',
-    );
-
-    let liveYoutube: MediaItemDto[] = [];
-    if (rawQuery && this.youtubeApiKey && filterType !== 'SONG' && filterType !== 'AUDIO') {
-      liveYoutube = await searchYoutubeVideos(rawQuery, this.youtubeApiKey);
-      if (liveYoutube.length > 0) {
-        await this.registerItems(liveYoutube);
-      }
+    if (fetchedItems.length > 0) {
+      await this.registerItems(fetchedItems);
     }
 
-    const seenIds = new Set(liveYoutube.map((item) => item.id));
-    const youtube = [...liveYoutube, ...localYoutube.filter((item) => !seenIds.has(item.id))];
-    return [...songs, ...youtube];
+    return items;
   }
 
   async getSuggestions(query: string, maxResults = 8): Promise<string[]> {
@@ -94,7 +84,20 @@ export class DynamoMediaCatalogRepository implements IMediaCatalogRepository {
         Key: DynamoKeys.mediaById(mediaId),
       }),
     );
-    return (res.Item?.data as MediaItemDto | undefined) ?? null;
+    const cached = (res.Item?.data as MediaItemDto | undefined) ?? null;
+    if (cached) {
+      return cached;
+    }
+
+    if (this.musicProvider.getSongById) {
+      const fetched = await this.musicProvider.getSongById(mediaId);
+      if (fetched) {
+        await this.registerItems([fetched]);
+        return fetched;
+      }
+    }
+
+    return null;
   }
 
   async registerItems(items: MediaItemDto[]): Promise<void> {
