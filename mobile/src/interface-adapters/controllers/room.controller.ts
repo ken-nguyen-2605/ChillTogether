@@ -28,15 +28,11 @@ import type {
   SearchMediaUseCase,
   SendChatMessageUseCase,
   SetYoutubeChatOptionUseCase,
+  ShareInviteCodeOutput,
   ShareInviteCodeUseCase,
   SongQueueSubscription,
   SyncPlayStateUseCase,
 } from "@application/usecases";
-
-/**
- * Layer 3 (Interface Adapters): Dispatches UI events from React Native screens
- * into Layer 2 Single-Responsibility Use Cases (implemented by Interactors).
- */
 
 export interface RoomControllerDeps {
   searchMedia: SearchMediaUseCase;
@@ -82,8 +78,12 @@ export class RoomController {
     return this.deps.autoCreateRoom.execute({ groupId, selectedMedia });
   }
 
-  shareCode(inviteCode: string): Promise<string> {
-    return this.deps.shareInviteCode.execute({ inviteCode });
+  shareCode(
+    inviteCode: string,
+    roomTitle?: string,
+    onCopied?: () => void,
+  ): Promise<ShareInviteCodeOutput> {
+    return this.deps.shareInviteCode.execute({ inviteCode, roomTitle, onCopied });
   }
 
   joinRoom(inviteCode: string): Promise<RoomSession> {
