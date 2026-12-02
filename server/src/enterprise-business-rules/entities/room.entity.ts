@@ -60,6 +60,45 @@ export function computeCurrentPlaybackPositionMs(
   return clampPlaybackPositionMs(room, basePosition + elapsedMs);
 }
 
+export function appendSongToQueue(
+  room: RoomRuntimeState,
+  media: MediaItemDto | null,
+  requesterId: string,
+): { item: QueueItemDto; queue: QueueItemDto[] } {
+  if (room.sessionType !== 'MUSIC') {
+    throw new DomainError(
+      400,
+      'INVALID_ACTION',
+      'Queue operations are only valid in Music rooms.',
+    );
+  }
+  if (!media || (media.type !== 'SONG' && media.type !== 'AUDIO')) {
+    throw new DomainError(
+      400,
+      'INVALID_MEDIA_ID',
+      'Only audio/song items can be queued.',
+    );
+  }
+
+  const normalizedExisting = room.queue.map((entry, idx) => ({
+    ...entry,
+    position: idx,
+  }));
+
+  const item: QueueItemDto = {
+    id: `q_${crypto.randomBytes(4).toString('hex')}`,
+    media_id: media.id,
+    title: media.title,
+    requester_id: requesterId || 'usr_anonymous',
+    position: normalizedExisting.length,
+  };
+
+  return {
+    item,
+    queue: [...normalizedExisting, item],
+  };
+}
+
 export function reorderQueueItems(
   queue: QueueItemDto[],
   fromIndex: number,

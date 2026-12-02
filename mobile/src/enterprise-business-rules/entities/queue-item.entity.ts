@@ -30,4 +30,36 @@ export class QueueItem {
     this.requesterId = props.requesterId;
     this.position = props.position;
   }
+
+  /** Normalizes a queue to contiguous zero-based positions sorted ascending. */
+  public static normalizeOrder(items: readonly QueueItem[]): QueueItem[] {
+    return [...items]
+      .sort((a, b) => a.position - b.position)
+      .map(
+        (item, index) =>
+          new QueueItem({
+            id: item.id,
+            groupId: item.groupId,
+            mediaId: item.mediaId,
+            title: item.title,
+            requesterId: item.requesterId,
+            position: index,
+          }),
+      );
+  }
+
+  /** Appends a new song cleanly to the end of an existing queue. */
+  public static append(
+    queue: readonly QueueItem[],
+    props: Omit<QueueItemProps, "position">,
+  ): QueueItem[] {
+    const normalized = QueueItem.normalizeOrder(queue);
+    return [
+      ...normalized,
+      new QueueItem({
+        ...props,
+        position: normalized.length,
+      }),
+    ];
+  }
 }

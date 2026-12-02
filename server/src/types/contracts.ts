@@ -166,6 +166,13 @@ export interface QueueAddPayload {
   requester_id: string;
 }
 
+export interface QueueUpdatedPayload {
+  group_id: string;
+  queue: QueueItemDto[];
+  added_item?: QueueItemDto;
+  server_timestamp_ms: number;
+}
+
 export interface QueueReorderPayload {
   group_id: string;
   from_index: number;

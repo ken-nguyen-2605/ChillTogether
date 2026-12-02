@@ -4,6 +4,7 @@ import { UseCase } from "./usecase";
 export interface AddSongToQueueInput {
   session: RoomSession;
   media: MediaItem;
+  requesterId?: string;
 }
 
 /** UC-07: Append a song to the collaborative Music queue (Music mode only). */

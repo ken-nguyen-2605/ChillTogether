@@ -11,7 +11,7 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { ChatMessage, QueueItem } from "@enterprise/entities";
+import type { ChatMessage, MediaItem, QueueItem } from "@enterprise/entities";
 import type { RoomViewModel } from "@interface/presenters/room.presenter";
 import {
   computeExpectedPlaybackPositionMs,
@@ -20,6 +20,7 @@ import {
 import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
 import { YoutubeSyncPlayer } from "../../media/YoutubeSyncPlayer";
 import { formatDuration } from "../components/MediaDiscoverySections";
+import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
 
 /**
@@ -36,6 +37,8 @@ export interface RoomScreenProps {
   clockOffsetMs?: number;
   onTogglePlayPause: (currentPositionMs: number) => void;
   onSeek: (targetPositionMs: number) => void;
+  onSearchQueueSongs?: (query: string) => Promise<MediaItem[]>;
+  onAddSongToQueue?: (media: MediaItem) => Promise<void>;
   onSwitchMode: () => void;
   onShareInviteCode: () => void;
   onSendMessage: (content: string) => void;
@@ -78,6 +81,8 @@ export function RoomScreen({
   clockOffsetMs = 0,
   onTogglePlayPause,
   onSeek,
+  onSearchQueueSongs,
+  onAddSongToQueue,
   onSwitchMode,
   onShareInviteCode,
   onSendMessage,
@@ -106,6 +111,16 @@ export function RoomScreen({
   const [youtubeClockNowMs, setYoutubeClockNowMs] = useState(() => Date.now());
   const [scrubPreviewMs, setScrubPreviewMs] = useState<number | null>(null);
   const [showStageOverlay, setShowStageOverlay] = useState(true);
+  const [isQueueDrawerOpen, setIsQueueDrawerOpen] = useState(false);
+  const [queueDrawerTab, setQueueDrawerTab] = useState<QueueDrawerTab>("QUEUE");
+
+  function openQueueDrawer(tab: QueueDrawerTab): void {
+    if (!viewModel.showSongQueue) {
+      return;
+    }
+    setQueueDrawerTab(tab);
+    setIsQueueDrawerOpen(true);
+  }
 
   const youtubeVideoId = useMemo(
     () =>
@@ -600,27 +615,63 @@ export function RoomScreen({
             </View>
           </View>
 
-          {/* Compact Shared Queue (Music Mode) */}
+          {/* Interactive Shared Queue Card (Music Mode ONLY — hidden in YouTube Mode) */}
           {viewModel.showSongQueue ? (
-            <View className="bg-[#13131F] rounded-2xl px-3.5 py-2.5 border border-[#222234]">
-              <View className="flex-row items-center justify-between">
-                <Text className="text-[11px] font-bold tracking-wider text-[#A78BFA] uppercase">
-                  UP NEXT (SHARED QUEUE)
-                </Text>
-                <Text className="text-[11px] text-[#7B7B94]">
-                  {queue.length} {queue.length === 1 ? "track" : "tracks"}
-                </Text>
+            <Pressable
+              className="bg-[#13131F] rounded-2xl px-3.5 py-2.5 border border-[#222234] gap-1.5"
+              onPress={() => openQueueDrawer("QUEUE")}
+            >
+              <View className="flex-row items-center justify-between gap-2">
+                <View className="flex-row items-center gap-1.5">
+                  <Text className="text-[11px] font-bold tracking-wider text-[#A78BFA] uppercase">
+                    UP NEXT (SHARED QUEUE)
+                  </Text>
+                  <Text className="text-[11px] text-[#7B7B94]">
+                    · {queue.length} {queue.length === 1 ? "track" : "tracks"}
+                  </Text>
+                </View>
+
+                <View className="flex-row items-center gap-1.5">
+                  {onAddSongToQueue ? (
+                    <Pressable
+                      className="px-2.5 py-1 rounded-lg bg-[#7C3AED] flex-row items-center gap-1"
+                      hitSlop={6}
+                      onPress={(evt) => {
+                        evt.stopPropagation();
+                        openQueueDrawer("ADD");
+                      }}
+                    >
+                      <Ionicons name="add" size={13} color="#FFFFFF" />
+                      <Text className="text-[11px] font-bold text-white">Add Song</Text>
+                    </Pressable>
+                  ) : null}
+                  <Ionicons name="chevron-up-outline" size={16} color="#9E9EB8" />
+                </View>
               </View>
+
               {queue.length > 0 ? (
-                <Text className="text-xs text-white mt-1" numberOfLines={1}>
-                  1. {queue[0].title}
-                </Text>
+                <View className="gap-0.5">
+                  {queue.slice(0, 2).map((item, index) => (
+                    <Text
+                      key={`${item.id}_${index}`}
+                      className="text-xs text-white"
+                      numberOfLines={1}
+                    >
+                      {index + 1}. {item.title}
+                    </Text>
+                  ))}
+                  {queue.length > 2 ? (
+                    <Text className="text-[11px] text-[#A78BFA] font-medium">
+                      +{queue.length - 2} more in queue — tap to view
+                    </Text>
+                  ) : null}
+                </View>
               ) : (
-                <Text className="text-xs text-[#8E8EA8] mt-1">
-                  Queue is empty — add songs to play next.
+                <Text className="text-xs text-[#8E8EA8]">
+                  Queue is empty — tap + Add Song to queue tracks together.
                 </Text>
               )}
-            </View>
+            </Pressable>
           ) : null}
         </View>
       )}
@@ -766,6 +817,19 @@ export function RoomScreen({
             </View>
           </View>
         </View>
+      ) : null}
+      {/* Shared Queue Drawer (Music Mode Only) */}
+      {viewModel.showSongQueue && onSearchQueueSongs && onAddSongToQueue ? (
+        <SharedQueueDrawer
+          visible={isQueueDrawerOpen}
+          activeTab={queueDrawerTab}
+          onChangeTab={setQueueDrawerTab}
+          queue={queue}
+          currentUserId={currentUserId}
+          onClose={() => setIsQueueDrawerOpen(false)}
+          onSearchSongs={onSearchQueueSongs}
+          onAddSong={onAddSongToQueue}
+        />
       ) : null}
     </KeyboardAvoidingView>
   );

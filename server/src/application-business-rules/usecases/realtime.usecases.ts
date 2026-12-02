@@ -6,6 +6,7 @@ import type {
   QueueAddPayload,
   QueueItemDto,
   QueueReorderPayload,
+  QueueUpdatedPayload,
   RoomJoinPayload,
   RoomModeSwitchPayload,
   StateUpdatedPayload,
@@ -14,6 +15,7 @@ import type {
 } from '../../types/contracts.js';
 import {
   DomainError,
+  appendSongToQueue,
   assertValidChatMessage,
   assertValidPlaybackControl,
   clampPlaybackPositionMs,
@@ -66,7 +68,12 @@ export class HandleRoomJoinUseCase {
   async execute(input: {
     userId: string;
     payload: RoomJoinPayload;
-  }): Promise<{ ok: true; group_id: string; sync_state: StateUpdatedPayload | null }> {
+  }): Promise<{
+    ok: true;
+    group_id: string;
+    sync_state: StateUpdatedPayload | null;
+    queue: QueueItemDto[];
+  }> {
     const room = input.payload.group_id
       ? await this.roomRepo.findByGroupId(input.payload.group_id)
       : input.payload.invite_code
@@ -82,6 +89,7 @@ export class HandleRoomJoinUseCase {
       ok: true,
       group_id: room.groupId,
       sync_state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
+      queue: room.sessionType === 'MUSIC' ? room.queue : [],
     };
   }
 }
@@ -122,7 +130,7 @@ export class HandlePlaybackControlUseCase {
   }
 }
 
-/** UC-07: Append a song to the shared Music queue. */
+/** UC-07: Append a song to the shared Music queue (< 400 ms broadcast). */
 export class HandleQueueAddUseCase {
   constructor(
     private readonly roomRepo: IRoomRepository,
@@ -133,33 +141,32 @@ export class HandleQueueAddUseCase {
   async execute(input: {
     userId: string;
     payload: QueueAddPayload;
-  }): Promise<{ ok: true; queue: QueueItemDto[] }> {
+  }): Promise<{ ok: true; queue: QueueItemDto[]; added_item: QueueItemDto }> {
     const room = await this.roomRepo.findByGroupId(input.payload.group_id);
-    if (!room || room.sessionType !== 'MUSIC') {
-      throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
+    if (!room) {
+      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
     }
 
     const media = await this.mediaRepo.findById(input.payload.media_id);
-    if (!media || (media.type !== 'SONG' && media.type !== 'AUDIO')) {
-      throw new DomainError(400, 'INVALID_MEDIA_ID', 'Only audio/song items can be queued.');
-    }
+    const { item, queue } = appendSongToQueue(
+      room,
+      media,
+      input.payload.requester_id || input.userId,
+    );
 
-    const item: QueueItemDto = {
-      id: `q_${crypto.randomBytes(4).toString('hex')}`,
-      media_id: media.id,
-      title: media.title,
-      requester_id: input.payload.requester_id || input.userId,
-      position: room.queue.length,
-    };
-    room.queue.push(item);
-    room.updatedAtMs = Date.now();
+    const nowMs = Date.now();
+    room.queue = queue;
+    room.updatedAtMs = nowMs;
     await this.roomRepo.saveRoom(room);
 
-    await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', {
+    const broadcastPayload: QueueUpdatedPayload = {
       group_id: room.groupId,
       queue: room.queue,
-    });
-    return { ok: true, queue: room.queue };
+      added_item: item,
+      server_timestamp_ms: nowMs,
+    };
+    await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', broadcastPayload);
+    return { ok: true, queue: room.queue, added_item: item };
   }
 }
 
@@ -178,14 +185,17 @@ export class HandleQueueReorderUseCase {
       throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
     }
 
+    const nowMs = Date.now();
     room.queue = reorderQueueItems(room.queue, input.payload.from_index, input.payload.to_index);
-    room.updatedAtMs = Date.now();
+    room.updatedAtMs = nowMs;
     await this.roomRepo.saveRoom(room);
 
-    await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', {
+    const broadcastPayload: QueueUpdatedPayload = {
       group_id: room.groupId,
       queue: room.queue,
-    });
+      server_timestamp_ms: nowMs,
+    };
+    await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', broadcastPayload);
     return { ok: true, queue: room.queue };
   }
 }

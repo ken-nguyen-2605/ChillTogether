@@ -14,6 +14,7 @@ export * from "./sync-play-state.usecase";
 export * from "./resync-room.usecase";
 export * from "./observe-room-sync.usecase";
 export * from "./add-song-to-queue.usecase";
+export * from "./observe-song-queue.usecase";
 export * from "./reorder-song-queue.usecase";
 export * from "./send-chat-message.usecase";
 export * from "./load-cached-chat-history.usecase";
