@@ -1,15 +1,17 @@
 import { MediaItem, RoomSession, type RoomMode } from "@enterprise/entities";
 import type {
+  InviteShareOutcome,
   IRoomSyncRepository,
   PlaybackControlInput,
   RealtimeConnectionState,
   RoomPlaybackStateEvent,
+  ShareInviteCodePayload,
 } from "@application/repositories";
+import {
+  copyTextToNativeClipboard,
+  openNativeInviteShareSheet,
+} from "../../platform/invite-share.driver";
 
-/**
- * Layer 4 (Frameworks & Drivers): In-memory mock implementation of IRoomSyncRepository
- * simulating room creation, invite code joining, playback sync broadcasts, and mode switching.
- */
 function generateMockInviteCode(): string {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
@@ -176,20 +178,18 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
   }
 
   subscribeParticipantCount(_groupId: string, _listener: (count: number) => void): () => void {
-    return () => {
-      // No-op in mock mode.
-    };
+    return () => {};
   }
 
-  leaveRoom(_groupId: string): void {
-    // No-op in mock mode.
+  leaveRoom(_groupId: string): void {}
+
+  async switchRoomMode(_groupId: string, _targetMode: RoomMode): Promise<void> {}
+
+  async copyInviteCodeToClipboard(inviteCode: string): Promise<boolean> {
+    return copyTextToNativeClipboard(inviteCode);
   }
 
-  async switchRoomMode(_groupId: string, _targetMode: RoomMode): Promise<void> {
-    // No-op in mock mode.
-  }
-
-  async copyInviteCodeToClipboard(_inviteCode: string): Promise<void> {
-    // No-op in mock mode.
+  async shareInviteCode(payload: ShareInviteCodePayload): Promise<InviteShareOutcome> {
+    return openNativeInviteShareSheet(payload);
   }
 }

@@ -1,6 +1,6 @@
 import "./global.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Share, StatusBar, StyleSheet } from "react-native";
+import { StatusBar, StyleSheet } from "react-native";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -174,9 +174,7 @@ export default function App(): React.JSX.Element {
             setActiveSession(refreshed);
             setConnectionStatus("CONNECTED");
             return;
-          } catch {
-            // Fall through to connection lost recovery banner.
-          }
+          } catch {}
         }
         setConnectionStatus("CONNECTION_LOST");
       }
@@ -192,7 +190,6 @@ export default function App(): React.JSX.Element {
     [syncRoomFromServer],
   );
 
-  // Load room chat history when entering a room.
   useEffect(() => {
     if (!activeGroupId) {
       return;
@@ -215,7 +212,6 @@ export default function App(): React.JSX.Element {
     };
   }, [activeGroupId, controller]);
 
-  // Subscribe to real-time playback sync broadcasts, connection health, and clock offset.
   useEffect(() => {
     if (!activeGroupId) {
       return;
@@ -276,7 +272,6 @@ export default function App(): React.JSX.Element {
     };
   }, [activeGroupId, activeInviteCode, controller, performRoomResync, syncRoomFromServer]);
 
-  // Subscribe to collaborative song queue updates in Music mode (UC-07 / FR-05).
   useEffect(() => {
     if (!activeGroupId || activeMode !== "MUSIC") {
       return;
@@ -382,9 +377,7 @@ export default function App(): React.JSX.Element {
     setRoomMessages((prev) => [...prev, localMessage]);
 
     if (msgType === "TEXT") {
-      void controller.sendChatMessage(activeSession.groupId, content).catch(() => {
-        // Optimistic message remains visible in chat even when socket is offline.
-      });
+      void controller.sendChatMessage(activeSession.groupId, content).catch(() => {});
     }
   }
 
@@ -459,6 +452,21 @@ export default function App(): React.JSX.Element {
     [activeSession, clockOffsetMs, controller],
   );
 
+  const handleShareInviteCode = useCallback(
+    async (onCopied?: () => void): Promise<void> => {
+      if (!activeSession) {
+        return;
+      }
+      const roomTitle = activeSession.mode === "YOUTUBE" ? "Watch Party" : "Music Room";
+      try {
+        await controller.shareCode(activeSession.inviteCode, roomTitle, onCopied);
+      } catch {
+        return;
+      }
+    },
+    [activeSession, controller],
+  );
+
   return (
     <SafeAreaProvider>
       <SafeAreaView
@@ -495,18 +503,9 @@ export default function App(): React.JSX.Element {
                   activeParticipantCount: activeSession.activeParticipantCount,
                 }),
               );
-              void controller.switchMode(activeSession.groupId, nextMode).catch(() => {
-                // Keep responsive UI state if socket ack fails in offline dev.
-              });
+              void controller.switchMode(activeSession.groupId, nextMode).catch(() => {});
             }}
-            onShareInviteCode={() => {
-              void controller.shareCode(activeSession.inviteCode);
-              void Share.share({
-                message: `Join my ChillTogether room with code: ${activeSession.inviteCode}`,
-              }).catch(() => {
-                // Ignore cancelled share sheet.
-              });
-            }}
+            onShareInviteCode={handleShareInviteCode}
             onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
             onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
             onRetrySync={() => {

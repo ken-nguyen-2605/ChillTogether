@@ -1,9 +1,5 @@
 import type { MediaItem, RoomMode, RoomSession } from "@enterprise/entities";
 
-/**
- * Layer 2 (Application Business Rules): Room synchronization repository contract and playback input.
- */
-
 export interface PlaybackControlInput {
   groupId: string;
   action: "PLAY" | "PAUSE" | "SEEK";
@@ -22,6 +18,14 @@ export interface RoomPlaybackStateEvent {
 
 export type RealtimeConnectionState = "SYNCING" | "CONNECTED" | "CONNECTION_LOST";
 
+export type InviteShareOutcome = "SHARED" | "DISMISSED" | "COPIED_ONLY";
+
+export interface ShareInviteCodePayload {
+  inviteCode: string;
+  title: string;
+  message: string;
+}
+
 export interface IRoomSyncRepository {
   createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession>;
   joinRoomByInviteCode(inviteCode: string): Promise<RoomSession>;
@@ -36,5 +40,6 @@ export interface IRoomSyncRepository {
   subscribeParticipantCount(groupId: string, listener: (count: number) => void): () => void;
   leaveRoom(groupId: string): void;
   switchRoomMode(groupId: string, targetMode: RoomMode): Promise<void>;
-  copyInviteCodeToClipboard(inviteCode: string): Promise<void>;
+  copyInviteCodeToClipboard(inviteCode: string): Promise<boolean>;
+  shareInviteCode(payload: ShareInviteCodePayload): Promise<InviteShareOutcome>;
 }

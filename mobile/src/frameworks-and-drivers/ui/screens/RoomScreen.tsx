@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Image,
   KeyboardAvoidingView,
@@ -11,7 +11,12 @@ import {
   type LayoutChangeEvent,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { ChatMessage, MediaItem, QueueItem } from "@enterprise/entities";
+import {
+  INVITE_CODE_PATTERN,
+  type ChatMessage,
+  type MediaItem,
+  type QueueItem,
+} from "@enterprise/entities";
 import type { RoomViewModel } from "@interface/presenters/room.presenter";
 import { extractYoutubeVideoId } from "../../media/media-url-utils";
 import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
@@ -19,12 +24,6 @@ import { YoutubeSyncPlayer } from "../../media/YoutubeSyncPlayer";
 import { formatDuration } from "../components/MediaDiscoverySections";
 import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
-
-/**
- * Layer 4 (Frameworks & Drivers): Synchronized Room screen supporting YouTube Watch Party
- * (`react-native-youtube-iframe`), Music Mode (`expo-audio`), interactive Play/Pause/Seek,
- * `LIVE SYNC` / `PLAYING FROM CACHE` status indicators, quick reactions, and real-time Room Chat.
- */
 
 export interface RoomScreenProps {
   viewModel: RoomViewModel;
@@ -38,7 +37,7 @@ export interface RoomScreenProps {
   onSearchQueueSongs?: (query: string) => Promise<MediaItem[]>;
   onAddSongToQueue?: (media: MediaItem) => Promise<void>;
   onSwitchMode: () => void;
-  onShareInviteCode: () => void;
+  onShareInviteCode: (onCopied?: () => void) => Promise<void> | void;
   onSendMessage: (content: string) => void;
   onSendReaction: (emoji: string) => void;
   onRetrySync: () => void;
@@ -90,9 +89,11 @@ export function RoomScreen({
   onLeaveRoom,
 }: RoomScreenProps): React.JSX.Element {
   const chatScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
+  const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [draftMessage, setDraftMessage] = useState("");
   const [showMenu, setShowMenu] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
+  const [isSharing, setIsSharing] = useState(false);
   const [stageLayout, setStageLayout] = useState({ width: 0, height: 0 });
   const [youtubeErrorState, setYoutubeErrorState] = useState<{
     videoId: string | null;
@@ -101,6 +102,14 @@ export function RoomScreen({
   const [scrubPreviewMs, setScrubPreviewMs] = useState<number | null>(null);
   const [isQueueDrawerOpen, setIsQueueDrawerOpen] = useState(false);
   const [queueDrawerTab, setQueueDrawerTab] = useState<QueueDrawerTab>("QUEUE");
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current) {
+        clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   function openQueueDrawer(tab: QueueDrawerTab): void {
     if (!viewModel.showSongQueue) {
@@ -141,7 +150,6 @@ export function RoomScreen({
     [youtubeVideoId],
   );
 
-  // Music mode synchronized audio player (Expo Audio with <= 500 ms drift correction).
   const audioPlayer = useAudioSyncPlayer({
     enabled: viewModel.mode === "MUSIC" && !viewModel.isEmptyRoom,
     streamUrl: viewModel.streamUrl,
@@ -167,6 +175,8 @@ export function RoomScreen({
       : viewModel.connectionStatus === "SYNCING"
         ? `Syncing · ${listenerLabel}`
         : `Playing from cache · ${listenerLabel}`;
+
+  const canShareInviteCode = INVITE_CODE_PATTERN.test(viewModel.inviteCode);
 
   const handleStageLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -199,11 +209,30 @@ export function RoomScreen({
     [onSeek],
   );
 
-  function handleSharePress(): void {
-    onShareInviteCode();
+  const triggerCopiedFeedback = useCallback(() => {
     setCopiedNotice(true);
-    setTimeout(() => setCopiedNotice(false), 1800);
-  }
+    if (copiedTimerRef.current) {
+      clearTimeout(copiedTimerRef.current);
+    }
+    copiedTimerRef.current = setTimeout(() => {
+      setCopiedNotice(false);
+      copiedTimerRef.current = null;
+    }, 2500);
+  }, []);
+
+  const handleSharePress = useCallback(async (): Promise<void> => {
+    if (!canShareInviteCode || isSharing) {
+      return;
+    }
+    setIsSharing(true);
+    try {
+      await onShareInviteCode(triggerCopiedFeedback);
+    } catch {
+      return;
+    } finally {
+      setIsSharing(false);
+    }
+  }, [canShareInviteCode, isSharing, onShareInviteCode, triggerCopiedFeedback]);
 
   function handleSendPress(): void {
     const trimmed = draftMessage.trim();
@@ -219,59 +248,88 @@ export function RoomScreen({
       className="flex-1 bg-[#0B0B12]"
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      {/* Top Header Bar */}
-      <View className="px-4 pt-2 pb-3 flex-row items-center justify-between">
-        <Pressable
-          className="w-10 h-10 rounded-full items-center justify-center"
-          hitSlop={8}
-          onPress={onLeaveRoom}
-        >
-          <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-        </Pressable>
+      <View className="px-4 pt-2 pb-3 gap-2">
+        <View className="flex-row items-center justify-between">
+          <Pressable
+            className="min-w-[44px] min-h-[44px] rounded-full items-center justify-center"
+            onPress={onLeaveRoom}
+          >
+            <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+          </Pressable>
 
-        <View className="flex-1 items-center px-2">
-          <Text className="text-[17px] font-bold text-white" numberOfLines={1}>
-            {viewModel.roomTitle}
-          </Text>
-          <View className="flex-row items-center gap-2 mt-0.5">
-            <View className="flex-row items-center gap-1.5">
+          <View className="flex-1 items-center px-2">
+            <Text className="text-[17px] font-bold text-white" numberOfLines={1}>
+              {viewModel.roomTitle}
+            </Text>
+            <View className="flex-row items-center gap-1.5 mt-0.5">
               <View className="w-2 h-2 rounded-full" style={{ backgroundColor: syncDotColor }} />
               <Text className="text-xs text-[#9E9EB8]">{headerSyncText}</Text>
             </View>
-            <Pressable
-              className="px-2 py-0.5 rounded-full bg-[#1C192E] border border-[#2D264B]"
-              onPress={handleSharePress}
-            >
-              <Text className="text-[10px] font-bold text-[#C4B5FD]">
-                {copiedNotice ? "Shared!" : `Code: ${viewModel.inviteCode}`}
-              </Text>
-            </Pressable>
           </View>
+
+          <Pressable
+            className="min-w-[44px] min-h-[44px] rounded-full items-center justify-center"
+            onPress={() => setShowMenu((prev) => !prev)}
+          >
+            <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
+          </Pressable>
         </View>
 
-        <Pressable
-          className="w-10 h-10 rounded-full items-center justify-center"
-          hitSlop={8}
-          onPress={() => setShowMenu((prev) => !prev)}
-        >
-          <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
-        </Pressable>
+        <View className="items-center">
+          <Pressable
+            testID="share-invite-code-button"
+            accessibilityRole="button"
+            accessibilityLabel={
+              copiedNotice
+                ? `Invite code ${viewModel.inviteCode} copied to clipboard`
+                : `Share Invite Code ${viewModel.inviteCode}`
+            }
+            accessibilityState={{ disabled: !canShareInviteCode || isSharing }}
+            disabled={!canShareInviteCode || isSharing}
+            className={`min-w-[44px] min-h-[44px] px-4 rounded-full border flex-row items-center justify-center gap-2 ${
+              copiedNotice
+                ? "bg-[#143326] border-[#22C55E]"
+                : canShareInviteCode
+                  ? "bg-[#1C192E] border-[#3B2F6B] active:bg-[#272145]"
+                  : "bg-[#161624] border-[#26263A] opacity-50"
+            }`}
+            onPress={() => {
+              void handleSharePress();
+            }}
+          >
+            <Ionicons
+              name={copiedNotice ? "checkmark-circle" : "share-outline"}
+              size={16}
+              color={copiedNotice ? "#4ADE80" : "#C4B5FD"}
+            />
+            <Text
+              className={`text-xs font-bold ${copiedNotice ? "text-[#86EFAC]" : "text-[#E9D5FF]"}`}
+            >
+              {copiedNotice ? "Copied!" : "Share Invite Code"}
+            </Text>
+            <View className="px-2 py-0.5 rounded-full bg-[#110E1F] border border-[#2D264B]">
+              <Text className="text-[11px] font-extrabold tracking-wider text-[#C4B5FD]">
+                {viewModel.inviteCode}
+              </Text>
+            </View>
+          </Pressable>
+        </View>
       </View>
 
-      {/* Optional Overflow Action Bar */}
       {showMenu ? (
         <View className="mx-4 mb-2.5 p-2 rounded-2xl bg-[#161624] border border-[#26263A] flex-row items-center justify-between gap-2">
           <Pressable
-            className="flex-1 py-2 px-3 rounded-xl bg-[#211B38] items-center"
+            className="flex-1 min-w-[44px] min-h-[44px] py-2 px-3 rounded-xl bg-[#211B38] items-center justify-center"
+            disabled={!canShareInviteCode || isSharing}
             onPress={() => {
               setShowMenu(false);
-              handleSharePress();
+              void handleSharePress();
             }}
           >
             <Text className="text-xs font-semibold text-[#DDD6FE]">Share Code</Text>
           </Pressable>
           <Pressable
-            className="flex-1 py-2 px-3 rounded-xl bg-[#1F1F30] items-center"
+            className="flex-1 min-w-[44px] min-h-[44px] py-2 px-3 rounded-xl bg-[#1F1F30] items-center justify-center"
             onPress={() => {
               setShowMenu(false);
               onSwitchMode();
@@ -282,7 +340,7 @@ export function RoomScreen({
             </Text>
           </Pressable>
           <Pressable
-            className="py-2 px-3 rounded-xl bg-[#311722] items-center"
+            className="min-w-[44px] min-h-[44px] py-2 px-3 rounded-xl bg-[#311722] items-center justify-center"
             onPress={() => {
               setShowMenu(false);
               onLeaveRoom();
@@ -293,7 +351,6 @@ export function RoomScreen({
         </View>
       ) : null}
 
-      {/* Sync / Connection-Lost Recovery Banner ("PLAYING FROM CACHE" / "Retry Sync") */}
       {viewModel.statusBannerText ? (
         <View className="mx-4 mb-2.5 bg-[#3B2F12] border border-[#6B4F14] rounded-xl p-3 flex-row justify-between items-center gap-2.5">
           <View className="flex-1 gap-1">
@@ -318,7 +375,6 @@ export function RoomScreen({
         </View>
       ) : null}
 
-      {/* Media Stage: YouTube Watch Party (Native Controls) vs Music Mode */}
       {viewModel.mode === "YOUTUBE" ? (
         <View>
           <View
@@ -358,7 +414,6 @@ export function RoomScreen({
             )}
           </View>
 
-          {/* Slim Watch Party Info Strip below video (no overlap with native YouTube UI) */}
           <View className="px-4 pt-2.5">
             <View className="bg-[#161326] rounded-2xl px-3.5 py-2.5 border border-[#262040] flex-row items-center justify-between gap-3">
               <View className="flex-1 gap-0.5">
@@ -388,7 +443,6 @@ export function RoomScreen({
         </View>
       ) : (
         <View className="px-4 gap-2.5">
-          {/* Music Mode Now Playing Card */}
           <View className="bg-[#161326] rounded-2xl p-3.5 border border-[#262040] gap-2">
             <View className="flex-row items-center gap-3">
               <View className="w-14 h-14 rounded-xl bg-[#241B42] overflow-hidden items-center justify-center">
@@ -470,7 +524,6 @@ export function RoomScreen({
             </View>
           </View>
 
-          {/* Interactive Shared Queue Card (Music Mode ONLY — hidden in YouTube Mode) */}
           {viewModel.showSongQueue ? (
             <Pressable
               className="bg-[#13131F] rounded-2xl px-3.5 py-2.5 border border-[#222234] gap-1.5"
@@ -531,9 +584,7 @@ export function RoomScreen({
         </View>
       )}
 
-      {/* Room Chat Section */}
       <View className="flex-1 px-4 pt-3.5 pb-2">
-        {/* Chat Header + Avatars */}
         <View className="flex-row items-center justify-between pb-2.5 border-b border-[#1D1D2C]">
           <View className="gap-0.5">
             <Text className="text-base font-bold text-white">Room chat</Text>
@@ -559,7 +610,6 @@ export function RoomScreen({
           </View>
         </View>
 
-        {/* Quick Reactions Row */}
         <View className="flex-row items-center justify-between py-2.5 border-b border-[#1D1D2C]">
           <View className="flex-row items-center gap-2">
             {QUICK_REACTIONS.map((emoji) => (
@@ -575,7 +625,6 @@ export function RoomScreen({
           <Text className="text-xs text-[#7B7B94]">React together</Text>
         </View>
 
-        {/* Messages List */}
         <ScrollView
           ref={chatScrollRef}
           className="flex-1 py-3"
@@ -645,7 +694,6 @@ export function RoomScreen({
           )}
         </ScrollView>
 
-        {/* Bottom Message Composer */}
         <View className="pt-1 pb-1">
           <View className="flex-row items-center bg-[#171724] border border-[#242436] rounded-full pl-3.5 pr-1.5 py-1.5 gap-2">
             <Pressable hitSlop={8} onPress={() => onSendReaction("💜")}>
@@ -671,7 +719,7 @@ export function RoomScreen({
           </View>
         </View>
       </View>
-      {/* Shared Queue Drawer (Music Mode Only) */}
+
       {viewModel.showSongQueue && onSearchQueueSongs && onAddSongToQueue ? (
         <SharedQueueDrawer
           visible={isQueueDrawerOpen}

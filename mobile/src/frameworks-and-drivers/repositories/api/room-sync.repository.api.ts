@@ -1,13 +1,19 @@
 import type { MediaItem, RoomMode, RoomSession } from "@enterprise/entities";
 import type {
+  InviteShareOutcome,
   IRoomSyncRepository,
   PlaybackControlInput,
   RealtimeConnectionState,
   RoomPlaybackStateEvent,
+  ShareInviteCodePayload,
 } from "@application/repositories";
 import { mapSessionDtoToEntity, type RawSessionDto } from "@interface/mappers/dto-mappers";
 import { ApiClient } from "../../network/api-client";
 import { SocketManager } from "../../network/socket-manager";
+import {
+  copyTextToNativeClipboard,
+  openNativeInviteShareSheet,
+} from "../../platform/invite-share.driver";
 
 interface RawStateUpdatedPayload {
   group_id: string;
@@ -42,9 +48,6 @@ function mapRawStateUpdate(raw: RawStateUpdatedPayload): RoomPlaybackStateEvent 
   };
 }
 
-/**
- * Layer 4 (Frameworks & Drivers): API + Socket.IO implementation of IRoomSyncRepository.
- */
 export class ApiRoomSyncRepository implements IRoomSyncRepository {
   constructor(
     private readonly api: ApiClient,
@@ -75,9 +78,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
           activeParticipantCount: joinAck.sync_state.active_participant_count,
         });
       }
-    } catch {
-      // Allow entering the room in cache/recovery mode if WebSocket handshake drops.
-    }
+    } catch {}
     return session;
   }
 
@@ -101,9 +102,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
           activeParticipantCount: joinAck.sync_state.active_participant_count,
         });
       }
-    } catch {
-      // Allow entering the room in cache/recovery mode if WebSocket handshake drops.
-    }
+    } catch {}
     return session;
   }
 
@@ -156,9 +155,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
   }
 
   leaveRoom(groupId: string): void {
-    void this.socket.emitWithAck("room:leave", { group_id: groupId }).catch(() => {
-      // Ignore leave ack errors when already disconnected.
-    });
+    void this.socket.emitWithAck("room:leave", { group_id: groupId }).catch(() => {});
   }
 
   async switchRoomMode(groupId: string, targetMode: RoomMode): Promise<void> {
@@ -168,7 +165,11 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
     });
   }
 
-  async copyInviteCodeToClipboard(_inviteCode: string): Promise<void> {
-    // Platform clipboard/share sheet hook wired when Expo Clipboard/Share is mounted.
+  async copyInviteCodeToClipboard(inviteCode: string): Promise<boolean> {
+    return copyTextToNativeClipboard(inviteCode);
+  }
+
+  async shareInviteCode(payload: ShareInviteCodePayload): Promise<InviteShareOutcome> {
+    return openNativeInviteShareSheet(payload);
   }
 }
