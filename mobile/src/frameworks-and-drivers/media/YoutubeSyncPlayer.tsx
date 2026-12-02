@@ -46,7 +46,7 @@ const YOUTUBE_INITIAL_PLAYER_PARAMS: InitialPlayerParams = {
   controls: true,
   rel: false,
   iv_load_policy: 3,
-  preventFullScreen: false,
+  preventFullScreen: true,
 };
 
 const YOUTUBE_WEBVIEW_PROPS: WebViewProps = {

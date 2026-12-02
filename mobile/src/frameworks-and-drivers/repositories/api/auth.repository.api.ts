@@ -21,7 +21,7 @@ interface AuthTokenResponseDto {
 }
 
 export class ApiAuthRepository implements IAuthRepository {
-  private fallbackYtPref: YoutubeLandscapeChatOption = "OPTION_B_AUTO_ROTATE_PORTRAIT";
+  private fallbackYtPref: YoutubeLandscapeChatOption = "OPTION_A_HIDE_VIDEO";
 
   constructor(private readonly api: ApiClient) {}
 

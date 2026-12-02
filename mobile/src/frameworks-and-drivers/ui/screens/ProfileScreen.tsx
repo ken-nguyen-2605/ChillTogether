@@ -8,9 +8,8 @@ export interface ProfileScreenProps {
 }
 
 export function ProfileScreen({ controller }: ProfileScreenProps): React.JSX.Element {
-  const [youtubeChatOption, setYoutubeChatOption] = useState<YoutubeLandscapeChatOption>(
-    "OPTION_B_AUTO_ROTATE_PORTRAIT",
-  );
+  const [youtubeChatOption, setYoutubeChatOption] =
+    useState<YoutubeLandscapeChatOption>("OPTION_A_HIDE_VIDEO");
 
   useEffect(() => {
     let active = true;
