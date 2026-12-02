@@ -5,10 +5,13 @@ import {
   QueryCommand,
   type DynamoDBDocumentClient,
 } from '@aws-sdk/lib-dynamodb';
-import type {
-  ChatMessageEntity,
-  RoomRuntimeState,
+import {
+  DomainError,
+  reorderQueueItems,
+  type ChatMessageEntity,
+  type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
+import type { QueueItemDto } from '../../types/contracts.js';
 import type { IRoomRepository } from '../../application-business-rules/repositories/index.js';
 import { DDB_GSI1_NAME, DynamoKeys } from './key-schema.js';
 
@@ -87,6 +90,18 @@ export class DynamoRoomRepository implements IRoomRepository {
         Key: DynamoKeys.roomByGroupId(groupId),
       }),
     );
+  }
+
+  async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItemDto[]> {
+    const existing = await this.findByGroupId(groupId);
+    if (!existing || existing.sessionType !== 'MUSIC') {
+      throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
+    }
+    const reordered = reorderQueueItems(existing.queue, fromIndex, toIndex);
+    existing.queue = reordered;
+    existing.updatedAtMs = Date.now();
+    await this.saveRoom(existing);
+    return reordered;
   }
 
   async findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null> {

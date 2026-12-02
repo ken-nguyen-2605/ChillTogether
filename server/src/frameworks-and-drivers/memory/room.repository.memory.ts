@@ -1,7 +1,10 @@
-import type {
-  ChatMessageEntity,
-  RoomRuntimeState,
+import {
+  DomainError,
+  reorderQueueItems,
+  type ChatMessageEntity,
+  type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
+import type { QueueItemDto } from '../../types/contracts.js';
 import type { IRoomRepository } from '../../application-business-rules/repositories/index.js';
 
 /**
@@ -54,6 +57,18 @@ export class MemoryRoomRepository implements IRoomRepository {
       this.groupIdByInviteCode.delete(existing.inviteCode.toUpperCase());
       this.roomsByGroupId.delete(groupId);
     }
+  }
+
+  async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItemDto[]> {
+    const existing = this.roomsByGroupId.get(groupId);
+    if (!existing || existing.sessionType !== 'MUSIC') {
+      throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
+    }
+    const reordered = reorderQueueItems(existing.queue, fromIndex, toIndex);
+    existing.queue = reordered;
+    existing.updatedAtMs = Date.now();
+    this.roomsByGroupId.set(groupId, existing);
+    return reordered;
   }
 
   async findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null> {

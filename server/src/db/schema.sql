@@ -77,10 +77,11 @@ CREATE INDEX IF NOT EXISTS idx_room_messages_group_created
   ON room_messages (group_id, created_at DESC);
 
 CREATE TABLE IF NOT EXISTS queue_items (
-  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  group_id UUID NOT NULL REFERENCES chat_groups(id) ON DELETE CASCADE,
-  media_id UUID NOT NULL REFERENCES media_items(id) ON DELETE CASCADE,
-  requester_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  id VARCHAR(128) PRIMARY KEY,
+  group_id VARCHAR(128) NOT NULL REFERENCES active_rooms(group_id) ON DELETE CASCADE,
+  media_id VARCHAR(128) NOT NULL,
+  title VARCHAR(255) NOT NULL,
+  requester_id VARCHAR(128) NOT NULL,
   position INT NOT NULL CHECK (position >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
