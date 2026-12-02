@@ -21,7 +21,6 @@ import {
   clampPlaybackPositionMs,
   computeCurrentPlaybackPositionMs,
   isRoomAlive,
-  reorderQueueItems,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
 import type {
@@ -202,23 +201,20 @@ export class HandleQueueReorderUseCase {
   async execute(input: {
     payload: QueueReorderPayload;
   }): Promise<{ ok: true; queue: QueueItemDto[] }> {
-    const room = await this.roomRepo.findByGroupId(input.payload.group_id);
-    if (!room || room.sessionType !== 'MUSIC') {
-      throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
-    }
-
     const nowMs = Date.now();
-    room.queue = reorderQueueItems(room.queue, input.payload.from_index, input.payload.to_index);
-    room.updatedAtMs = nowMs;
-    await this.roomRepo.saveRoom(room);
+    const reorderedQueue = await this.roomRepo.reorderQueue(
+      input.payload.group_id,
+      input.payload.from_index,
+      input.payload.to_index,
+    );
 
     const broadcastPayload: QueueUpdatedPayload = {
-      group_id: room.groupId,
-      queue: room.queue,
+      group_id: input.payload.group_id,
+      queue: reorderedQueue,
       server_timestamp_ms: nowMs,
     };
-    await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', broadcastPayload);
-    return { ok: true, queue: room.queue };
+    await this.broadcaster.broadcastToRoom(input.payload.group_id, 'queue:updated', broadcastPayload);
+    return { ok: true, queue: reorderedQueue };
   }
 }
 

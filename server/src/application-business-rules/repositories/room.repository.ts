@@ -1,3 +1,4 @@
+import type { QueueItemDto } from '../../types/contracts.js';
 import type {
   ChatMessageEntity,
   RoomRuntimeState,
@@ -12,6 +13,7 @@ export interface IRoomRepository {
   saveRoom(room: RoomRuntimeState): Promise<void>;
   updateParticipantCount(groupId: string, activeParticipantCount: number): Promise<RoomRuntimeState | null>;
   deleteRoom(groupId: string): Promise<void>;
+  reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItemDto[]>;
   findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null>;
   saveMessage(message: ChatMessageEntity): Promise<void>;
   listMessages(groupId: string, limit?: number): Promise<ChatMessageEntity[]>;

@@ -2,6 +2,7 @@ import "./global.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StatusBar, StyleSheet } from "react-native";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
   ChatMessage,
@@ -365,6 +366,21 @@ export default function App(): React.JSX.Element {
     [activeSession, controller, roomQueue],
   );
 
+  const handleReorderSongQueue = useCallback(
+    async (fromIndex: number, toIndex: number): Promise<void> => {
+      if (!activeSession) {
+        return;
+      }
+      const authoritativeQueue = await controller.reorderSong(activeSession, fromIndex, toIndex, {
+        currentQueue: roomQueue,
+        onOptimisticUpdate: setRoomQueue,
+        onRollback: setRoomQueue,
+      });
+      setRoomQueue(authoritativeQueue);
+    },
+    [activeSession, controller, roomQueue],
+  );
+
   function handleSendRoomMessage(content: string, msgType: "TEXT" | "REACTION" = "TEXT"): void {
     if (!activeSession) {
       return;
@@ -472,66 +488,69 @@ export default function App(): React.JSX.Element {
   );
 
   return (
-    <SafeAreaProvider>
-      <SafeAreaView
-        style={styles.root}
-        edges={activeSession ? ["top", "right", "bottom", "left"] : ["top", "right", "left"]}
-      >
-        <StatusBar barStyle="light-content" />
-        {activeSession ? (
-          <RoomScreen
-            viewModel={presenter.presentRoom(activeSession, connectionStatus)}
-            messages={roomMessages}
-            queue={roomQueue}
-            currentUserId={activeSession.hostUserId}
-            clockOffsetMs={clockOffsetMs}
-            onTogglePlayPause={handleTogglePlayPause}
-            onSetPlayState={handleSetPlayState}
-            onSeek={handleSeek}
-            onSearchQueueSongs={handleSearchQueueSongs}
-            onAddSongToQueue={handleAddSongToQueue}
-            onSwitchMode={() => {
-              const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
-              setRoomQueue([]);
-              setActiveSession(
-                new RoomSession({
-                  sessionId: activeSession.sessionId,
-                  groupId: activeSession.groupId,
-                  inviteCode: activeSession.inviteCode,
-                  hostUserId: activeSession.hostUserId,
-                  mode: nextMode,
-                  currentMedia: activeSession.currentMedia,
-                  isPlaying: activeSession.isPlaying,
-                  playbackPositionMs: activeSession.playbackPositionMs,
-                  serverTimestampMs: Date.now() + clockOffsetMs,
-                  activeParticipantCount: activeSession.activeParticipantCount,
-                }),
-              );
-              void controller.switchMode(activeSession.groupId, nextMode).catch(() => {});
-            }}
-            onShareInviteCode={handleShareInviteCode}
-            onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
-            onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
-            onRetrySync={() => {
-              void performRoomResync(activeSession.groupId, activeSession.inviteCode);
-            }}
-            onLeaveRoom={() => {
-              syncSubscriptionRef.current?.leaveRoom();
-              syncSubscriptionRef.current = null;
-              setRoomMessages([]);
-              setRoomQueue([]);
-              setClockOffsetMs(0);
-              setConnectionStatus("CONNECTED");
-              setActiveSession(null);
-            }}
-          />
-        ) : (
-          <NavigationContainer theme={APP_THEME}>
-            <MainTabNavigator controller={controller} onEnteredRoom={handleEnteredRoom} />
-          </NavigationContainer>
-        )}
-      </SafeAreaView>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={styles.root}>
+      <SafeAreaProvider>
+        <SafeAreaView
+          style={styles.root}
+          edges={activeSession ? ["top", "right", "bottom", "left"] : ["top", "right", "left"]}
+        >
+          <StatusBar barStyle="light-content" />
+          {activeSession ? (
+            <RoomScreen
+              viewModel={presenter.presentRoom(activeSession, connectionStatus)}
+              messages={roomMessages}
+              queue={roomQueue}
+              currentUserId={activeSession.hostUserId}
+              clockOffsetMs={clockOffsetMs}
+              onTogglePlayPause={handleTogglePlayPause}
+              onSetPlayState={handleSetPlayState}
+              onSeek={handleSeek}
+              onSearchQueueSongs={handleSearchQueueSongs}
+              onAddSongToQueue={handleAddSongToQueue}
+              onReorderQueue={handleReorderSongQueue}
+              onSwitchMode={() => {
+                const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
+                setRoomQueue([]);
+                setActiveSession(
+                  new RoomSession({
+                    sessionId: activeSession.sessionId,
+                    groupId: activeSession.groupId,
+                    inviteCode: activeSession.inviteCode,
+                    hostUserId: activeSession.hostUserId,
+                    mode: nextMode,
+                    currentMedia: activeSession.currentMedia,
+                    isPlaying: activeSession.isPlaying,
+                    playbackPositionMs: activeSession.playbackPositionMs,
+                    serverTimestampMs: Date.now() + clockOffsetMs,
+                    activeParticipantCount: activeSession.activeParticipantCount,
+                  }),
+                );
+                void controller.switchMode(activeSession.groupId, nextMode).catch(() => {});
+              }}
+              onShareInviteCode={handleShareInviteCode}
+              onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
+              onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
+              onRetrySync={() => {
+                void performRoomResync(activeSession.groupId, activeSession.inviteCode);
+              }}
+              onLeaveRoom={() => {
+                syncSubscriptionRef.current?.leaveRoom();
+                syncSubscriptionRef.current = null;
+                setRoomMessages([]);
+                setRoomQueue([]);
+                setClockOffsetMs(0);
+                setConnectionStatus("CONNECTED");
+                setActiveSession(null);
+              }}
+            />
+          ) : (
+            <NavigationContainer theme={APP_THEME}>
+              <MainTabNavigator controller={controller} onEnteredRoom={handleEnteredRoom} />
+            </NavigationContainer>
+          )}
+        </SafeAreaView>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

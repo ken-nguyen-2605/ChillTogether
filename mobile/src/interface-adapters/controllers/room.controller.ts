@@ -123,8 +123,22 @@ export class RoomController {
     return this.deps.observeSongQueue.execute(input);
   }
 
-  reorderSong(session: RoomSession, fromIndex: number, toIndex: number): Promise<QueueItem[]> {
-    return this.deps.reorderQueue.execute({ session, fromIndex, toIndex });
+  reorderSong(
+    session: RoomSession,
+    fromIndex: number,
+    toIndex: number,
+    options?: {
+      currentQueue?: QueueItem[];
+      onOptimisticUpdate?: (queue: QueueItem[]) => void;
+      onRollback?: (queue: QueueItem[]) => void;
+    },
+  ): Promise<QueueItem[]> {
+    return this.deps.reorderQueue.execute({
+      session,
+      fromIndex,
+      toIndex,
+      ...options,
+    });
   }
 
   sendChatMessage(groupId: string, content: string): Promise<ChatMessage> {

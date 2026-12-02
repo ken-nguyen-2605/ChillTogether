@@ -37,6 +37,7 @@ export interface RoomScreenProps {
   onSeek: (targetPositionMs: number) => void;
   onSearchQueueSongs?: (query: string) => Promise<MediaItem[]>;
   onAddSongToQueue?: (media: MediaItem) => Promise<void>;
+  onReorderQueue?: (fromIndex: number, toIndex: number) => Promise<void>;
   onSwitchMode: () => void;
   onShareInviteCode: (onCopied?: () => void) => Promise<void> | void;
   onSendMessage: (content: string) => void;
@@ -82,6 +83,7 @@ export function RoomScreen({
   onSeek,
   onSearchQueueSongs,
   onAddSongToQueue,
+  onReorderQueue,
   onSwitchMode,
   onShareInviteCode,
   onSendMessage,
@@ -756,6 +758,7 @@ export function RoomScreen({
           onClose={() => setIsQueueDrawerOpen(false)}
           onSearchSongs={onSearchQueueSongs}
           onAddSong={onAddSongToQueue}
+          onReorderQueue={onReorderQueue}
         />
       ) : null}
     </KeyboardAvoidingView>

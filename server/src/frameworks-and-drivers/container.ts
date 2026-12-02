@@ -80,7 +80,7 @@ export function createServerContainer(): ServerContainer {
   const docClient = isDynamo ? createDynamoDocumentClient() : null;
   const pgPool =
     !isDynamo && databaseUrl
-      ? new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 2000 })
+      ? new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 10000 })
       : null;
 
   const userRepo: IUserRepository =

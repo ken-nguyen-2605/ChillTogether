@@ -1,8 +1,10 @@
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type { MediaItemDto, MessageType, QueueItemDto, SessionType } from '../../types/contracts.js';
-import type {
-  ChatMessageEntity,
-  RoomRuntimeState,
+import {
+  DomainError,
+  reorderQueueItems,
+  type ChatMessageEntity,
+  type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
 import type { IRoomRepository } from '../../application-business-rules/repositories/index.js';
 import { MemoryRoomRepository } from '../memory/room.repository.memory.js';
@@ -20,6 +22,14 @@ interface ActiveRoomRow {
   active_participant_count: string | number;
   queue: QueueItemDto[] | string | null;
   updated_at: Date | string;
+}
+
+interface QueueItemRow {
+  id: string;
+  media_id: string;
+  title: string;
+  requester_id: string;
+  position: number | string;
 }
 
 interface RoomMessageRow {
@@ -46,7 +56,17 @@ function parseJsonValue<T>(value: T | string | null, fallback: T): T {
   return value;
 }
 
-function mapRowToRoomRuntimeState(row: ActiveRoomRow): RoomRuntimeState {
+function mapQueueItemRowToDto(row: QueueItemRow): QueueItemDto {
+  return {
+    id: row.id,
+    media_id: row.media_id,
+    title: row.title,
+    requester_id: row.requester_id,
+    position: Number(row.position) || 0,
+  };
+}
+
+function mapRowToRoomRuntimeState(row: ActiveRoomRow, queueRows?: QueueItemDto[]): RoomRuntimeState {
   return {
     sessionId: row.session_id,
     groupId: row.group_id,
@@ -58,7 +78,7 @@ function mapRowToRoomRuntimeState(row: ActiveRoomRow): RoomRuntimeState {
     playbackPositionMs: Number(row.playback_pos_ms) || 0,
     updatedAtMs: new Date(row.updated_at).getTime(),
     activeParticipantCount: Math.max(1, Number(row.active_participant_count) || 1),
-    queue: parseJsonValue<QueueItemDto[]>(row.queue, []),
+    queue: queueRows && queueRows.length > 0 ? queueRows : parseJsonValue<QueueItemDto[]>(row.queue, []),
   };
 }
 
@@ -110,6 +130,19 @@ export class PostgresRoomRepository implements IRoomRepository {
             CREATE INDEX IF NOT EXISTS idx_active_rooms_invite_code
               ON active_rooms (invite_code);
 
+            CREATE TABLE IF NOT EXISTS queue_items (
+              id VARCHAR(128) PRIMARY KEY,
+              group_id VARCHAR(128) NOT NULL REFERENCES active_rooms(group_id) ON DELETE CASCADE,
+              media_id VARCHAR(128) NOT NULL,
+              title VARCHAR(255) NOT NULL,
+              requester_id VARCHAR(128) NOT NULL,
+              position INT NOT NULL CHECK (position >= 0),
+              created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+            );
+
+            CREATE INDEX IF NOT EXISTS idx_queue_items_group_pos
+              ON queue_items (group_id, position);
+
             CREATE TABLE IF NOT EXISTS room_messages (
               id VARCHAR(128) PRIMARY KEY,
               client_message_id VARCHAR(128) NOT NULL UNIQUE,
@@ -137,6 +170,21 @@ export class PostgresRoomRepository implements IRoomRepository {
     return this.schemaInitPromise;
   }
 
+  private async insertQueueItems(
+    client: PoolClient,
+    groupId: string,
+    queue: readonly QueueItemDto[],
+  ): Promise<void> {
+    for (let i = 0; i < queue.length; i += 1) {
+      const item = queue[i];
+      await client.query(
+        `INSERT INTO queue_items (id, group_id, media_id, title, requester_id, position)
+         VALUES ($1, $2, $3, $4, $5, $6)`,
+        [item.id, groupId, item.media_id, item.title, item.requester_id, i],
+      );
+    }
+  }
+
   async findByGroupId(groupId: string): Promise<RoomRuntimeState | null> {
     if (!(await this.ensureSchema())) {
       return this.fallback.findByGroupId(groupId);
@@ -148,7 +196,17 @@ export class PostgresRoomRepository implements IRoomRepository {
        WHERE group_id = $1 AND active_participant_count >= 1`,
       [groupId],
     );
-    return res.rows[0] ? mapRowToRoomRuntimeState(res.rows[0]) : null;
+    if (!res.rows[0]) {
+      return null;
+    }
+    const queueRes = await this.pool.query<QueueItemRow>(
+      `SELECT id, media_id, title, requester_id, position
+       FROM queue_items
+       WHERE group_id = $1
+       ORDER BY position ASC`,
+      [groupId],
+    );
+    return mapRowToRoomRuntimeState(res.rows[0], queueRes.rows.map(mapQueueItemRowToDto));
   }
 
   async findByInviteCode(inviteCode: string): Promise<RoomRuntimeState | null> {
@@ -162,7 +220,17 @@ export class PostgresRoomRepository implements IRoomRepository {
        WHERE invite_code = $1 AND active_participant_count >= 1`,
       [inviteCode.trim().toUpperCase()],
     );
-    return res.rows[0] ? mapRowToRoomRuntimeState(res.rows[0]) : null;
+    if (!res.rows[0]) {
+      return null;
+    }
+    const queueRes = await this.pool.query<QueueItemRow>(
+      `SELECT id, media_id, title, requester_id, position
+       FROM queue_items
+       WHERE group_id = $1
+       ORDER BY position ASC`,
+      [res.rows[0].group_id],
+    );
+    return mapRowToRoomRuntimeState(res.rows[0], queueRes.rows.map(mapQueueItemRowToDto));
   }
 
   async saveRoom(room: RoomRuntimeState): Promise<void> {
@@ -170,38 +238,125 @@ export class PostgresRoomRepository implements IRoomRepository {
       return this.fallback.saveRoom(room);
     }
     const participantCount = Math.max(1, room.activeParticipantCount);
-    await this.pool.query(
-      `INSERT INTO active_rooms (
-         group_id, session_id, invite_code, host_user_id, current_media_id, current_media,
-         session_type, is_playing, playback_pos_ms, active_participant_count, queue, updated_at
-       ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11::jsonb, $12)
-       ON CONFLICT (group_id) DO UPDATE SET
-         session_id = EXCLUDED.session_id,
-         invite_code = EXCLUDED.invite_code,
-         host_user_id = EXCLUDED.host_user_id,
-         current_media_id = EXCLUDED.current_media_id,
-         current_media = EXCLUDED.current_media,
-         session_type = EXCLUDED.session_type,
-         is_playing = EXCLUDED.is_playing,
-         playback_pos_ms = EXCLUDED.playback_pos_ms,
-         active_participant_count = EXCLUDED.active_participant_count,
-         queue = EXCLUDED.queue,
-         updated_at = EXCLUDED.updated_at`,
-      [
-        room.groupId,
-        room.sessionId,
-        room.inviteCode.trim().toUpperCase(),
-        room.hostUserId,
-        room.currentMedia?.id ?? null,
-        room.currentMedia ? JSON.stringify(room.currentMedia) : null,
-        room.sessionType,
-        room.isPlaying,
-        Math.max(0, Math.round(room.playbackPositionMs)),
-        participantCount,
-        JSON.stringify(room.queue),
-        new Date(room.updatedAtMs),
-      ],
-    );
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query(
+        `INSERT INTO active_rooms (
+           group_id, session_id, invite_code, host_user_id, current_media_id, current_media,
+           session_type, is_playing, playback_pos_ms, active_participant_count, queue, updated_at
+         ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11::jsonb, $12)
+         ON CONFLICT (group_id) DO UPDATE SET
+           session_id = EXCLUDED.session_id,
+           invite_code = EXCLUDED.invite_code,
+           host_user_id = EXCLUDED.host_user_id,
+           current_media_id = EXCLUDED.current_media_id,
+           current_media = EXCLUDED.current_media,
+           session_type = EXCLUDED.session_type,
+           is_playing = EXCLUDED.is_playing,
+           playback_pos_ms = EXCLUDED.playback_pos_ms,
+           active_participant_count = EXCLUDED.active_participant_count,
+           queue = EXCLUDED.queue,
+           updated_at = EXCLUDED.updated_at`,
+        [
+          room.groupId,
+          room.sessionId,
+          room.inviteCode.trim().toUpperCase(),
+          room.hostUserId,
+          room.currentMedia?.id ?? null,
+          room.currentMedia ? JSON.stringify(room.currentMedia) : null,
+          room.sessionType,
+          room.isPlaying,
+          Math.max(0, Math.round(room.playbackPositionMs)),
+          participantCount,
+          JSON.stringify(room.queue),
+          new Date(room.updatedAtMs),
+        ],
+      );
+      await client.query('DELETE FROM queue_items WHERE group_id = $1', [room.groupId]);
+      if (room.queue.length > 0) {
+        await this.insertQueueItems(client, room.groupId, room.queue);
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItemDto[]> {
+    if (!(await this.ensureSchema())) {
+      return this.fallback.reorderQueue(groupId, fromIndex, toIndex);
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const roomRes = await client.query<{
+        session_type: SessionType;
+        queue: QueueItemDto[] | string | null;
+      }>(
+        `SELECT session_type, queue
+         FROM active_rooms
+         WHERE group_id = $1 AND active_participant_count >= 1
+         FOR UPDATE`,
+        [groupId],
+      );
+      const roomRow = roomRes.rows[0];
+      if (!roomRow || roomRow.session_type !== 'MUSIC') {
+        throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
+      }
+
+      const queueRes = await client.query<QueueItemRow>(
+        `SELECT id, media_id, title, requester_id, position
+         FROM queue_items
+         WHERE group_id = $1
+         ORDER BY position ASC
+         FOR UPDATE`,
+        [groupId],
+      );
+
+      let currentQueue = queueRes.rows.map(mapQueueItemRowToDto);
+      if (currentQueue.length === 0) {
+        const fallbackQueue = parseJsonValue<QueueItemDto[]>(roomRow.queue, []);
+        if (fallbackQueue.length > 0) {
+          await this.insertQueueItems(client, groupId, fallbackQueue);
+          currentQueue = fallbackQueue.map((item, idx) => ({ ...item, position: idx }));
+        }
+      }
+
+      const reordered = reorderQueueItems(currentQueue, fromIndex, toIndex);
+
+      if (reordered.length > 0) {
+        await client.query(
+          `UPDATE queue_items AS q
+           SET position = v.pos
+           FROM unnest($1::varchar[], $2::int[]) AS v(id, pos)
+           WHERE q.id = v.id AND q.group_id = $3`,
+          [
+            reordered.map((item) => item.id),
+            reordered.map((item) => item.position),
+            groupId,
+          ],
+        );
+      }
+
+      await client.query(
+        `UPDATE active_rooms
+         SET queue = $2::jsonb, updated_at = NOW()
+         WHERE group_id = $1`,
+        [groupId, JSON.stringify(reordered)],
+      );
+
+      await client.query('COMMIT');
+      return reordered;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   }
 
   async updateParticipantCount(
@@ -223,7 +378,17 @@ export class PostgresRoomRepository implements IRoomRepository {
                  session_type, is_playing, playback_pos_ms, active_participant_count, queue, updated_at`,
       [groupId, activeParticipantCount],
     );
-    return res.rows[0] ? mapRowToRoomRuntimeState(res.rows[0]) : null;
+    if (!res.rows[0]) {
+      return null;
+    }
+    const queueRes = await this.pool.query<QueueItemRow>(
+      `SELECT id, media_id, title, requester_id, position
+       FROM queue_items
+       WHERE group_id = $1
+       ORDER BY position ASC`,
+      [groupId],
+    );
+    return mapRowToRoomRuntimeState(res.rows[0], queueRes.rows.map(mapQueueItemRowToDto));
   }
 
   async deleteRoom(groupId: string): Promise<void> {

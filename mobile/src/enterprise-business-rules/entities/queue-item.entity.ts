@@ -62,4 +62,39 @@ export class QueueItem {
       }),
     ];
   }
+
+  public static reorder(
+    queue: readonly QueueItem[],
+    fromIndex: number,
+    toIndex: number,
+  ): QueueItem[] {
+    const normalized = QueueItem.normalizeOrder(queue);
+    if (
+      !Number.isInteger(fromIndex) ||
+      !Number.isInteger(toIndex) ||
+      fromIndex < 0 ||
+      toIndex < 0 ||
+      fromIndex >= normalized.length ||
+      toIndex >= normalized.length
+    ) {
+      throw new Error("Queue reorder indices are out of bounds.");
+    }
+    if (fromIndex === toIndex) {
+      return normalized;
+    }
+    const next = [...normalized];
+    const [moved] = next.splice(fromIndex, 1);
+    next.splice(toIndex, 0, moved);
+    return next.map(
+      (item, index) =>
+        new QueueItem({
+          id: item.id,
+          groupId: item.groupId,
+          mediaId: item.mediaId,
+          title: item.title,
+          requesterId: item.requesterId,
+          position: index,
+        }),
+    );
+  }
 }

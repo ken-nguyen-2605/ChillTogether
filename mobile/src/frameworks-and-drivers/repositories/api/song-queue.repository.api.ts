@@ -66,11 +66,16 @@ export class ApiSongQueueRepository implements ISongQueueRepository {
   }
 
   async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItem[]> {
-    const resp = await this.socket.emitWithAck<{ queue: RawQueueItemDto[] }>("queue:reorder", {
-      group_id: groupId,
-      from_index: fromIndex,
-      to_index: toIndex,
-    });
+    await this.socket.ensureConnected(undefined, 1500);
+    const resp = await this.socket.emitWithAck<{ queue: RawQueueItemDto[] }>(
+      "queue:reorder",
+      {
+        group_id: groupId,
+        from_index: fromIndex,
+        to_index: toIndex,
+      },
+      2500,
+    );
     const mapped = mapQueueDtosToEntities(groupId, resp.queue ?? []);
     this.cacheByGroup.set(groupId, mapped);
     return mapped;
