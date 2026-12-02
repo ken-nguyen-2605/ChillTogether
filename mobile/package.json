@@ -10,8 +10,8 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json}\" App.tsx",
-    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json}\" App.tsx"
+    "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json}\" \"*.{js,ts}\" App.tsx",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json}\" \"*.{js,ts}\" App.tsx"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
