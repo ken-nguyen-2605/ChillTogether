@@ -6,7 +6,7 @@ import YoutubeIframe, {
   type InitialPlayerParams,
   type YoutubeIframeRef,
 } from "react-native-youtube-iframe";
-import { computeExpectedPlaybackPositionMs, shouldCorrectDrift } from "./media-url-utils";
+import { computeExpectedPlaybackPositionMs } from "./media-url-utils";
 
 /**
  * Layer 4 (Frameworks & Drivers): Synchronized YouTube Watch Party player using YouTube's
@@ -29,15 +29,17 @@ export interface YoutubeSyncPlayerProps {
 }
 
 const POLL_INTERVAL_MS = 1000;
-const SEEK_COOLDOWN_MS = 3000;
-const REMOTE_SUPPRESS_MS = 2200;
+const SEEK_COOLDOWN_MS = 4000;
+const REMOTE_SUPPRESS_MS = 2500;
 const LOCAL_ECHO_WINDOW_MS = 2500;
 const LOCAL_ECHO_TOLERANCE_MS = 800;
 const LOCAL_SEEK_THRESHOLD_MS = 1200;
-const PAUSE_DEBOUNCE_MS = 350;
+const PAUSE_DEBOUNCE_MS = 600;
 const STARTUP_SEEK_GRACE_MS = 2500;
-const MAX_CONSECUTIVE_DRIFT_SEEKS = 2;
-const MAX_SEEK_LEAD_MS = 1500;
+const YOUTUBE_DRIFT_THRESHOLD_MS = 600;
+const DEFAULT_SEEK_LEAD_MS = 450;
+const MAX_CONSECUTIVE_DRIFT_SEEKS = 1;
+const MAX_SEEK_LEAD_MS = 1200;
 const YOUTUBE_CONTENT_SCALE = 0.9;
 
 const YOUTUBE_INITIAL_PLAYER_PARAMS: InitialPlayerParams = {
@@ -74,6 +76,24 @@ function projectSampleTimeMs(
   const elapsedMs =
     sample.wasPlaying && isCurrentlyPlaying ? Math.max(0, nowMs - sample.sampledAtMs) : 0;
   return sample.timeMs + elapsedMs;
+}
+
+function exceedsYoutubeDrift(expectedMs: number, actualMs: number): boolean {
+  return Math.abs(expectedMs - actualMs) > YOUTUBE_DRIFT_THRESHOLD_MS;
+}
+
+function computeSeekLeadMs(measuredLagMs: number, isCurrentlyPlaying: boolean): number {
+  if (!isCurrentlyPlaying) {
+    return 0;
+  }
+  const rawLead = measuredLagMs > 0 ? measuredLagMs : DEFAULT_SEEK_LEAD_MS;
+  return Math.min(MAX_SEEK_LEAD_MS, rawLead);
+}
+
+function logSync(event: string, data: Record<string, unknown>): void {
+  if (__DEV__) {
+    console.info(`[YT-SYNC] ${event} ${JSON.stringify(data)}`);
+  }
 }
 
 function YoutubeSyncPlayerComponent({
@@ -168,16 +188,6 @@ function YoutubeSyncPlayerComponent({
       return;
     }
 
-    const syncKey = `${serverTimestampMs}:${playbackPositionMs}:${isPlaying}`;
-    if (handledStartupSyncKeyRef.current === syncKey) {
-      handledStartupSyncKeyRef.current = null;
-      return;
-    }
-    handledStartupSyncKeyRef.current = null;
-
-    let cancelled = false;
-    consecutiveDriftSeeksRef.current = 0;
-
     const nowMs = Date.now();
     const expectedMs = computeExpectedPlaybackPositionMs({
       isPlaying,
@@ -188,6 +198,25 @@ function YoutubeSyncPlayerComponent({
       nowMs,
     });
 
+    const syncKey = `${serverTimestampMs}:${playbackPositionMs}:${isPlaying}`;
+    if (handledStartupSyncKeyRef.current === syncKey) {
+      handledStartupSyncKeyRef.current = null;
+      logSync("remote_sync", {
+        serverTimestampMs,
+        playbackPositionMs,
+        expectedMs,
+        actualMs: null,
+        driftMs: null,
+        isPlaying,
+        decision: "startup_skip",
+      });
+      return;
+    }
+    handledStartupSyncKeyRef.current = null;
+
+    let cancelled = false;
+    consecutiveDriftSeeksRef.current = 0;
+
     const lastLocal = lastLocalActionRef.current;
     if (lastLocal && nowMs - lastLocal.atMs <= LOCAL_ECHO_WINDOW_MS) {
       const projectedLocalMs =
@@ -196,6 +225,16 @@ function YoutubeSyncPlayerComponent({
         lastLocal.isPlaying === isPlaying &&
         Math.abs(expectedMs - projectedLocalMs) <= LOCAL_ECHO_TOLERANCE_MS
       ) {
+        lastSeekAppliedAtRef.current = nowMs;
+        logSync("remote_sync", {
+          serverTimestampMs,
+          playbackPositionMs,
+          expectedMs,
+          actualMs: null,
+          driftMs: null,
+          isPlaying,
+          decision: "echo_suppressed",
+        });
         return;
       }
     }
@@ -217,24 +256,62 @@ function YoutubeSyncPlayerComponent({
       }
 
       const appliedAtMs = Date.now();
-      if (!isPlaying && actualMs !== null && !shouldCorrectDrift(expectedMs, actualMs)) {
+      const driftMs = actualMs === null ? null : expectedMs - actualMs;
+
+      if (!isPlaying && actualMs !== null && !exceedsYoutubeDrift(expectedMs, actualMs)) {
         lastSampleRef.current = {
           timeMs: actualMs,
           sampledAtMs: appliedAtMs,
           wasPlaying: false,
         };
+        logSync("remote_sync", {
+          serverTimestampMs,
+          playbackPositionMs,
+          expectedMs,
+          actualMs,
+          driftMs,
+          isPlaying,
+          decision: "pause_skip_seek",
+        });
         return;
       }
 
-      if (actualMs === null || shouldCorrectDrift(expectedMs, actualMs)) {
+      if (actualMs === null || exceedsYoutubeDrift(expectedMs, actualMs)) {
+        const leadMs = computeSeekLeadMs(measuredSeekLagMsRef.current, isPlaying);
+        const rawTargetMs = expectedMs + leadMs;
+        const targetMs = durationMs > 0 ? Math.min(durationMs, rawTargetMs) : rawTargetMs;
+
         lastSeekAppliedAtRef.current = appliedAtMs;
+        pendingDriftSeekRef.current = isPlaying ? { requestedAtMs: appliedAtMs } : null;
         lastSampleRef.current = {
-          timeMs: expectedMs,
+          timeMs: targetMs,
           sampledAtMs: appliedAtMs,
           wasPlaying: isPlaying,
         };
-        player.seekTo(expectedMs / 1000, true);
+        logSync("remote_sync", {
+          serverTimestampMs,
+          playbackPositionMs,
+          expectedMs,
+          actualMs,
+          driftMs,
+          leadMs,
+          targetMs,
+          isPlaying,
+          decision: "seek_applied",
+        });
+        player.seekTo(targetMs / 1000, true);
+        return;
       }
+
+      logSync("remote_sync", {
+        serverTimestampMs,
+        playbackPositionMs,
+        expectedMs,
+        actualMs,
+        driftMs,
+        isPlaying,
+        decision: "within_threshold",
+      });
     })();
 
     return () => {
@@ -308,6 +385,12 @@ function YoutubeSyncPlayerComponent({
               atMs: nowMs,
             };
             lastSeekAppliedAtRef.current = nowMs;
+            logSync("local_scrub", {
+              actualMs,
+              expectedLocalMs,
+              jumpMs,
+              isPlaying: currentlyPlaying,
+            });
             callbacksRef.current.onUserSeek?.(actualMs);
             return;
           }
@@ -324,21 +407,60 @@ function YoutubeSyncPlayerComponent({
         if (currentState !== PLAYER_STATES.PLAYING || !params.isPlaying) {
           return;
         }
-        if (nowMs - lastSeekAppliedAtRef.current < SEEK_COOLDOWN_MS) {
+
+        const expectedServerMs = computeExpectedPlaybackPositionMs({ ...params, nowMs });
+        const driftMs = expectedServerMs - actualMs;
+        const absDriftMs = Math.abs(driftMs);
+        const cooldownRemainingMs = Math.max(
+          0,
+          SEEK_COOLDOWN_MS - (nowMs - lastSeekAppliedAtRef.current),
+        );
+
+        if (cooldownRemainingMs > 0) {
+          if (absDriftMs > 300) {
+            logSync("drift_check", {
+              actualMs,
+              expectedServerMs,
+              driftMs,
+              cooldownRemainingMs,
+              consecutiveSeeks: consecutiveDriftSeeksRef.current,
+              measuredLagMs: measuredSeekLagMsRef.current,
+              decision: "in_cooldown",
+            });
+          }
           return;
         }
 
-        const expectedServerMs = computeExpectedPlaybackPositionMs({ ...params, nowMs });
-        if (!shouldCorrectDrift(expectedServerMs, actualMs)) {
+        if (!exceedsYoutubeDrift(expectedServerMs, actualMs)) {
+          if (absDriftMs > 300) {
+            logSync("drift_check", {
+              actualMs,
+              expectedServerMs,
+              driftMs,
+              cooldownRemainingMs: 0,
+              consecutiveSeeks: consecutiveDriftSeeksRef.current,
+              measuredLagMs: measuredSeekLagMsRef.current,
+              decision: "within_threshold",
+            });
+          }
           consecutiveDriftSeeksRef.current = 0;
           return;
         }
 
         if (consecutiveDriftSeeksRef.current >= MAX_CONSECUTIVE_DRIFT_SEEKS) {
+          logSync("drift_check", {
+            actualMs,
+            expectedServerMs,
+            driftMs,
+            cooldownRemainingMs: 0,
+            consecutiveSeeks: consecutiveDriftSeeksRef.current,
+            measuredLagMs: measuredSeekLagMsRef.current,
+            decision: "circuit_breaker",
+          });
           return;
         }
 
-        const leadMs = Math.min(MAX_SEEK_LEAD_MS, measuredSeekLagMsRef.current);
+        const leadMs = computeSeekLeadMs(measuredSeekLagMsRef.current, true);
         const rawTargetMs = expectedServerMs + leadMs;
         const targetMs =
           params.durationMs > 0 ? Math.min(params.durationMs, rawTargetMs) : rawTargetMs;
@@ -352,6 +474,16 @@ function YoutubeSyncPlayerComponent({
           sampledAtMs: nowMs,
           wasPlaying: true,
         };
+        logSync("drift_check", {
+          actualMs,
+          expectedServerMs,
+          driftMs,
+          cooldownRemainingMs: 0,
+          consecutiveSeeks: consecutiveDriftSeeksRef.current,
+          measuredLagMs: measuredSeekLagMsRef.current,
+          targetMs,
+          decision: "drift_seek_applied",
+        });
         player.seekTo(targetMs / 1000, true);
       })();
     }, POLL_INTERVAL_MS);
@@ -371,7 +503,8 @@ function YoutubeSyncPlayerComponent({
     handledStartupSyncKeyRef.current = `${params.serverTimestampMs}:${params.playbackPositionMs}:${params.isPlaying}`;
 
     const player = playerRef.current;
-    if (player && expectedMs > STARTUP_SEEK_GRACE_MS) {
+    const didStartupSeek = Boolean(player && expectedMs > STARTUP_SEEK_GRACE_MS);
+    if (player && didStartupSeek) {
       lastSampleRef.current = {
         timeMs: expectedMs,
         sampledAtMs: nowMs,
@@ -380,12 +513,26 @@ function YoutubeSyncPlayerComponent({
       player.seekTo(expectedMs / 1000, true);
     }
 
+    logSync("ready", {
+      videoId,
+      expectedMs,
+      didStartupSeek,
+      isPlaying: params.isPlaying,
+    });
     setReadyVideoId(videoId);
   }, [videoId]);
 
   const handleChangeState = useCallback(
     (state: PLAYER_STATES) => {
+      const prevState = playerStateRef.current;
       playerStateRef.current = state;
+      const suppressRemainingMs = Math.max(0, remoteSuppressUntilRef.current - Date.now());
+      logSync("state_change", {
+        from: prevState,
+        to: state,
+        isPlayingProp: syncParamsRef.current.isPlaying,
+        suppressRemainingMs,
+      });
 
       if (state === PLAYER_STATES.BUFFERING) {
         clearPendingPause();
@@ -396,9 +543,19 @@ function YoutubeSyncPlayerComponent({
         clearPendingPause();
 
         if (pendingDriftSeekRef.current) {
-          const lagMs = Math.max(0, Date.now() - pendingDriftSeekRef.current.requestedAtMs);
-          measuredSeekLagMsRef.current = Math.min(MAX_SEEK_LEAD_MS, lagMs);
+          const clampedLag = Math.min(
+            MAX_SEEK_LEAD_MS,
+            Math.max(0, Date.now() - pendingDriftSeekRef.current.requestedAtMs),
+          );
+          measuredSeekLagMsRef.current =
+            measuredSeekLagMsRef.current > 0
+              ? Math.round(measuredSeekLagMsRef.current * 0.4 + clampedLag * 0.6)
+              : clampedLag;
           pendingDriftSeekRef.current = null;
+          logSync("drift_seek_settled", {
+            measuredLagMs: measuredSeekLagMsRef.current,
+            sampleLagMs: clampedLag,
+          });
         }
 
         if (Date.now() < remoteSuppressUntilRef.current) {
@@ -441,19 +598,22 @@ function YoutubeSyncPlayerComponent({
               atMs: nowMs,
             };
             lastSeekAppliedAtRef.current = nowMs;
+            logSync("local_play_state", { nextPlaying: true, actualMs });
             callbacksRef.current.onUserPlayStateChange?.(true, actualMs);
             return;
           }
 
           if (prevSample) {
             const expectedLocalMs = projectSampleTimeMs(prevSample, true, nowMs);
-            if (Math.abs(actualMs - expectedLocalMs) >= LOCAL_SEEK_THRESHOLD_MS) {
+            const jumpMs = Math.abs(actualMs - expectedLocalMs);
+            if (jumpMs >= LOCAL_SEEK_THRESHOLD_MS) {
               lastLocalActionRef.current = {
                 isPlaying: true,
                 positionMs: actualMs,
                 atMs: nowMs,
               };
               lastSeekAppliedAtRef.current = nowMs;
+              logSync("local_scrub_on_play", { actualMs, expectedLocalMs, jumpMs });
               callbacksRef.current.onUserSeek?.(actualMs);
             }
           }
@@ -510,6 +670,7 @@ function YoutubeSyncPlayerComponent({
               positionMs: actualMs,
               atMs: nowMs,
             };
+            logSync("local_play_state", { nextPlaying: false, actualMs });
             callbacksRef.current.onUserPlayStateChange?.(false, actualMs);
           })();
         }, PAUSE_DEBOUNCE_MS);

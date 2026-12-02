@@ -223,6 +223,16 @@ export function startLocalDevServer(): void {
         const result = await realtimeController.handleRoomJoin(userId, payload);
         await socket.join(result.group_id);
         const activeParticipantCount = emitParticipantCount(result.group_id);
+        console.info(
+          `[SERVER-SYNC] room:join ${JSON.stringify({
+            socketId: socket.id,
+            userId,
+            groupId: result.group_id,
+            participants: activeParticipantCount,
+            posMs: result.sync_state?.playback_position_ms ?? null,
+            isPlaying: result.sync_state?.is_playing ?? null,
+          })}`,
+        );
         return {
           ...result,
           sync_state: result.sync_state
@@ -266,6 +276,20 @@ export function startLocalDevServer(): void {
     socket.on(
       'session:control_action',
       (payload: ControlActionPayload, ack?: (resp: unknown) => void) => {
+        console.info(
+          `[SERVER-SYNC] session:control_action ${JSON.stringify({
+            socketId: socket.id,
+            userId,
+            groupId: payload.group_id,
+            action: payload.action,
+            targetPosMs: payload.target_position_ms,
+            clientSentAtMs: payload.client_sent_at_ms ?? null,
+            transitMs:
+              typeof payload.client_sent_at_ms === 'number'
+                ? Date.now() - payload.client_sent_at_ms
+                : null,
+          })}`,
+        );
         void runSocketAction(() => realtimeController.handlePlaybackControl(userId, payload), ack);
       },
     );
