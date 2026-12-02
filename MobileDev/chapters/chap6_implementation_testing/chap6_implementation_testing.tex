@@ -1,0 +1,143 @@
+\chapter{UI/UX Design and Mockups}
+\label{chap:uiux}
+
+\section{Information Architecture and User Flows}
+\subsection{Navigation Structure}
+The \textbf{ChillTogether} application uses a modern dark-mode interface and a primary
+bottom navigation bar with four tabs: Feed, Groups, Library, and Profile.
+
+\subsection{Primary User Flows}
+\paragraph{Join Room Flow.} From the Feed screen, users browse active rooms in the
+``Live now'' section. Selecting ``Join room'' on a room card takes the user directly
+into that active music or video session.
+
+\paragraph{Watch Party Transition.} A Watch Party opens in portrait split-screen mode,
+with video above chat. Selecting the Fullscreen icon fluidly rotates the app into
+landscape mode.
+
+\section{High-Fidelity UI Mockups}
+The UI design follows modern guidelines and focuses on a smooth, intuitive experience.
+The figures document the intended mockups and states; they do not by themselves
+demonstrate a running application. The supplied UI-1 through UI-9 artwork and all
+interface text rendered within it are preserved unchanged; captions identify each screen.
+
+\paragraph{Social Feed (Homepage).} The main screen features a ``Live now'' section
+with room cards showing cover art, active participant counts (for example,
+``Jess, Alex \& 4 friends''), room titles such as ``Late night drives,'' and a purple
+``Join room'' button. ``Trending together'' and ``From your circle'' help users discover
+entertainment and friends' activities.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.38\textwidth]{ui/syncwave-home.png}
+\caption{UI-1 -- ChillTogether social feed with live rooms, trending media, and navigation}
+\label{fig:ui-home}
+\end{figure}
+
+\paragraph{Music Room (Split-view).} The upper portion (roughly 40\% of the screen)
+contains large cover art, track information (``Midnight City''), a dynamic waveform,
+Play/Pause controls, and an ``UP NEXT'' shared queue. The lower portion contains Room
+chat, active member avatars, real-time message bubbles, and a composer. When the user
+types, the system keyboard slides up and the chat view moves upward to keep content
+visible.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.30\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui/syncwave-group-room.png}
+  \caption{UI-2 -- Music room with shared queue and chat}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.30\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui/syncwave-group-room-keyboard.png}
+  \caption{UI-3 -- Music room with the keyboard open}
+\end{subfigure}
+\caption{ChillTogether music room split-view and keyboard state}
+\label{fig:ui-group-room}
+\end{figure}
+
+\paragraph{Watch Party Video (Portrait Split-view).} The top section contains a 16:9
+YouTube player rendering YouTube's unobstructed native controls (\texttt{controls=1},
+\texttt{contentScale=0.9}) to comply with YouTube IFrame API overlay policies and enable
+native scrubbing and fullscreen, paired directly underneath with a slim ``LIVE SYNC''
+status strip, video title, and ``Switch'' mode button. Below it, a quick reaction bar
+(fire, laugh, wow, heart) lets users react to moments, and selecting the ``Message the
+room...'' field opens the virtual keyboard.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.30\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-portrait.png}
+  \caption{UI-4 -- Portrait Watch Party with synchronized video and room chat}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.30\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-keyboard.png}
+  \caption{UI-5 -- Portrait Watch Party with the keyboard open}
+\end{subfigure}
+\caption{ChillTogether Watch Party portrait layout and keyboard interaction}
+\label{fig:ui-watch-party-portrait}
+\end{figure}
+
+\paragraph{Watch Party Fullscreen (Landscape).} The 16:9 video fills the screen for a
+cinematic view, with the ``LIVE SYNC'' badge at the upper left. A semi-transparent Live
+chat overlay on the right allows messages to scroll while keeping the video visible.
+Floating emoji reactions animate upward from the bottom, and a compact ``Send a live
+message...'' field sits at the bottom right. When pressing the "Send a live message...'', it will jump back to portrait mode for easier and more seamless chatting experience.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{ui/syncwave-watch-party-landscape.png}
+\caption{UI-6 -- ChillTogether landscape Watch Party with live chat overlay and reactions}
+\label{fig:ui-watch-party-landscape}
+\end{figure}
+
+\section{Component State Design}
+The system defines three secondary states to handle network latency and initial
+interactions gracefully.
+
+\paragraph{Loading State.} During synchronization, a dark screen shows a purple spinner
+and the message ``Syncing clock with host... Matching everyone to the same moment.''
+Skeleton loading blocks appear below as placeholders for the chat interface.
+
+\paragraph{Empty State.} When a newly created room has no selected media, a minimalist
+vinyl record illustration appears with the prompt ``THE ROOM IS READY / What should we
+play?'' and a primary CTA labeled ``Pick a Song or Video to Chill Together.''
+
+\paragraph{Error State.} On connection loss, a yellow banner at the top reads
+``Connection lost / Buffering from cache. Retrying in 3s...'' The video player displays
+``PLAYING FROM CACHE'' with a loading ring. A central message, ``We're finding the
+room,'' and a ``Retry Sync'' button let users attempt reconnection manually.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.29\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui/syncwave-room-loading.png}
+  \caption{UI-7 -- Synchronization and loading placeholders}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.29\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui/syncwave-room-empty.png}
+  \caption{UI-8 -- Empty room prompting the host to select media}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.29\textwidth}
+  \centering
+  \includegraphics[width=\linewidth]{ui/syncwave-connection-lost.png}
+  \caption{UI-9 -- Connection loss with cached playback and a retry button}
+\end{subfigure}
+\caption{ChillTogether room loading, empty, and connection-recovery states}
+\label{fig:ui-room-states}
+\end{figure}
+
+\section{Interactive Prototype and Accessibility}
+\textbf{Clickable prototype link:} \url{https://www.figma.com/make/GmS9SNlnkOWBC2BywdJ27D/ChillTogether-Social-Streaming-App?fullscreen=1&t=tUrCXHP3euYcxDFD-1&code-node-id=0-6}
+
+\textbf{Accessibility considerations.} The design uses white and light-gray text against
+a deep dark background (\texttt{\#0F0F14}) to maintain high contrast in line with WCAG
+accessibility standards. Interactive targets (Play, Fullscreen, Send, and emoji buttons)
+are at least $44 \times 44\text{ pt}$ per iOS HIG guidance. Landscape Watch Party uses
+translucency and a background blur (\texttt{backdrop-filter}) for the chat overlay so
+text remains readable over moving video backgrounds.

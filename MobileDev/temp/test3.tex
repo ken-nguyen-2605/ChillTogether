@@ -1,0 +1,525 @@
+\documentclass[12pt,a4paper]{article}
+
+% ===================== FONT & LANGUAGE (PDFLATEX) =====================
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+% ===================== LAYOUT =====================
+\usepackage[a4paper,left=2.7cm,right=2.2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+% ===================== UTILITIES =====================
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{xcolor}
+\usepackage{fancyhdr}
+\usepackage{caption}
+\usepackage{graphicx}
+\usepackage{lastpage}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+
+\definecolor{primaryblue}{RGB}{20,60,110}
+\definecolor{lightgray}{RGB}{245,245,245}
+\definecolor{procfill}{RGB}{219,234,254}
+\definecolor{storefill}{RGB}{254,249,195}
+\definecolor{entfill}{RGB}{229,231,235}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=primaryblue,
+    urlcolor=primaryblue,
+    citecolor=primaryblue,
+    pdftitle={Capstone Project Proposal - Information Systems},
+    pdfauthor={Student Group}
+}
+
+\titleformat{\section}
+  {\normalfont\Large\bfseries\color{primaryblue}}
+  {\thesection.}{0.5em}{}
+\titleformat{\subsection}
+  {\normalfont\large\bfseries}
+  {\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{1.4em}{0.8em}
+\titlespacing*{\subsection}{0pt}{1em}{0.5em}
+
+\pagestyle{fancy}
+\setlength{\headheight}{14.5pt}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small Capstone Project Proposal}
+\fancyhead[R]{\small \thepage/\pageref{LastPage}}
+
+\setlist[itemize]{topsep=2pt, itemsep=2pt, parsep=0pt}
+\setlist[enumerate]{topsep=2pt, itemsep=2pt, parsep=0pt}
+
+% ---- tikz styles used for DFD / ERD ----
+\tikzset{
+  entity/.style={rectangle, draw, thick, fill=entfill, minimum width=2.6cm, minimum height=1cm, align=center, font=\scriptsize},
+  process/.style={rectangle, rounded corners=6pt, draw, thick, fill=procfill, minimum width=2.6cm, minimum height=1.1cm, align=center, font=\scriptsize},
+  datastore/.style={rectangle, draw, thick, fill=storefill, minimum width=2.6cm, minimum height=0.85cm, align=center, font=\scriptsize},
+  erentity/.style={rectangle, rounded corners=3pt, draw, thick, fill=procfill, minimum width=2.6cm, minimum height=0.9cm, align=center, font=\scriptsize},
+  flow/.style={-{Latex[length=2mm]}, thick},
+  card/.style={font=\tiny, fill=white, inner sep=1pt}
+}
+
+\begin{document}
+
+% ===================== COVER PAGE =====================
+\fancypagestyle{titlepage}{
+    \fancyhf{}
+    \renewcommand{\headrulewidth}{0pt}
+    \renewcommand{\footrulewidth}{0pt}
+    \fancyfoot[C]{\footnotesize \textbf{HO CHI MINH CITY, 2026}}
+}
+\begin{titlepage}
+\centering
+\thispagestyle{titlepage}
+\begin{center}
+VIETNAM NATIONAL UNIVERSITY - HO CHI MINH CITY \\
+UNIVERSITY OF TECHNOLOGY \\
+FACULTY OF COMPUTER SCIENCE AND ENGINEERING
+\end{center}
+
+\begin{figure}[h!]
+\begin{center}
+\includegraphics[width=5cm]{hcmut.png}
+\end{center}
+\end{figure}
+
+\rule{0.6\textwidth}{0.6pt}
+
+\vspace{0.6cm}
+{\Large\bfseries PROJECT PROPOSAL}\\
+{\Large\bfseries INFORMATION SYSTEMS CAPSTONE PROJECT}
+
+\vspace{0.6cm}
+{\Large\bfseries\color{primaryblue}
+DEVELOPMENT OF\\A INFORMATION MANAGEMENT SYSTEM\\FOR GAMING CENTER CHAIN
+}
+
+
+\vspace{0.6cm}
+\rule{0.6\textwidth}{0.6pt}
+\vspace{1cm}
+
+\begin{minipage}{0.75\textwidth}
+\begin{flushleft}
+\textbf{Student Group Members:}
+\begin{enumerate}[label=\arabic*.]
+    \item Do Thanh Dat - 2352226
+    \item Nguyen Gia Hoang - 2352350
+    \item Nguyen Phuc Dien - 2352258
+\end{enumerate}
+\end{flushleft}
+\end{minipage}
+
+\vfill
+\end{titlepage}
+
+% ===================== 1. INTRODUCTION =====================
+\section{Introduction}
+
+\subsection{Background and rationale}
+
+The gaming-center (cyber cafe) business model in Vietnam is shifting from single-location, manually managed operations toward a \textbf{multi-branch chain model} that requires centralized administration and full digitization of core operations. As scale increases, the core issue is no longer "whether time-billing software exists," but rather: \textit{whether the organization has the right information, at the right level of detail, at the right time, for the management level that needs to make a decision}. This is the classic problem addressed by a \textbf{Management Information System (MIS)}, rather than simply the problem of building an operational application.
+
+A survey of existing gaming-center management software (CyberQuick, NetCafe, CSM, iCafe8, as well as international SaaS platforms such as SENET and ggLeap -- see Section~4) reveals a common pattern: these systems perform well at \textbf{recording transactions at the operational level} (time billing, deducting balances, printing receipts) but \textbf{lack a layer of aggregated, forecasting-oriented information to serve tactical and strategic management}. In other words, data is continuously generated but is not organized into decision-relevant, actionable information for branch managers or chain owners. This is the gap the project aims to address, by:
+
+\begin{enumerate}
+    \item Analyzing the organization's information needs across \textbf{three management levels} (operational -- tactical -- strategic) as the basis for system design, rather than designing features on an ad-hoc basis;
+    \item Explicitly modeling the data flow (DFD) and data structure (ERD), ensuring that operational data can be aggregated into information that serves management;
+    \item Building on this foundation, \textbf{selectively integrating a number of AI features} (forecasting, recommendations, exception alerts) into the reporting/management processes already established at the tactical--strategic level, acting as a \textit{supplementary} capability for the information system. This is an additional integrated feature -- the core focus remains the analysis and construction of a proper management information system.
+\end{enumerate}
+
+\subsection{Project objectives}
+
+\begin{itemize}
+    \item Survey and analyze the information needs of a gaming-center chain using a tiered management model (the Anthony Pyramid), as the basis for determining the scope of data and system functionality (presented in Section~2).
+    \item Build a data flow diagram (DFD level 0, level 1) and a conceptual data model (ERD) describing how data is collected at the operational level and flows upward to higher management levels.
+    \item Design and implement a complete management information system for a gaming-center chain, organized into functional groups that map directly to the three management levels: \textbf{operational} (POS, client workstation), \textbf{tactical} (reporting, inventory management, shift management, RBAC), and \textbf{strategic} (aggregate reporting, multi-branch analytics).
+    \item Selectively integrate a number of supplementary AI features into the reporting/analytics functions above: demand/occupancy forecasting, pricing recommendations, anomaly alerts. These features serve \emph{management} (tactical--strategic level); customers' real-time information needs (balance, remaining play time) continue to be handled by real-time operational processes and do not require AI.
+    \item Apply real-time processing techniques (WebSocket) for operational tasks that require low latency; this is a technical requirement to support the system's implementation, presented in Appendix~A.
+\end{itemize}
+
+\subsection{Target users and scope}
+
+The system targets \textbf{small and medium-sized gaming-center chains} with two or more branches, with three user groups corresponding to the three management levels analyzed in Section~2: \textit{Chain owner / Regional manager} (strategic level), \textit{Branch manager / Cashier staff} (tactical -- operational level), and \textit{Customer / Member} (source of operational data).
+
+% ===================== 2. INFORMATION SYSTEM ANALYSIS =====================
+\section{Information Needs Analysis by Management Level}\label{sec:phantich}
+
+This is the central analytical content of the project and forms the basis for all functional and data design in the following sections. The DFD/ERD models presented below are a preliminary, proposal-level draft -- the full, attribute-level/DFD-level-2 version (if needed) will be a deliverable of the project (Section~6).
+
+\subsection{Tiered information model (Anthony Pyramid) applied to a gaming-center chain}
+
+According to Anthony's classic management-tier model, an organization's information needs are divided into three levels that differ in the type of decision made, the degree of aggregation, and the frequency of use. Table~1 applies this model to the gaming-center chain context:
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}p{1.9cm} p{2.3cm} p{3.6cm} X p{1.5cm}@{}}
+\toprule
+\textbf{Level} & \textbf{Role} & \textbf{Decision type} & \textbf{Information characteristics needed} & \textbf{Frequency} \\
+\midrule
+Strategic & Chain owner & Directional: opening branches, pricing policy, long-term promotions & Aggregated, trend forecasts, multi-branch comparisons & Weekly/ monthly \\
+\addlinespace
+Tactical & Branch manager & Coordination: shift scheduling, stock replenishment, time-based price adjustments & Aggregated by shift/day, exception alerts & Shift/ daily \\
+\addlinespace
+Operational & Cashier, customer & Immediate processing: opening a station, collecting payment, taking orders & Detailed, real-time, per-transaction & Second/ minute \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The key design principle: \textbf{the same source data flow} (a play session, a wallet transaction, an F\&B order) must be fully recorded at the operational level, then \textbf{progressively aggregated} to serve the tactical level (by shift, by day) and the strategic level (by week, by trend, with forecasting). This is why the system needs a separate aggregated data layer (Data Warehouse/Aggregated Data) and a separate analytics/AI layer distinct from the transactional (OLTP) layer, rather than relying on a single transactional database queried directly for every type of report -- discussed in detail in Section~2.5.
+
+\subsection{System context diagram (DFD level 0)}
+
+The context diagram defines the system's boundary with its external environment: four external entities interact with the system, corresponding to the three user groups in Section~2.1 and the intermediary payment gateway.
+
+\begin{center}
+\begin{tikzpicture}[node distance=1cm]
+\node[process, minimum width=4.4cm, minimum height=2.1cm] (P0) {\textbf{0.0}\\Management information\\system for gaming-center\\chain with AI integration};
+
+\node[entity, above left=1.6cm and 0.6cm of P0] (E1) {Chain owner /\\Regional manager};
+\node[entity, above right=1.6cm and 0.6cm of P0] (E2) {Cashier\\staff};
+\node[entity, below left=1.6cm and 0.6cm of P0] (E3) {Customer /\\Member};
+\node[entity, below right=1.6cm and 0.6cm of P0] (E4) {Payment gateway\\(VietQR/SePay/MoMo)};
+
+\draw[flow] (E1) to[bend right=12] node[card, midway, sloped] {Configuration, AI approval} (P0);
+\draw[flow] (P0) to[bend right=12] node[card, midway, sloped] {Reports, forecasts, alerts} (E1);
+
+\draw[flow] (E2) to[bend left=12] node[card, midway, sloped] {POS actions, shift close} (P0);
+\draw[flow] (P0) to[bend left=12] node[card, midway, sloped] {Station status, alerts} (E2);
+
+\draw[flow] (E3) to[bend left=12] node[card, midway, sloped] {Login, top-up, order} (P0);
+\draw[flow] (P0) to[bend left=12] node[card, midway, sloped] {Balance, session status, order} (E3);
+
+\draw[flow] (E4) to[bend right=12] node[card, midway, sloped] {Transaction confirmation} (P0);
+\draw[flow] (P0) to[bend right=12] node[card, midway, sloped] {QR code generation request} (E4);
+\end{tikzpicture}
+\end{center}
+
+\subsection{Functional module hierarchy diagram}
+
+The team proposes a hierarchical architecture consisting of four main functional module blocks, mapped directly to the deployment subsystems and organizational management levels:
+
+\begin{enumerate}
+    \item Station Management \& POS/F\&B: the day-to-day operational function group.
+    \item Payment: spans from operational activity (top-up) to tactical management.
+    \item AI/BI: supports decision-making at the tactical and strategic levels.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+    font=\small,
+    >=latex,
+    align=center,
+    node distance=1cm
+]
+
+% --- ROOT AT CENTER X = 10.8 ---
+\node[process, minimum width=6.2cm, minimum height=1.3cm, fill=primaryblue!85, text=white, font=\bfseries\normalsize] 
+    (ROOT) at (10.8, 6.8) {Gaming-center chain\\management information system};
+
+% --- LEVEL 1: 4 MAIN MODULES (7.2cm spacing between columns) ---
+\node[process, minimum width=4.0cm, minimum height=1.1cm, fill=procfill] (M1) at (0.0,  4.2) {\textbf{Station Management}\\(Session \& Devices)};
+\node[process, minimum width=4.0cm, minimum height=1.1cm, fill=procfill] (M2) at (7.2,  4.2) {\textbf{POS / F\&B}\\(Sales \& Inventory)};
+\node[process, minimum width=4.0cm, minimum height=1.1cm, fill=procfill] (M3) at (14.4, 4.2) {\textbf{Payment}\\(Wallet \& Shifts)};
+\node[process, minimum width=4.0cm, minimum height=1.1cm, fill=storefill] (M4) at (21.6, 4.2) {\textbf{AI / BI}\\(Reporting \& Analytics)};
+
+% Main bus connector (Orthogonal Bus)
+\coordinate (BUS) at (10.8, 5.5);
+\draw[flow] (ROOT) -- (BUS);
+\draw[flow] (BUS) -| (M1);
+\draw[flow] (BUS) -| (M2);
+\draw[flow] (BUS) -| (M3);
+\draw[flow] (BUS) -| (M4);
+
+% --- LEVEL 2: SUB-MODULES ---
+
+% Branch 1: Station Management (center x = 0.0)
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=procfill!30, font=\footnotesize] (M1a) at (-1.6, 1.6) {Real-time\\station map};
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=procfill!30, font=\footnotesize] (M1b) at (1.6,  1.6) {Kiosk \&\\client authentication};
+\draw[flow] (M1.south) -- ++(0,-0.4) -| (M1a);
+\draw[flow] (M1.south) -- ++(0,-0.4) -| (M1b);
+
+% Branch 2: POS / F&B (center x = 7.2)
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=procfill!30, font=\footnotesize] (M2a) at (5.6, 1.6) {Ordering \&\\kitchen display};
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=procfill!30, font=\footnotesize] (M2b) at (8.8, 1.6) {Catalog \&\\inventory};
+\draw[flow] (M2.south) -- ++(0,-0.4) -| (M2a);
+\draw[flow] (M2.south) -- ++(0,-0.4) -| (M2b);
+
+% Branch 3: Payment (center x = 14.4)
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=procfill!30, font=\footnotesize] (M3a) at (12.8, 1.6) {VietQR\\top-up};
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=procfill!30, font=\footnotesize] (M3b) at (16.0, 1.6) {Shift close \&\\reconciliation};
+\draw[flow] (M3.south) -- ++(0,-0.4) -| (M3a);
+\draw[flow] (M3.south) -- ++(0,-0.4) -| (M3b);
+
+% Branch 4: AI / BI (center x = 21.6)
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=storefill!30, font=\footnotesize] (M4a) at (20.0, 1.6) {Aggregate\\reporting};
+\node[process, minimum width=3.0cm, minimum height=1.0cm, fill=storefill!30, font=\footnotesize] (M4b) at (23.2, 1.6) {Forecasting \&\\recommendations (AI)};
+\draw[flow] (M4.south) -- ++(0,-0.4) -| (M4a);
+\draw[flow] (M4.south) -- ++(0,-0.4) -| (M4b);
+
+\end{tikzpicture}%
+}
+\caption{System module hierarchy chart}
+\label{fig:module_hierarchy}
+\end{figure}
+
+This hierarchical structure defines the overall framework for the system and serves as the basis for finalizing the detailed data-flow specification (DFD) during the analysis and design phase in Section~6.
+
+\subsection{Key data entity groups}
+
+The team proposes an initial conceptual data model focused on:
+\begin{itemize}
+    \item \textbf{Identifying the core business entity groups:} defining the core objects that must be managed within the system.
+    \item \textbf{Establishing the foundational business relationships:} describing how information flows interact at a high level.
+\end{itemize}
+
+\begin{center}
+\small
+\begin{tabularx}{\textwidth}{@{}p{3.3cm} X@{}}
+\toprule
+\textbf{Entity group} & \textbf{Description and key business relationship} \\
+\midrule
+\textbf{Branch \& Station} & Each branch manages a set of client stations (organized by zone) and its own staff; this is the root organizational unit to which all other operational data is attached via \texttt{branch\_id}. \\
+\addlinespace
+\textbf{Member} & A customer account shared across the entire chain (not duplicated per branch); a member may generate multiple play sessions, wallet transactions, and orders at any branch. \\
+\addlinespace
+\textbf{Session} & Linked to a member (or walk-in guest) and a client station at a given point in time; the primary source of time-billing/balance-deduction data. \\
+\addlinespace
+\textbf{Wallet Transaction} & Records every change in a member's balance (top-ups, time deductions, order payments); a member has many transactions, each of which may reference back to a specific session or order. \\
+\addlinespace
+\textbf{F\&B Order \& Inventory} & A member/guest places multiple orders, each consisting of multiple line items (order details); each product's stock is tracked separately per branch and automatically decremented when an order is completed. \\
+\addlinespace
+\textbf{Shift \& Price List} & A shift is tied to one staff member at one branch over a period of time, used to reconcile wallet transactions generated during that shift; a price list is tied to a branch/station zone and is referenced by sessions for billing. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection{Information flow architecture: from operational data (OLTP) to decision support (BI/AI)}
+
+To prevent complex reporting/forecasting queries from slowing down the real-time transactional system, the data architecture is organized into three separate layers:
+
+\begin{center}
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[node distance=1.4cm]
+\node[datastore, minimum width=3.6cm, minimum height=1.2cm] (A) {Transactional layer (OLTP)\\Sessions, Wallet Tx,\\Orders, Inventory};
+\node[process, right=1.6cm of A, minimum width=3.2cm, minimum height=1.2cm] (B) {ETL / Periodic\\aggregation by shift, day};
+\node[datastore, right=1.6cm of B, minimum width=3.6cm, minimum height=1.2cm] (C) {Aggregated data\\warehouse (DW)};
+\node[process, right=1.6cm of C, minimum width=3.4cm, minimum height=1.2cm] (D) {Analytics/AI layer\\(BI \& DSS)};
+\node[entity, below=1.6cm of C, minimum width=6.5cm] (E) {Decision-makers: Chain owner (strategic) --\\Branch manager (tactical)};
+
+\draw[flow] (A) -- (B);
+\draw[flow] (B) -- (C);
+\draw[flow] (C) -- (D);
+\draw[flow] (D) -- (E);
+\end{tikzpicture}%
+}
+\end{center}
+
+This architectural separation ensures that: (i) the OLTP layer maintains low latency for operational tasks (time billing, balance deduction); (ii) the analytics/AI layer handles resource-intensive batch workloads (model training, recommendation generation) without degrading operational performance; and (iii) each management level receives appropriately scoped data—real-time transaction details at the operational layer, and aggregated/predictive insights at the BI/AI layer.
+
+% ===================== 3. BUSINESS VALUE =====================
+\section{Business Value}\label{sec:giatri}
+
+The system's value is examined according to the three management levels analyzed in Section~2, rather than as a list of disconnected features.
+
+\subsection{Strategic level -- Chain owner}
+\begin{itemize}
+    \item \textbf{Aggregated, forward-looking information rather than purely historical reporting:} in addition to revenue/occupancy reports of what has already happened, the system can provide additional \textbf{forecasts} of hourly trends and \textbf{reference pricing recommendations} (integrated AI feature) based on chain-wide historical data.
+    \item \textbf{Cross-branch comparison on a consistent data standard} enabled by the aggregated data warehouse, forming the basis for decisions on chain expansion or policy adjustment.
+    \item \textbf{Transparent staff oversight:} role-based access control (RBAC) and audit trails for each employee's actions.
+\end{itemize}
+
+\subsection{Tactical level -- Branch manager}
+\begin{itemize}
+    \item \textbf{Automatic exception alerts:} rather than manually reviewing figures, the branch manager receives alerts for abnormal transactions/shift closes (integrated AI feature) or low inventory.
+    \item \textbf{Shift/day-level operational decisions:} scheduling and restocking plans based on aggregated shift-level information rather than intuition.
+    \item \textbf{Transparent shift handover:} an automatically generated shift-close report reconciling actual cash against system figures.
+\end{itemize}
+
+\subsection{Operational level -- Cashier and Customer/Member}
+\begin{itemize}
+    \item \textbf{Cashier:} order processing and VietQR top-ups with automatic transaction matching, reducing manual steps and errors.
+    \item \textbf{Customer:} self-service (top-up, ordering), transparent real-time balance/remaining play time (Floating HUD), with an online channel to contact the counter when needed.
+\end{itemize}
+
+% ===================== 4. MARKET SURVEY =====================
+\section{Market Survey and Competitive Analysis}\label{sec:khaosat}
+
+The team surveyed gaming-center management systems currently in real-world use, focusing the evaluation on \textbf{whether these systems have an information layer serving the tactical/strategic level, or stop at the operational level}.
+
+\subsection{Representative international systems}
+
+\begin{itemize}
+    \item \textbf{SENET (Enestech / Envyplay)}\footnote{SENET homepage and pricing: \url{https://www.g2.com/products/senet/pricing}} -- 100\% cloud SaaS, used by more than 1,000 gaming venues in over 70 countries. Strengths: centralized administration dashboard, multi-branch management, modern client interface. \textbf{From an information-management perspective:} the dashboard is primarily descriptive reporting; there is no evidence of built-in predictive or prescriptive forecasting capabilities; no integration with domestic Vietnamese payment methods.
+    \item \textbf{ggLeap (ggCircuit)}\footnote{ggLeap platform overview: \url{https://www.internetcafesoftware.com/blog/ggleap.php}} -- a US cloud platform used at more than 400 locations, strong in gamification/esports and simple retail sales. \textbf{From an information-management perspective:} the focus is on operations and player engagement (operational level); there is no analytics/forecasting layer serving the tactical--strategic level.
+    \item \textbf{Smartlaunch} -- a long-established European system using a hybrid cloud/on-premise model. Strengths: financial management and flexible zone-based pricing. Weaknesses: dated interface, no analytics/AI component.
+\end{itemize}
+
+
+\subsection{Vietnamese market}
+
+\begin{itemize}
+    \item \textbf{In-house solutions of large chains} (Vikings, Spartacus, Kingdom...): have digitized operational tasks (VietQR, loyalty apps, dedicated F\&B POS), but based on publicly available information, no published forecasting/BI capability has been observed.
+    \item \textbf{iCafe8 / CCBoot Cloud}: strong in diskless boot/game menu management, but the billing and business-management components (POS, F\&B, multi-branch, data analytics) remain fairly rudimentary.
+\end{itemize}
+
+\subsection{Positioning and differentiation}
+
+\begin{enumerate}
+    \item \textbf{Payment localization:} deep integration of dynamic VietQR, automatically matching transactions and crediting play time without requiring manual cashier approval, built on the webhook infrastructure of domestic intermediary payment gateways (SePay and similar)\footnote{\url{https://sepay.vn/blog/vietqr-la-gi-ung-dung-cua-vietqr-trong-thanh-toan/}}.
+    \item \textbf{Explicit, tiered information-system design:} unlike the common "add a reporting feature" approach seen in the surveyed systems, this project starts from an analysis of information needs across the three management levels (Section~2), and from there designs data flows and databases that ensure operational data can \emph{always} be aggregated into tactical/strategic information.
+    \item \textbf{AI integrated as a supplementary, well-targeted capability:} rather than building a generic "AI-based" platform, the project embeds a number of AI features (forecasting, recommendations, exception alerts, human-in-the-loop pricing approval) into the specific reporting/processes already identified at the tactical--strategic level (Section~2). AI serves to augment existing information.
+\end{enumerate}
+
+% ===================== 5. FUNCTIONAL SCOPE =====================
+\section{System Functional Scope}
+
+The system's functionality is organized according to the three management levels analyzed in Section~2, mapping directly to the four module groups in the hierarchy diagram in Section~2.3.
+
+\subsection*{Assumptions and scope boundaries}
+
+The system is a \textbf{business management information system} (billing, e-wallet, F\&B, multi-branch, data analytics) and \textbf{does not include} disk virtualization/game distribution over LAN (diskless boot) -- an independent technical infrastructure for which dedicated solutions already exist on the market (CCBoot, iCafeCloud, etc.). The Client Desktop Agent is deployed as an application pre-installed within the branch's standardized OS image, operating independently of the underlying disk-virtualization mechanism.
+
+\subsection{Operational function group -- Station Management \& POS/F\&B module}
+
+\textbf{Branch POS Web App} (cashier counter):
+\begin{itemize}
+    \item Real-time station map via WebSocket (\textsc{Offline}, \textsc{Available}, \textsc{In\_Use}, \textsc{Locked}, \textsc{Maintenance}); open/lock stations, forced remote logout.
+    \item Cash top-up at the counter; dynamic VietQR code generation with automatic transaction matching via webhook.
+    \item Real-time F\&B order intake (kitchen display); order status flow \textsc{Pending} $\to$ \textsc{Preparing} $\to$ \textsc{Delivering} $\to$ \textsc{Completed}/\textsc{Cancelled}.
+    \item Shift check-in/close-out, printed handover report.
+\end{itemize}
+
+\textbf{Client Desktop Agent} (client station):
+\begin{itemize}
+    \item Kiosk mode; member login or walk-in session code; new account registration at the station.
+    \item Time billing/countdown via WebSocket heartbeat; Floating HUD (balance, remaining time, quick top-up button).
+    \item In-place ordering (balance/remaining time already visible via the Floating HUD above, no need to look it up separately); an online chat channel to the cashier counter for direct support when needed -- AI is not used for this interaction since real-time information is already available on screen.
+\end{itemize}
+
+\subsection{Tactical function group -- Payment \& branch configuration module}
+
+\textbf{Admin Web} (branch/regional manager):
+\begin{itemize}
+    \item System \& multi-branch management: add/edit/delete/suspend branches; configure the station layout (zones: Standard, VIP, FPS, Streaming, Couple).
+    \item Configure pricing rules by zone/time-slot/day; may receive and approve reference pricing recommendations (integrated AI feature) if enabled.
+    \item F\&B inventory management: catalog, stock in/out, stock counts, low-stock alerts (combined with AI forecast-based alerts).
+    \item Member management (CRUD, tier classification, history); RBAC permission management.
+    \item Shift/day-level reporting: revenue by product line, occupancy rate, stock in/out/on-hand.
+\end{itemize}
+
+\subsection{Strategic support function group -- Aggregate reporting \& integrated AI support (AI/BI module)}
+
+This function group realizes the BI layer described in Section~2.5, drawing on the aggregated data warehouse to produce information for the strategic level. The core component remains \textbf{aggregate reporting/analytics}; AI is only a \textbf{supplementary} feature integrated to a moderate extent, serving \emph{management} (chain owner, branch manager) rather than being customer-facing -- since customers' information needs (balance, play time) are already met in real time by the Station Management/POS module (Section~5.1), with no need for the batch-oriented BI/AI analytics layer:
+
+\textbf{Aggregate reporting \& analytics (core):}
+\begin{itemize}
+    \item Dashboard comparing revenue and occupancy rates across branches by week/month.
+    \item Trend charts over time (revenue, new customers, F\&B) as a basis for evaluating the effectiveness of applied policies.
+\end{itemize}
+
+\textbf{Integrated AI support for management (supplementary/ Proof-of-Concept Scope):}
+\begin{itemize}
+    \item \textbf{Demand \& occupancy forecasting:} a simple time-series model (ARIMA/Prophet), used as a reference for staff scheduling.
+    \item \textbf{Pricing recommendations (human-in-the-loop):} analysis of historical price--occupancy correlation to propose a reference price range; the final decision remains with management.
+    \item \textbf{Anomaly alerts:} basic statistical/machine-learning techniques to detect wallet transactions or shift closes showing signs of irregularity.
+\end{itemize}
+
+% ===================== 6. EXPECTED RESULTS =====================
+\section{Expected Results}
+
+\begin{itemize}
+    \item \textbf{A detailed information-system analysis package:} the tiered management model and module hierarchy diagram (Section~2.3) will be developed into a full DFD level 0/1 (and level 2 if needed) with complete data-flow constraints; the list of entity groups (Section~2.4) will be expanded into a full ERD with relationship notation, cardinality, and attributes, along with a complete physical database schema.
+    \item A complete source-code package for the subsystems described in Section~5, tested with simulated multi-branch data.
+    \item At least 1--2 AI models trained and evaluated on simulated data (e.g., occupancy forecasting, pricing recommendations), together with an evaluation report.
+    \item A demo illustrating the main business flow: opening a station -- time billing -- ordering -- payment -- viewing reports/forecasts, across all management levels.
+    \item A project report and documentation for installation and operation of the system.
+\end{itemize}
+
+% % ===================== 7. FEASIBILITY =====================
+% \section{Feasibility Assessment and Points for Discussion with the Advisor}
+
+% \begin{enumerate}
+%     \item \textbf{Feature prioritization:} focus first on completing the operational -- tactical function groups (Section~5.1--5.2); the integrated AI features (Section~5.3) will only be implemented at a \textit{proof-of-concept} level with 1--2 features (e.g., occupancy forecasting and pricing recommendations), without aiming for full coverage if doing so would compromise the quality of the core business functions.
+%     \item \textbf{AI model training data:} as this is a new product with no real operational data yet, the team requests the advisor's guidance on a reasonable approach for simulating historical data (synthetic data) to train/evaluate the models.
+%     \item \textbf{Level of detail in the analysis documentation:} the team requests the advisor's guidance on whether a full DFD and attribute-level ERD should be built at the proposal stage itself, or left for the detailed analysis-and-design phase.
+%     \item \textbf{Kiosk mode on the Desktop Agent:} blocking system key combinations (Ctrl+Alt+Del, Task Manager, etc.) requires OS-level intervention; the team requests the advisor's guidance on how necessary this is within the project's scope.
+%     \item \textbf{Continuation direction for the graduation thesis:} the team hopes the information-system architecture (particularly the reporting/analytics layer) can be designed for easy extension, allowing the option to further develop the AI component during the thesis stage if appropriate, or instead focus on extending other management functions (Section~8).
+% \end{enumerate}
+
+% ===================== 8. FUTURE DIRECTIONS =====================
+\section{Future Development (Orientation for Graduation Thesis)}
+
+Within the scope of the specialized project, data analysis and aggregation functions are currently limited to basic information flow verification (Proof-of-Concept)[cite: 1]. For the Graduation Thesis, the team proposes the development direction \textbf{"Building a Data Warehouse Infrastructure and Business Intelligence System for Customer Behavior Analytics in a Multi-Branch Gaming Center Chain"}[cite: 1], focusing on the following key aspects:
+
+\begin{itemize}
+    \item \textbf{Data Warehouse Standardization:} Completely decouple the analytical database (OLAP) from the transactional database (OLTP) to ensure system performance as the chain scales up[cite: 1].
+    \item \textbf{Automated Data Pipelines (ETL Pipeline):} Build automated workflows for data extraction, cleaning, and synchronization from all branches to the centralized system[cite: 1].
+    \item \textbf{Customer Segmentation Analytics (RFM):} Classify members based on spending patterns and visit frequency to identify loyal customers and detect churn risks[cite: 1].
+    \item \textbf{Personalized F\&B Recommendations:} Automatically recommend suitable food and beverage items to members directly at the client desktop based on past consumption history[cite: 1].
+    \item \textbf{Upgraded Executive BI Dashboards:} Provide comprehensive multidimensional reports to support managerial business decision-making[cite: 1].
+\end{itemize}
+
+% ===================== APPENDIX A =====================
+\section*{Appendix A. Deployment Architecture and Proposed Technology Stack}
+\addcontentsline{toc}{section}{Appendix A. Deployment Architecture and Proposed Technology Stack}
+
+The content below is the \textbf{technical solution for implementing} the information system analyzed in Sections~2--5; it represents a deployment plan, not the central analytical content of the project.
+
+\subsection*{A.1 Deployment architecture}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Component} & \textbf{Description} \\
+\midrule
+Admin Web & Web-based administration application (tactical/strategic level) \\
+Branch POS Web App & Web application at the branch cashier counter (operational level) \\
+Client Desktop Agent & Application installed on customer client stations \\
+AI \& Analytics Service & Service for forecasting, recommendations, anomaly detection; reads data from the Data Warehouse via an internal API \\
+Backend Core API & REST API + WebSocket Gateway + centralized transactional database \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Real-time communication (operational layer) uses \textbf{WebSocket}; CRUD/configuration operations use \textbf{REST API}. The AI \& Analytics Service is deployed as a separate service, processed asynchronously (periodic batches for forecasting), without impacting the performance of the transactional layer.
+
+\subsection*{A.2 Proposed technology stack}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Component} & \textbf{Proposed technology} \\
+\midrule
+Backend API & Node.js (NestJS) \\
+Realtime Gateway & WebSocket (Socket.IO / SignalR) \\
+Database (OLTP) & PostgreSQL combined with Redis (cache, session) \\
+Aggregated data warehouse (DW) & Periodically aggregated tables in PostgreSQL \\
+Frontend Web (Admin, POS) & ReactJS / Next.js \\
+Client Desktop Agent & C\# WPF \\
+AI \& Analytics Service & Python (FastAPI); scikit-learn / Prophet for forecasting \\
+Payments & Webhook integration with VietQR / SePAY / MoMo \\
+Deployment infrastructure & Docker \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\textit{Note: the technology list above is an initial proposal, not a final decision; specific choices for each AI model will be further considered based on the volume of experimental data and the advisor's guidance.}
+
+\vspace{1.5em}
+\noindent
+\textit{The student team sincerely looks forward to receiving valuable feedback, guidance, and project supervision approval from the advisor.}
+
+\end{document}

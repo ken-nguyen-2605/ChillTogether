@@ -58,6 +58,12 @@ import {
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
 const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000");
 
+function logRoomSync(event: string, data: Record<string, unknown>): void {
+  if (__DEV__) {
+    console.info(`[ROOM-SYNC] ${event} ${JSON.stringify(data)}`);
+  }
+}
+
 const APP_THEME = {
   ...DarkTheme,
   colors: {
@@ -75,8 +81,13 @@ export default function App(): React.JSX.Element {
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
+  const clockOffsetMsRef = useRef(0);
   const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
   const previousConnectionStatusRef = useRef<RoomConnectionStatus>("CONNECTED");
+
+  useEffect(() => {
+    clockOffsetMsRef.current = clockOffsetMs;
+  }, [clockOffsetMs]);
 
   const { controller, presenter } = useMemo(() => {
     const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo } = (() => {
@@ -135,6 +146,13 @@ export default function App(): React.JSX.Element {
       try {
         const resync = await controller.resyncRoom(groupId, inviteCode);
         setClockOffsetMs(resync.clockOffsetMs);
+        logRoomSync("resync", {
+          groupId,
+          clockOffsetMs: resync.clockOffsetMs,
+          isPlaying: resync.state?.isPlaying ?? null,
+          playbackPositionMs: resync.state?.playbackPositionMs ?? null,
+          serverTimestampMs: resync.state?.serverTimestampMs ?? null,
+        });
         if (resync.state) {
           const syncedState = resync.state;
           setActiveSession((prev) =>
@@ -208,6 +226,15 @@ export default function App(): React.JSX.Element {
       .observeRoomSync({
         groupId: activeGroupId,
         onPlaybackState: (event) => {
+          logRoomSync("recv_state", {
+            action: event.action,
+            triggeredBy: event.triggeredBy,
+            isPlaying: event.isPlaying,
+            posMs: event.playbackPositionMs,
+            serverTs: event.serverTimestampMs,
+            clockOffsetMs: clockOffsetMsRef.current,
+            estAgeMs: Date.now() + clockOffsetMsRef.current - event.serverTimestampMs,
+          });
           setActiveSession((prev) =>
             prev && prev.groupId === event.groupId
               ? prev.withPlaybackState({
@@ -368,6 +395,11 @@ export default function App(): React.JSX.Element {
       }
       const safePositionMs = Math.max(0, Math.round(currentPositionMs));
       const estimatedServerNow = Date.now() + clockOffsetMs;
+      logRoomSync("send_play_state", {
+        action: nextPlaying ? "PLAY" : "PAUSE",
+        posMs: safePositionMs,
+        clockOffsetMs,
+      });
 
       setActiveSession((prev) =>
         prev
@@ -405,6 +437,10 @@ export default function App(): React.JSX.Element {
       }
       const safePositionMs = Math.max(0, Math.round(targetPositionMs));
       const estimatedServerNow = Date.now() + clockOffsetMs;
+      logRoomSync("send_seek", {
+        posMs: safePositionMs,
+        clockOffsetMs,
+      });
 
       setActiveSession((prev) =>
         prev

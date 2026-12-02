@@ -1,0 +1,426 @@
+% !TEX program = xelatex
+% ============================================================
+% MÔ TẢ ĐỀ TÀI / PROJECT DESCRIPTION
+% Chuyển đổi từ "Đề xuất đề tài: Nền tảng Cloud-Native Quản lý
+% Vận hành Chuỗi Phòng máy (Gaming Center)" sang mẫu song ngữ
+% (Vietnamese/English) hai cột.
+%
+% Biên dịch bằng XeLaTeX hoặc LuaLaTeX (cần font hỗ trợ Unicode
+% tiếng Việt, ví dụ Times New Roman / Noto Serif / DejaVu Serif).
+%   xelatex mo_ta_de_tai.tex
+% ============================================================
+
+\documentclass[12pt]{article}
+
+\usepackage[a4paper,margin=2cm]{geometry}
+\usepackage{fontspec}
+\usepackage{polyglossia}
+\setmainlanguage{vietnamese}
+\setotherlanguage{english}
+
+% Đổi tên font bên dưới nếu máy không có Times New Roman
+\setmainfont{Times New Roman}[
+  ItalicFont = Times New Roman Italic,
+  BoldFont = Times New Roman Bold,
+  BoldItalicFont = Times New Roman Bold Italic
+]
+
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{ragged2e}
+\PassOptionsToPackage{hyphens}{url}
+\usepackage[colorlinks=true, urlcolor=blue, linkcolor=blue, breaklinks=true]{hyperref}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage{parskip}
+
+\setlength{\LTleft}{0pt}
+\setlength{\LTright}{0pt}
+\renewcommand{\arraystretch}{1.15}
+
+% Cột song ngữ: mỗi cột chiếm ~48% chiều rộng trang
+\newcolumntype{V}{>{\RaggedRight\arraybackslash}p{0.475\linewidth}}
+
+% Lệnh tiện ích cho dòng tiêu đề mục (in đậm, 2 cột)
+\newcommand{\sectionrow}[2]{#1 & #2 \\}
+
+\begin{document}
+\pagestyle{plain}
+
+\begin{center}
+  {\Large\bfseries MÔ TẢ ĐỀ TÀI (PROJECT DESCRIPTION)}
+\end{center}
+\vspace{0.3cm}
+
+\begin{longtable}{|V|V|}
+\hline
+\textbf{Tiếng Việt} & \textbf{English} \\
+\hline
+\endfirsthead
+
+\hline
+\textbf{Tiếng Việt} & \textbf{English} \\
+\hline
+\endhead
+
+\hline
+\endfoot
+
+\hline
+\endlastfoot
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{THÔNG TIN ĐỀ TÀI / PROJECT INFORMATION}}{\textbf{THÔNG TIN ĐỀ TÀI / PROJECT INFORMATION}}
+\hline
+
+\sectionrow{
+  \textbf{Tên đề tài:} Nền tảng Cloud-Native Quản lý Vận hành Chuỗi Phòng máy (Gaming Center)
+}{
+  \textbf{Project Title:} Gaming Center Chain Management SaaS Platform -- A Cloud-Native Operations Platform
+}
+\hline
+
+\sectionrow{
+  \textbf{CBHD:} (Đang đề xuất -- chưa phân công Giảng viên hướng dẫn)
+}{
+  \textbf{Supervisor:} (Proposed -- supervisor not yet assigned)
+}
+\hline
+
+\sectionrow{
+  \textbf{Sinh viên:}\newline
+  Đỗ Thành Đạt -- 2352226\newline
+  Nguyễn Gia Hoàng -- 2352350\newline
+  Nguyễn Phúc Điền -- 2352258
+}{
+  \textbf{Student:}\newline
+  Do Thanh Dat -- 2352226\newline
+  Nguyen Gia Hoang -- 2352350\newline
+  Nguyen Phuc Dien -- 2352258
+}
+\hline
+
+\sectionrow{
+  \textbf{Ngành/CTĐT:} Kỹ thuật Phần mềm / Khoa học Máy tính -- Tiếng Việt (CQ)
+}{
+  \textbf{Major/Program:} Software Engineering / Computer Science -- Vietnamese (CQ)
+}
+\hline
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{I. TÍNH CẤP THIẾT \& KHOẢNG TRỐNG NGHIÊN CỨU}}{\textbf{I. MOTIVATION AND RESEARCH GAPS}}
+\hline
+
+\sectionrow{
+Mô hình kinh doanh phòng máy tại Việt Nam đang chuyển dịch từ vận hành đơn lẻ, quản
+lý thủ công sang mô hình chuỗi đa chi nhánh, đòi hỏi quản trị tập trung và số hoá toàn
+bộ nghiệp vụ: tính giờ chơi, ví điện tử hội viên, bán hàng F\&B, và báo cáo doanh thu
+thời gian thực. Phần lớn phần mềm quản lý phòng máy hiện có trên thị trường
+(CyberQuick, NetCafe, CSM...) được thiết kế theo kiến trúc on-premise truyền thống,
+thiếu khả năng quản trị đa chi nhánh tập trung trên cloud và hạn chế tích hợp thanh
+toán số.
+
+Khảo sát các nền tảng quốc tế cho thấy xu hướng dịch chuyển rõ rệt sang mô hình
+Cloud/SaaS: SENET vận hành SaaS 100\% trên cloud, phục vụ hơn 1.000 cơ sở tại hơn 70
+quốc gia [1]; ggLeap tập trung gamification, quản lý license game tập trung, phục vụ
+hơn 400 địa điểm [2]; Smartlaunch theo mô hình hybrid nhưng giao diện còn cũ [3]. Tại
+Việt Nam, các chuỗi lớn (Vikings, Spartacus, Kingdom...) đã chuyển sang tự phát triển
+giải pháp riêng với VietQR tự động, trong khi các nền tảng phổ biến như iCafe8/CCBoot
+mạnh về Bootrom/Diskless nhưng phần billing và quản lý kinh doanh (POS, F\&B, đa chi
+nhánh) còn thô sơ.
+
+Từ khảo sát trên, nhóm xác định ba khoảng trống nghiên cứu chính: (1) Thiếu một nền
+tảng cloud-native multi-tenant bản địa hoá sâu cho thanh toán VietQR tự động, hạ tầng
+mà các nền tảng quốc tế như SENET/ggLeap (thiết kế cho thị trường thẻ tín dụng phương
+Tây) chưa khai thác, dù VietQR đã được các cổng trung gian trong nước hỗ trợ sẵn cơ
+chế webhook đối soát thời gian thực [4]. (2) Thiếu module quản lý bán hàng \& tồn kho
+F\&B chuyên sâu, bám sát thực tế vận hành quán ăn/cafe thu nhỏ của phòng máy Việt Nam,
+thay vì chỉ dừng ở mức bán snack/voucher đơn giản như ggLeap. (3) Thiếu định hướng
+kiến trúc hybrid edge-cloud giúp phòng máy không gián đoạn vận hành khi mất kết nối,
+trong khi nhiều nghiên cứu ghi nhận hệ thống POS thuần cloud sẽ ngừng hoạt động hoàn
+toàn khi mất Internet và xu hướng ngành đang dịch chuyển sang kiến trúc hybrid/edge-first
+[5], [6].
+}{
+The internet-cafe / gaming-center business model in Vietnam is shifting from
+single-location, manually managed operations toward multi-branch chains that require
+centralized administration and full digitization of core operations: play-time billing,
+member e-wallets, food-and-beverage (F\&B) sales, and real-time revenue reporting. Most
+existing gaming-center management software on the market (CyberQuick, NetCafe, CSM,
+etc.) is built on traditional on-premise architecture, lacking centralized multi-branch
+cloud administration and limited digital-payment integration.
+
+A survey of international platforms shows a clear shift toward the Cloud/SaaS model:
+SENET runs 100\% as a cloud SaaS, serving over 1,000 venues in more than 70 countries
+[1]; ggLeap focuses on gamification and centralized game-license management, serving
+over 400 locations [2]; Smartlaunch follows a hybrid model but retains a dated interface
+[3]. In Vietnam, large chains (Vikings, Spartacus, Kingdom, etc.) have moved to
+in-house solutions with automated VietQR top-ups, while popular platforms such as
+iCafe8/CCBoot are strong in diskless boot/bootrom but remain rudimentary in billing and
+business management (POS, F\&B, multi-branch).
+
+Based on this survey, the team identifies three key research gaps: (1) The lack of a
+cloud-native, multi-tenant platform deeply localized for automated VietQR payments --
+an infrastructure that international platforms such as SENET/ggLeap (designed for
+Western credit-card and e-wallet markets) have not exploited, even though local
+payment gateways already provide real-time webhook reconciliation for VietQR [4].
+(2) The lack of an in-depth F\&B sales and inventory management module that reflects
+how Vietnamese gaming centers actually operate as a small restaurant/café, rather than
+the simple snack/voucher sales offered by ggLeap. (3) The lack of a hybrid edge-cloud
+architecture direction that keeps gaming centers operating during connectivity outages,
+whereas prior work notes that pure-cloud POS systems stop functioning entirely when the
+Internet connection is lost, and the retail-POS industry is shifting toward a
+hybrid/edge-first architecture [5], [6].
+}
+\hline
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{II. GIAI ĐOẠN 1: NỀN TẢNG CỐT LÕI \& VẬN HÀNH ĐA CHI NHÁNH (ĐỒ ÁN CHUYÊN NGÀNH)}}{\textbf{II. PHASE 1: CORE MULTI-BRANCH OPERATIONS PLATFORM (SPECIALIZED PROJECT)}}
+\hline
+
+\sectionrow{
+Giai đoạn này (phạm vi Đồ án Chuyên ngành Công nghệ Phần mềm) tập trung xây dựng nền
+tảng cốt lõi multi-tenant/multi-branch gồm bốn thành phần: Backend Core API
+(Node.js/NestJS, PostgreSQL, Redis, WebSocket Gateway qua Socket.IO), Cloud Admin Web
+(ReactJS/Next.js), Branch POS Web App, và Client Desktop Agent (C\# WPF).
+
+Nhiệm vụ cụ thể:
+
+1. Thiết kế kiến trúc \& cơ sở dữ liệu: mô hình dữ liệu phân tách theo branch\_id; các
+bảng nghiệp vụ chính \texttt{sessions}, \texttt{wallet\_transactions}, \texttt{orders},
+\texttt{order\_items}; áp dụng cơ chế khoá (optimistic/pessimistic locking) để tránh
+race condition khi trừ ví/trừ kho.
+
+2. Quản trị đa chi nhánh: CRUD chi nhánh, cấu hình sơ đồ phòng máy (zones: Standard,
+VIP, FPS, Streaming, Couple), bảng giá linh hoạt theo khung giờ/ngày, phân quyền RBAC
+theo vai trò.
+
+3. Ví điện tử \& thanh toán: tạo mã VietQR động, tích hợp webhook SePay/VietQR/MoMo để
+tự động khớp lệnh và cộng số dư mà không cần duyệt thủ công.
+
+4. Quản lý F\&B: danh mục món, quản lý tồn kho theo món thành phẩm (tự động trừ kho
+khi bán), cảnh báo tồn kho tối thiểu; luồng đơn hàng thời gian thực Pending
+$\rightarrow$ Preparing $\rightarrow$ Delivering $\rightarrow$ Completed/Cancelled.
+
+5. Vận hành thời gian thực: sơ đồ máy dạng Grid/Canvas cập nhật qua WebSocket
+(Offline, Available, In\_Use, Locked, Maintenance); Floating HUD trên Client Agent
+hiển thị số dư, thời gian còn lại; chốt ca tự động đối chiếu tiền mặt/số liệu hệ thống.
+}{
+This phase (within the scope of the Software Engineering Specialized Project) focuses
+on building the core multi-tenant/multi-branch platform with four components: Backend
+Core API (Node.js/NestJS, PostgreSQL, Redis, WebSocket Gateway via Socket.IO), Cloud
+Admin Web (ReactJS/Next.js), Branch POS Web App, and Client Desktop Agent (C\# WPF).
+
+Specific tasks:
+
+1. Architecture \& database design: data model partitioned by \texttt{branch\_id}; core
+business tables \texttt{sessions}, \texttt{wallet\_transactions}, \texttt{orders},
+\texttt{order\_items}; optimistic/pessimistic locking to avoid race conditions when
+debiting wallets or inventory.
+
+2. Multi-branch administration: branch CRUD, machine-layout configuration (zones:
+Standard, VIP, FPS, Streaming, Couple), flexible time/day-based pricing rules,
+role-based access control (RBAC).
+
+3. E-wallet \& payments: dynamic VietQR code generation; SePay/VietQR/MoMo webhook
+integration for automatic transaction matching and balance top-up without manual
+approval.
+
+4. F\&B management: item catalog, finished-item inventory tracking (auto-deducted on
+sale), low-stock alerts; real-time order flow Pending $\rightarrow$ Preparing
+$\rightarrow$ Delivering $\rightarrow$ Completed/Cancelled.
+
+5. Real-time operations: Grid/Canvas machine map updated via WebSocket (Offline,
+Available, In\_Use, Locked, Maintenance); Floating HUD on the Client Agent showing
+balance and remaining time; automated shift-closing reconciliation between cash and
+system records.
+}
+\hline
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{III. GIAI ĐOẠN 2: KIẾN TRÚC CHỊU LỖI KẾT NỐI THỜI GIAN THỰC (ĐỊNH HƯỚNG KHOÁ LUẬN TỐT NGHIỆP)}}{\textbf{III. PHASE 2: RESILIENT REAL-TIME CONNECTIVITY ARCHITECTURE (GRADUATION THESIS DIRECTION)}}
+\hline
+
+\sectionrow{
+Trên nền tảng cốt lõi ở Giai đoạn 1, hướng phát triển tiếp theo cho Khoá luận tốt
+nghiệp là \textit{``Resilient Real-time Session Management''} -- xử lý các gián đoạn
+kết nối ngắn hạn (vài giây đến vài chục giây) giữa Client Desktop Agent, Local Gateway
+và Backend Core API, kịch bản có tần suất cao nhất trong thực tế vận hành phòng máy.
+
+Nội dung kỹ thuật trọng tâm: (1) Reconnect có kiểm soát cho WebSocket, tránh ngắt/nối
+liên tục gây quá tải server; (2) Retry có giới hạn (backoff) cho request bị timeout;
+(3) Idempotency cho giao dịch trừ tiền/trừ giờ, tránh double-charge khi retry; (4)
+Buffer tạm thời phía Client/Local Gateway để tránh thất lạc dữ liệu khi gián đoạn ngắn.
+
+Mở rộng ở mức lý thuyết \& cài đặt rút gọn: cơ chế local-first write tại Local Gateway
+khi gián đoạn kéo dài ($>$30s, ví dụ Cloud backend tự lỗi), đồng bộ bằng log giao dịch
+kết hợp last-write-wins; Event Sourcing/CRDT chỉ phân tích lý thuyết, không hiện thực
+đầy đủ. Trường hợp mất WAN toàn chi nhánh chỉ xử lý tối thiểu (ghi log thời điểm
+mất/khôi phục kết nối), vì đây là bài toán chính sách kinh doanh nhiều hơn kỹ thuật.
+}{
+Building on the Phase 1 core platform, the proposed direction for the Graduation
+Thesis is \textit{``Resilient Real-time Session Management''} -- handling short-term
+connectivity interruptions (a few seconds to tens of seconds) between the Client
+Desktop Agent, a Local Gateway, and the Backend Core API, the highest-frequency
+scenario in real-world gaming-center operations.
+
+Core technical content: (1) Controlled WebSocket reconnection to avoid overloading the
+server with repeated connect/disconnect cycles; (2) Bounded retry with backoff for
+timed-out requests; (3) Idempotency for balance/time-deduction transactions to prevent
+double-charging on retry; (4) Temporary client-/local-gateway-side buffering to avoid
+data loss during short interruptions.
+
+Theoretical extension with a reduced implementation: a local-first write mechanism at
+the Local Gateway for prolonged outages ($>$30s, e.g., a Cloud backend failure),
+synchronized via transaction logs with last-write-wins; Event Sourcing/CRDT are
+discussed only at the theoretical level and not fully implemented. A full branch-wide
+WAN outage is handled minimally (logging the loss/recovery timestamps only), since it
+is primarily a business-policy decision rather than a technical problem.
+}
+\hline
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{IV. CHỈ SỐ ĐÁNH GIÁ (KPIs)}}{\textbf{IV. KEY PERFORMANCE INDICATORS (KPIs)}}
+\hline
+
+\sectionrow{
+1. Nền tảng vận hành demo đồng thời tối thiểu 2 chi nhánh mô phỏng với dữ liệu độc lập
+theo branch\_id.
+
+2. Độ trễ cập nhật trạng thái máy qua WebSocket heartbeat (1--3s/lần) dưới 2 giây.
+
+3. Tỷ lệ khớp lệnh VietQR tự động thành công $\geq$ 95\% trên tập giao dịch thử nghiệm.
+
+4. Giảm $\geq$ 50\% thao tác đối soát thủ công nhờ biên bản chốt ca tự động.
+
+5. (Định hướng KLTN) Không mất giao dịch (0\% data loss) khi mô phỏng gián đoạn kết
+nối ngắn hạn $\leq$ 30 giây; cơ chế idempotency đảm bảo 0 trường hợp double-charge
+trong thực nghiệm retry.
+}{
+1. Demo platform runs at least 2 simulated branches concurrently with data isolated by
+branch\_id.
+
+2. Machine-status update latency via WebSocket heartbeat (every 1--3s) under 2 seconds.
+
+3. Automated VietQR transaction-matching success rate $\geq$ 95\% on the test
+transaction set.
+
+4. $\geq$ 50\% reduction in manual reconciliation effort via automated shift-closing
+reports.
+
+5. (Thesis direction) No transaction loss (0\% data loss) when simulating short
+connectivity interruptions $\leq$ 30 seconds; idempotency guarantees 0 double-charge
+cases across retry experiments.
+}
+\hline
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{V. LỘ TRÌNH \& KẾ HOẠCH (ROADMAP)}}{\textbf{V. ROADMAP \& ACTION PLAN}}
+\hline
+
+\sectionrow{
+\begin{itemize}[leftmargin=*, itemsep=2pt, topsep=0pt]
+  \item Tuần 1--2: Phân tích yêu cầu, thiết kế ERD và kiến trúc hệ thống multi-branch.
+  \item Tuần 3--6: Xây dựng Backend Core API và Cloud Admin Web (quản lý chi nhánh,
+  bảng giá, kho F\&B, RBAC).
+  \item Tuần 7--9: Xây dựng Branch POS Web App (sơ đồ máy realtime, VietQR, chốt ca).
+  \item Tuần 10--12: Xây dựng Client Desktop Agent (kiosk mode, tính giờ, Floating
+  HUD, gọi món F\&B).
+  \item Tuần 13--14: Tích hợp end-to-end, kiểm thử reconnect/retry cơ bản cho
+  WebSocket.
+  \item Tuần 15: Demo hệ thống và hoàn thiện báo cáo đồ án.
+\end{itemize}
+}{
+\begin{itemize}[leftmargin=*, itemsep=2pt, topsep=0pt]
+  \item Week 1--2: Requirements analysis; ERD and multi-branch system architecture
+  design.
+  \item Week 3--6: Build the Backend Core API and Cloud Admin Web (branch management,
+  pricing, F\&B inventory, RBAC).
+  \item Week 7--9: Build the Branch POS Web App (real-time machine map, VietQR, shift
+  closing).
+  \item Week 10--12: Build the Client Desktop Agent (kiosk mode, time billing,
+  Floating HUD, F\&B ordering).
+  \item Week 13--14: End-to-end integration; basic WebSocket reconnect/retry testing.
+  \item Week 15: System demo and final project report.
+\end{itemize}
+}
+\hline
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{VI. RỦI RO VÀ GIẢM THIỂU}}{\textbf{VI. RISK AND MITIGATION}}
+\hline
+
+\sectionrow{
+1. Phạm vi nghiệp vụ lớn so với thời lượng đồ án: ưu tiên hoàn thiện nhóm chức năng
+cốt lõi (chi nhánh, ví/tính giờ, POS realtime, xác thực) trước; các chức năng nâng
+cao (Dynamic Pricing, RBAC động, Analytics chi tiết) chỉ triển khai ở mức minh hoạ
+nếu còn thời gian.
+
+2. Chế độ Kiosk trên Desktop Agent (chặn Ctrl+Alt+Del, Task Manager...) đòi hỏi can
+thiệp tầng hệ điều hành, có thể vượt phạm vi đồ án -- cần trao đổi với GVHD để xác
+định mức độ cần thiết.
+
+3. Webhook thanh toán bên thứ ba (SePay/VietQR/MoMo) không ổn định trong môi trường
+sandbox: giảm thiểu bằng cơ chế xử lý idempotent và retry có giới hạn khi tích hợp.
+
+4. Mô hình dữ liệu đa chi nhánh phức tạp, dễ phát sinh race condition khi nhiều giao
+dịch đồng thời: thiết kế cơ chế khoá (locking) và kiểm thử tải sớm trong giai đoạn
+phát triển.
+}{
+1. Business scope is large relative to project duration: prioritize completing core
+functionality (branch management, wallet/time billing, real-time POS,
+authentication) first; advanced features (dynamic pricing, dynamic RBAC, detailed
+analytics) will only be implemented at a demonstrative level if time permits.
+
+2. Kiosk mode on the Desktop Agent (blocking Ctrl+Alt+Del, Task Manager, etc.)
+requires OS-level intervention and may exceed the project scope -- to be discussed
+with the supervisor to determine the necessary level of implementation.
+
+3. Third-party payment webhooks (SePay/VietQR/MoMo) may be unstable in a sandbox
+environment: mitigated with idempotent handling and bounded retry during
+integration testing.
+
+4. The multi-branch data model is complex and prone to race conditions under
+concurrent transactions: mitigated by designing locking mechanisms and performing
+load testing early in development.
+}
+\hline
+
+% ---------------------------------------------------------
+\sectionrow{\textbf{VII. TÀI LIỆU THAM KHẢO}}{\textbf{VII. REFERENCES}}
+\hline
+
+\sectionrow{
+[1] SENET (Enestech / Envyplay). Pricing. \url{https://www.g2.com/products/senet/pricing}
+
+[2] ggCircuit. ggLeap overview. \url{https://www.internetcafesoftware.com/blog/ggleap.php}
+
+[3] Smartlaunch. Internet cafe management software (hybrid cloud/on-premise), tổng
+hợp qua các nền tảng đánh giá phần mềm (Capterra, SoftwareAdvice, GetApp).
+
+[4] SePay. VietQR là gì? Ứng dụng của VietQR trong thanh toán.
+\url{https://sepay.vn/blog/vietqr-la-gi-ung-dung-cua-vietqr-trong-thanh-toan/}
+
+[5] Avassa. Is cloud-first POS enough to guarantee 100\% business availability?
+\url{https://avassa.io/articles/is-cloud-first-pos-enough-to-guarantee-100-business-availability/}
+
+[6] Posaic. Offline POS system. \url{https://posaic.com/blog/offline-pos-system}
+}{
+[1] SENET (Enestech / Envyplay). Pricing. \url{https://www.g2.com/products/senet/pricing}
+
+[2] ggCircuit. ggLeap overview. \url{https://www.internetcafesoftware.com/blog/ggleap.php}
+
+[3] Smartlaunch. Internet cafe management software (hybrid cloud/on-premise), compiled
+from software review platforms (Capterra, SoftwareAdvice, GetApp).
+
+[4] SePay. What is VietQR? Applications of VietQR in payments.
+\url{https://sepay.vn/blog/vietqr-la-gi-ung-dung-cua-vietqr-trong-thanh-toan/}
+
+[5] Avassa. Is cloud-first POS enough to guarantee 100\% business availability?
+\url{https://avassa.io/articles/is-cloud-first-pos-enough-to-guarantee-100-business-availability/}
+
+[6] Posaic. Offline POS system. \url{https://posaic.com/blog/offline-pos-system}
+}
+
+\end{longtable}
+
+\end{document}

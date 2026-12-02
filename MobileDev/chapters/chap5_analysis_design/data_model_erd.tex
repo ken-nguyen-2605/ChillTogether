@@ -1,0 +1,23 @@
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[font=\scriptsize,x=1cm,
+ entity/.style={draw,rounded corners,align=left,text width=2.25cm,minimum height=0.85cm,inner sep=3pt}]
+\node[entity] (u) at (0,0) {\textbf{USERS}\\id PK, email};
+\node[entity] (g) at (4,0) {\textbf{CHAT\_GROUPS}\\id PK, name};
+\node[entity] (m) at (8,0) {\textbf{MEDIA\_ITEMS}\\id PK, type, title};
+\node[entity] (r) at (12,0) {\textbf{ACTIVE\_ROOMS}\\group\_id PK/FK, media FK};
+\node[entity] (gm) at (2,-2) {\textbf{GROUP\_MEMBERS}\\group\_id PK/FK, user\_id PK/FK, role};
+\node[entity] (msg) at (6,-2) {\textbf{MESSAGES}\\id PK, group\_id FK, sender\_id FK};
+\node[entity] (q) at (10,-2) {\textbf{QUEUE\_ITEMS}\\id PK, group\_id FK, media\_id FK};
+\draw (u)--node[midway,left]{1:N}(gm);
+\draw (g)--node[midway,right]{1:N}(gm);
+\draw (u.south east)--node[midway,above,sloped]{1:N}(msg.north west);
+\draw (g.south)--node[midway,above,sloped]{1:N}(msg.north east);
+\draw (g.north)--(4,0.75)--node[above]{1:N}(12,0.75)--(r.north);
+\draw (m.south)--node[midway,above,sloped]{1:N}(q.north);
+\draw (g.south east)--node[midway,above,sloped]{1:N}(q.north west);
+\draw (m)--node[midway,above]{1:N}(r);
+\end{tikzpicture}
+\caption{ChillTogether conceptual ERD with primary and foreign keys}
+\label{fig:erd}
+\end{figure}
