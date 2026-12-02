@@ -1,0 +1,116 @@
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+
+\usepackage[a4paper,left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}
+\onehalfspacing
+
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{titlesec}
+\usepackage{longtable}
+\usepackage{indentfirst}
+\usepackage{adjustbox}
+\usepackage{svg}
+\usepackage{lscape}
+\svgsetup{inkscapelatex=false}
+
+\usepackage{tabularx, booktabs, float}
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+
+
+\usepackage{enumitem}
+\setlist[itemize]{topsep=2pt, itemsep=2pt, parsep=0pt}
+\setlist[enumerate]{topsep=2pt, itemsep=2pt, parsep=0pt}
+
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc, backgrounds}
+\definecolor{primaryblue}{RGB}{20,60,110}
+\definecolor{procfill}{RGB}{219,234,254}
+\definecolor{storefill}{RGB}{254,249,195}
+\definecolor{entfill}{RGB}{229,231,235}
+
+\usepackage[numbers,sort&compress]{natbib}
+\bibliographystyle{ieeetr}
+\input{bpmn_styles}
+
+\usepackage[edges]{forest}
+%   \usepackage{xcolor}
+\usetikzlibrary{positioning, arrows.meta, fit, calc}
+
+
+% ---------- Header / footer ----------
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+
+\pagestyle{fancy}
+\setlength{\headheight}{14.5pt}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0.4pt}
+\fancyhead[L]{\small Mobile Development Course Project}
+\fancyhead[R]{\small \thepage/\pageref{LastPage}}
+
+% The report class switches chapter opening pages to the "plain" style;
+% redefine it so those pages keep the same header.
+\fancypagestyle{plain}{
+    \fancyhf{}
+    \renewcommand{\headrulewidth}{0.4pt}
+    \fancyhead[L]{\small Mobile Development Course Project}
+    \fancyhead[R]{\small \thepage/\pageref{LastPage}}
+}
+
+% Load hyperref near the end
+\usepackage{hyperref}
+% \hypersetup{colorlinks=true, linkcolor=primaryblue, urlcolor=primaryblue,
+%   citecolor=primaryblue, pdftitle={ChillTogether Mobile Application}}
+
+\hypersetup{urlcolor=blue,linkcolor=black,citecolor=black,colorlinks=true} 
+\graphicspath{{figures/}}
+
+\setlength{\headheight}{40pt}
+\pagestyle{fancy}
+\fancyhead{} % clear all header fields
+\fancyhead[L]{
+ \begin{tabular}{rl}
+    \begin{picture}(25,15)(0,0)
+    \put(0,-8){\includegraphics[width=10mm, height=10mm]{hcmut.png}}
+    %\put(0,-8){\epsfig{width=10mm,figure=hcmut.eps}}
+   \end{picture}&
+	\begin{tabular}{l}
+		\textbf{\bf \ttfamily Ho Chi Minh City University of Technology}\\
+		\textbf{\bf \ttfamily Faculty of Computer Science and Engineering}
+	\end{tabular} 	
+ \end{tabular}
+}
+\fancyhead[R]{
+	\begin{tabular}{l}
+		\tiny \bf \\
+		\tiny \bf 
+	\end{tabular}  }
+\fancyfoot{} % clear all footer fields
+\fancyfoot[L]{\scriptsize \ttfamily Mobile Development Course Project - Academic year 2026 - 2027}
+\fancyfoot[R]{\scriptsize \ttfamily Page {\thepage}/\pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\footrulewidth}{0.3pt}
+
+% Small, ragged columns for ID and user story / related FR
+\newcolumntype{I}{>{\raggedright\arraybackslash\small}p{1.35cm}}
+\newcolumntype{U}{>{\raggedright\arraybackslash\small}p{2.3cm}}
+% One-letter attribute columns (P / F / T)
+\newcolumntype{A}{>{\centering\arraybackslash\small}p{0.4cm}}
+% Description column takes all remaining width, so the table always fits \linewidth
+\newcolumntype{D}{>{\raggedright\arraybackslash}p{\dimexpr\linewidth-4.85cm-10\tabcolsep\relax}}
+% Header row shared by every requirement table; #1 = "User story" or "Related FR"
+\newcommand{\reqhead}[1]{\toprule
+  \textbf{ID} & \textbf{Description} & \textbf{#1} & \textbf{P} & \textbf{F} & \textbf{T} \\
+  \midrule}
+% Sub-group separator inside a table
+\newcommand{\reqgroup}[1]{\midrule\multicolumn{6}{@{}l}{\emph{#1}}\\\midrule}

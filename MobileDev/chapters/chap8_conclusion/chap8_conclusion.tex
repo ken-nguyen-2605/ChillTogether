@@ -1,0 +1,18 @@
+\chapter{Conclusion}
+\label{chap:conclusion}
+This report reframes the project as ChillTogether, a mobile-first application combining
+persistent group chat with synchronized music and video. It defines user needs,
+preliminary elicitation evidence, use cases, testable criteria, MoSCoW priorities,
+mobile constraints, system and app architecture, data/API design, UI flows, accessibility,
+traceability, and an implementation/evaluation plan.
+
+The central technical challenge is coordinating independently buffering mobile clients.
+The design proposes timestamped authoritative room state, WSS events, bounded local
+caches, and explicit recovery and drift correction. These are design choices and
+acceptance targets; implementation and measurement are still required.
+
+\section{Limitations and Future Work}
+The framework, media-rights/provider model, queue concurrency rules, room-scale targets,
+moderation policy, and evaluation protocol remain open. Resolve these, implement the
+vertical slices, test on mobile networks, conduct usability studies, and assess privacy,
+licensing, and operational cost before production deployment.

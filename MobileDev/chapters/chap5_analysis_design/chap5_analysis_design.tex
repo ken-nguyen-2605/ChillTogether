@@ -1,0 +1,142 @@
+\chapter{Data and API Design}
+\label{chap:data-api}
+
+\section{Conceptual and Logical Data Models}
+Figure~\ref{fig:erd} shows the core relationships. The data model incorporates the
+proposal entities and adds QUEUE\_ITEMS because shared queue behavior is a Must-have
+feature.
+\input{chapters/chap5_analysis_design/data_model_erd}
+\begin{longtable}{@{}p{2.1cm}p{6.1cm}p{4.9cm}@{}}
+\caption{Logical entity definitions}\label{tab:entities}\\
+\toprule
+\textbf{Entity} & \textbf{Attributes} & \textbf{Relationships} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Entity} & \textbf{Attributes} & \textbf{Relationships} \\
+\midrule
+\endhead
+USERS & id UUID (PK), username, email, avatar\_url, created\_at & One-to-many with messages; many-to-many with groups through GROUP\_MEMBERS. \\
+CHAT\_GROUPS & id UUID (PK), name, avatar\_url, created\_at & One-to-many with memberships, messages, active room, queue. \\
+GROUP\_MEMBERS & group\_id (PK/FK), user\_id (PK/FK), role, joined\_at & Resolves user/group many-to-many; role ADMIN or MEMBER. \\
+MESSAGES & id UUID (PK), group\_id (FK), sender\_id (FK), content, msg\_type, created\_at & Belongs to one group and sender; type TEXT, SYSTEM, or REACTION. \\
+MEDIA\_ITEMS & id UUID (PK), title, type, stream\_url, duration\_ms, thumbnail\_url & Referenced by active room and queue items; type AUDIO or VIDEO. \\
+ACTIVE\_ROOMS & group\_id (PK/FK), host\_user\_id (FK), current\_media\_id (FK), session\_type, is\_playing, playback\_pos\_ms, updated\_at & At most one active room per group; ephemeral live state in Redis. \\
+QUEUE\_ITEMS & id UUID (PK), group\_id (FK), media\_id (FK), requester\_id (FK), position, created\_at & Ordered items for a room; define concurrency/version rule before implementation. \\
+\bottomrule
+\end{longtable}
+
+\section{Local Storage Strategy}
+Use SQLite via Room (native Android) or Drift (Flutter) for structured offline data.
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{3cm}p{7cm}X@{}}
+\toprule
+\textbf{Local table/store} & \textbf{Fields and indexes} & \textbf{Retention/policy} \\
+\midrule
+cached\_groups & group\_id, name, avatar, last\_synced\_at & Keep groups the user can access. \\
+messages & message\_id, group\_id, sender, content, type, created\_at, sync\_status; index (group\_id, created\_at) & Keep latest 100 per group; sync pending outbound messages idempotently. \\
+playlists/history & playlist\_id, user\_id, media\_ids, updated\_at & Available offline; mark stale until refreshed. \\
+media\_cache\_metadata & media\_id, segment, size, last\_used, license\_expiry & SimpleCache LRU, maximum 500 MB; honor provider rights/expiry. \\
+secure key-value & access\_token, refresh\_token, preferences & Hardware-backed Keystore/Keychain; never ordinary preferences. \\
+\bottomrule
+\end{tabularx}
+\caption{Proposed on-device storage schema and policy}
+\label{tab:local-storage}
+\end{table}
+
+\section{API Contract Specifications}
+All REST endpoints require TLS. Authenticated endpoints require a bearer access token;
+server-side authorization checks group membership and session role. These contracts
+combine proposal endpoints with minimal supporting routes needed for the specified
+features.
+\begin{table}[H]
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}p{2.3cm}p{3.4cm}X X p{2cm}@{}}
+\toprule
+\textbf{Method/path} & \textbf{Purpose} & \textbf{Request JSON fields} & \textbf{Success JSON fields} & \textbf{Status/errors} \\
+\midrule
+POST /api/v1/groups/\{id\}/session/start & Create Music/Watch Party session & media\_id, session\_type, initial\_position\_ms, permission\_mode & session\_id, current\_media, sync\_state, queue & 200; 400, 401, 403, 409 \\
+POST /api/v1/auth/token & Issue/refresh JWT & grant\_type, email/password or refresh\_token & access\_token, refresh\_token, expires\_in, user & 200; 400, 401 \\
+GET /api/v1/media?query=... & Search authorized catalog & query, type, page, page\_size & items[id,title,type,duration,thumbnail], next\_page & 200; 400, 401 \\
+POST /api/v1/groups/\{id\}/messages & Persist a chat message & client\_message\_id, content, msg\_type & message[id,group\_id,sender\_id,content,created\_at] & 201; 400, 401, 403 \\
+WSS session:control\_action & Change room playback & group\_id, action, target\_position\_ms, client\_sent\_at\_ms & session:state\_updated with server timestamp and new state & ACK; AUTH\_ERROR, FORBIDDEN, INVALID\_ACTION \\
+\bottomrule
+\end{tabularx}
+\caption{Endpoint and event contracts}
+\label{tab:api-contract}
+\end{table}
+
+\subsection{Session-start request/response example}
+\begin{verbatim}
+POST /api/v1/groups/{groupId}/session/start
+Request:
+{
+  "media_id": "m_987654321",
+  "session_type": "WATCH_PARTY",
+  "initial_position_ms": 0,
+  "permission_mode": "HOST_ONLY"
+}
+Response (200 OK):
+{
+  "session_id": "sess_102938",
+  "current_media": {"id": "m_987654321", "title": "Lo-fi mix",
+                     "hls_url": "https://cdn.chilltogether.app/hls/m_987654321/master.m3u8"},
+  "sync_state": {"is_playing": true, "playback_position_ms": 0,
+                  "server_timestamp_ms": 1793884950000},
+  "queue": []
+}
+\end{verbatim}
+
+\subsection{Realtime event and standardized errors}
+The server broadcasts \texttt{session:state\_updated} with \texttt{group\_id},
+\texttt{triggered\_by}, \texttt{action}, \texttt{is\_playing},
+\texttt{playback\_position\_ms}, and \texttt{server\_timestamp\_ms}. Use the same
+error envelope for REST and WebSocket failures; HTTP status/event code remains the
+transport-level status.
+\begin{verbatim}
+{
+  "error": {
+    "code": "NOT_GROUP_MEMBER",
+    "message": "You do not have access to this group.",
+    "request_id": "req_81ac"
+  }
+}
+\end{verbatim}
+Session-start errors: 400 INVALID\_MEDIA\_ID, 401 TOKEN\_EXPIRED, 403
+NOT\_GROUP\_MEMBER, and 409 SESSION\_ALREADY\_ACTIVE. Validate payload size, enum
+values, and positions; version events and deduplicate client\_message\_id for retry safety.
+
+\subsection{Search and message payload examples}
+\begin{verbatim}
+GET /api/v1/media?query=lofi&type=AUDIO&page=1
+200 OK:
+{"items":[{"id":"m_987654321","title":"Lo-fi mix",
+  "type":"AUDIO","duration_ms":180000,"thumbnail_url":"..."}],
+ "next_page":null}
+
+POST /api/v1/groups/grp_556677/messages
+Request:
+{"client_message_id":"cm_007","content":"hello","msg_type":"TEXT"}
+201 Created:
+{"id":"msg_008","group_id":"grp_556677","sender_id":"usr_001",
+ "content":"hello","msg_type":"TEXT","created_at":"2026-11-05T15:00:00Z"}
+
+WSS emit session:control_action:
+{"group_id":"grp_556677","action":"SEEK",
+ "target_position_ms":124500,"client_sent_at_ms":1793884950100}
+WSS broadcast session:state_updated:
+{"group_id":"grp_556677","triggered_by":"usr_001","action":"SEEK",
+ "is_playing":true,"playback_position_ms":124500,
+ "server_timestamp_ms":1793884950145}
+\end{verbatim}
+
+\subsection{Authentication payload example}
+\begin{verbatim}
+POST /api/v1/auth/token
+Request:
+{"grant_type":"password","email":"user@example.com","password":"..."}
+Response (200 OK):
+{"access_token":"...","refresh_token":"...","expires_in":3600,
+ "user":{"id":"usr_001","username":"user"}}
+\end{verbatim}

@@ -1,0 +1,50 @@
+\chapter{Traceability Matrix and Document Governance}
+\label{chap:traceability-governance}
+
+\section{End-to-End Requirements Traceability Matrix}
+The screen IDs refer to Chapter 6 mockups and flows; components and contracts refer to
+Chapters 4--5. Appendix A lists verification cases.
+\begin{longtable}{@{}p{1.45cm}p{2.9cm}p{1.35cm}p{3.1cm}p{4.8cm}@{}}
+\caption{Requirements traceability matrix (RTM)}\label{tab:rtm}\\
+\toprule
+\textbf{Req/story ID} & \textbf{Requirement} & \textbf{Use case} & \textbf{Screen/mockup} & \textbf{Architecture/API component} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Req/story ID} & \textbf{Requirement} & \textbf{Use case} & \textbf{Screen/mockup} & \textbf{Architecture/API component} \\
+\midrule
+\endhead
+FR-01 & Account/profile & UC01 & Sign-in, Profile & Auth API, JWT, secure token store \\
+FR-02 & Search and personal HLS playback & UC02 & UI-01, Search, Personal Player & Media API, MediaRepository, HLS CDN/player \\
+FR-03 / US4 & Realtime chat and cached history & UC03 & UI-02, UI-03 & Message REST/WSS, ChatViewModel, SQLite \\
+FR-04 / US1 & Group music and shared queue & UC04 & UI-02 & Session API, SyncPlaybackUseCase, Redis/WSS \\
+FR-05 / US2 & Watch Party sync and reactions & UC05 & UI-04--06 & Session API, clock-offset helper, player/WSS \\
+FR-06 & Admin monitoring/moderation & UC06 & Admin console (MVP out of scope) & Admin service, audit log, service metrics \\
+US3 & Background audio and PiP & UC02/05 & Mini-player, PiP & Platform media service/session, PiP adapter \\
+NFR-P01 & Screen transition target & UC01--05 & All primary screens & Local navigation/state rendering \\
+NFR-P02 & REST response budget & UC01/02/04 & Sign-in, Search, session start & API Gateway, Auth, media/session endpoints \\
+NFR-P03 & Realtime event latency & UC03--05 & UI-02, UI-04--06 & SocketManager, Socket.IO/WSS \\
+NFR-P04 & First-frame target & UC02/05 & Personal Player, UI-04--06 & HLS player, signed URL, CDN \\
+NFR-P05 & Drift and seek bounds & UC04/05 & UI-04--06 sync indicator & SyncPlaybackUseCase, server timestamp, player adapter \\
+NFR-P06 & Crash-free session target & UC01--06 & All screens & Client error reporting and release pipeline \\
+NFR-O01/O02 & Offline cache and reconnect & UC03--05 & UI-07, UI-09 & SQLite, reconnection manager, room snapshot \\
+NFR-S01/S02 & Security/privacy/permissions & UC01--06 & Sign-in and permission prompts & TLS/WSS, token vault, authorization/audit \\
+NFR-D01/D02 & OS and resource budgets & UC01--05 & Responsive screens & Flutter/native adapters, media service \\
+\bottomrule
+\end{longtable}
+
+\section{Appendix and AI Usage Declaration}
+\subsection{Document governance}
+Version 1.0, prepared 5 November 2026. Source material: the mobile development proposal
+and \texttt{mobile\_app\_project\_specification\_rubric.md}. Proposal figures and
+technical values are labeled as reported targets; added performance/resource budgets
+are provisional. No interview notes, raw survey data, Figma link, implemented app, or
+benchmark results were supplied. Before submission, replace cover placeholders, verify
+product claims and technical choices, and review all added targets with the team.
+
+\subsection{AI usage declaration}
+OpenAI ChatGPT assisted with reorganizing and drafting report text, tables, diagrams,
+and static LaTeX mockups based on the supplied proposal and rubric. It did not provide
+empirical research, interview quotes, competitor measurements, implementation results,
+or benchmark evidence. The project team must verify claims and sources, edit the draft,
+and ensure the final use follows course policy.

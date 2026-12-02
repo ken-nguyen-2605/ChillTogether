@@ -34,8 +34,7 @@ mobile/ios/build/
 *.zip
 MobileDev.zip
 
-# LaTeX Specification & Local Diagrams (kept local, excluded from repository)
-MobileDev/
+# Local Diagrams (kept local, excluded from repository)
 MobileDev.drawio
 
 # LaTeX Build Artifacts

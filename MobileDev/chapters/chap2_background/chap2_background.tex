@@ -1,0 +1,479 @@
+\chapter{Requirements Specification \& Prioritization}
+
+This chapter establishes the functional scope and system boundaries for \textbf{ChillTogether}, a mobile social entertainment application enabling synchronized music streaming, collaborative YouTube co-watching, and real-time messaging within an integrated interface. Following account registration (with email verification code) or sign-in (via Email/Password or Google OAuth), ChillTogether provides a \textbf{unified media discovery and media-first room workflow}: searching for content presents a prominent \textbf{Top Result Hero Card} (the primary match) alongside two horizontally scrollable carousels (shelves) for \textbf{Songs} and \textbf{YouTube Videos}. Playing any media item immediately starts playback, automatically provisions a synchronized room, and generates a shareable invite code for others to join from the home screen. Throughout this specification, the term \textbf{Media} refers to functionality shared across both Songs and YouTube Videos, whereas media-specific behaviors (such as landscape YouTube chat handling on compact mobile screens) are explicitly scoped to their respective type.
+This chapter establishes the functional scope and system boundaries for \textbf{ChillTogether}, a mobile social entertainment application enabling synchronized music streaming, collaborative YouTube co-watching, and real-time messaging within an integrated interface. Following account registration (with email verification code) or sign-in (via Email/Password or Google OAuth), ChillTogether provides a \textbf{unified media discovery and media-first room workflow}: searching for content presents a prominent \textbf{Top Result Hero Card} (the primary match) alongside two horizontally scrollable carousels (shelves) for \textbf{Songs} and \textbf{YouTube Videos}. Playing any media item immediately starts playback, automatically provisions a synchronized room, and generates a shareable invite code for others to join from the home screen. Throughout this specification, the term \textbf{Media} refers to functionality shared across both Songs and YouTube Videos, whereas media-specific behaviors (such as landscape YouTube chat handling on compact mobile screens) are explicitly scoped to their respective type.
+
+% ==============================================================================
+% 2.1 USER STORIES
+% ==============================================================================
+\section{User Stories}
+
+Core user needs are captured in the standard Connextra format (\textit{As a $\ldots$ I want to $\ldots$ So that $\ldots$}) and mapped directly to the functional requirements and system use cases.
+
+{\small
+\begin{longtable}{l p{\dimexpr\textwidth-4.8cm-6\tabcolsep\relax} l}
+\caption{Core User Stories and Requirement Traceability} \label{tab:user_stories} \\
+\hline
+\textbf{Story ID} & \textbf{User Story} & \textbf{Mapped FR / UC} \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{Story ID} & \textbf{User Story} & \textbf{Mapped FR / UC} \\
+\hline
+\endhead
+\hline
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+\textbf{US-01} & 
+\textbf{As a} new or returning user, \newline 
+\textbf{I want to} sign up using an email verification code or log in via Email/Password or Google OAuth, \newline 
+\textbf{So that} my account is verified and secure before accessing the app. & 
+FR-01 \newline UC-01, UC-02 \\
+\hline
+\textbf{US-02} & 
+\textbf{As a} logged-in user, \newline 
+\textbf{I want to} browse a Top Result card and horizontal Songs/YouTube carousels where playing any item automatically initiates a room and generates an invite code for friends to join from the Home screen, \newline 
+\textbf{So that} we can start listening or watching together immediately. & 
+FR-02, FR-03 \newline UC-03--UC-05 \\
+\hline
+\textbf{US-03} & 
+\textbf{As a} room participant, \newline 
+\textbf{I want to} sync play/pause state across media and add or reorder songs in the Music queue, \newline 
+\textbf{So that} everyone stays in sync and collaborates on upcoming songs. & 
+FR-04, FR-05 \newline UC-06--UC-08 \\
+\hline
+\textbf{US-04} & 
+\textbf{As a} room participant, \newline 
+\textbf{I want to} chat in real time while media plays and switch the room type between Music and YouTube at any time, \newline 
+\textbf{So that} our group can seamlessly talk and transition between listening to songs and watching videos. & 
+FR-06, FR-07 \newline UC-09, UC-10 \\
+\hline
+\textbf{US-05} & 
+\textbf{As a} YouTube viewer on a mobile phone (such as an iPhone), \newline 
+\textbf{I want to} configure whether tapping Chat in landscape mode hides the video horizontally or rotates back to portrait mode with the keyboard open, \newline 
+\textbf{So that} I can comfortably type messages despite limited screen height. & 
+FR-08 \newline UC-11 \\
+\end{longtable}
+}
+
+% ==============================================================================
+% 2.2 FEATURE PRIORITIZATION
+% ==============================================================================
+\section{Feature Prioritization (MoSCoW \& Impact-Effort)}
+
+Requirements are categorized using the MoSCoW framework and evaluated across an Impact-Effort model to balance engineering complexity and user value. The initial release baseline (MVP) encompasses 100\% of the Must-Have tier and the designated Should-Have features.
+
+\subsection{MoSCoW Breakdown \& Scope Boundary}
+The prioritized functional breakdown separates essential core interactions from secondary enhancements.
+
+{\small
+\begin{longtable}{l l p{\dimexpr\textwidth-3.8cm-6\tabcolsep\relax}}
+\caption{MoSCoW Feature Categorization} \label{tab:moscow_matrix} \\
+\hline
+\textbf{Priority} & \textbf{Req ID} & \textbf{Feature Description} \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{Priority} & \textbf{Req ID} & \textbf{Feature Description} \\
+\hline
+\endhead
+\hline
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+\textbf{Must-Have} 
+ & FR-01 & User Sign-Up \& Login: Email registration with OTP verification code sent via email, plus sign-in via Email/Password and Google OAuth 2.0. \\
+ & FR-02 & Unified Media Search, Browse \& Auto-Room Play (Common Media): Search displaying a Top Result Hero Card and horizontal Songs \& YouTube carousels; playing any media automatically creates a room. \\
+ & FR-03 & Invite Code Sharing, Home-Screen Join \& Room Persistence: Generating a unique room invite code/link for joining from the Home screen; the room remains open as long as at least one participant stays connected. \\
+ & FR-04 & Synchronized Media Playback State (Common Media): Real-time play, pause, and seek synchronization ($\le 500\text{ ms}$ drift) for both Songs and YouTube videos. \\
+ & FR-05 & Collaborative Song Queue — Add \& Reorder (Music-Specific): Adding new songs to the shared queue and drag-and-drop reordering synced across all room members (YouTube videos have no queue and play directly upon selection). \\
+ & FR-06 & Real-Time Chat While Playing Media (Common Media): Bi-directional group messaging below a docked top player (compact top-bar for music; fixed 16:9 top player for YouTube in portrait). \\
+\hline
+\textbf{Should-Have} 
+ & FR-07 & In-Session Room Mode Switcher (Music $\leftrightarrow$ YouTube): Seamless switching of the active room type between Music Listening and YouTube Watching, automatically clearing the previous mode's active playback/song queue while keeping participants connected. \\
+ & FR-08 & Configurable YouTube Landscape Chat Mode (YouTube-Specific): User preference for tapping Chat while watching YouTube in landscape on compact mobile screens—either (A) stay in landscape with chat overlay hiding the video, or (B) auto-rotate to portrait split-view with keyboard open so the small YouTube video remains visible above the chat. \\
+\hline
+\textbf{Could-Have} 
+ & FR-09 & Ephemeral Floating Reactions: Haptic-enabled floating heart/laugh emoji bursts over media streams. \\
+ & FR-10 & Dynamic Room Themes: Customizable dark, light, and pastel themes for rooms. \\
+\hline
+\textbf{Won't-Have} 
+ & FR-11 & AI Media Recommendation Engine: Sentiment-based song and video suggestions. \\
+ & FR-12 & Dedicated Desktop / Smart TV Companion Application. \\
+\end{longtable}
+}
+
+\subsection{Impact vs. Effort Analysis}
+To establish an optimal implementation sequence, candidate features are evaluated across an Impact-Effort matrix. High-impact, low-effort features (Quick Wins) are scheduled first, followed by high-impact, high-effort architectural requirements (Major Projects).
+
+{\small
+\begin{longtable}{p{3.4cm} c c l p{\dimexpr\textwidth-8.0cm-10\tabcolsep\relax}}
+\caption{Impact vs. Effort Matrix and Scope Trade-off Justification} \label{tab:impact_effort} \\
+\hline
+\textbf{Feature Group} & \textbf{Impact} & \textbf{Effort} & \textbf{Quadrant} & \textbf{Strategic Implementation Justification} \\
+\hline
+\endfirsthead
+\multicolumn{5}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{Feature Group} & \textbf{Impact} & \textbf{Effort} & \textbf{Quadrant} & \textbf{Strategic Implementation Justification} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+Sign-Up (Email OTP), Login \& Room Join (FR-01, FR-03) & High & Low & Quick Win & Foundational identity and session lifecycle; email verification and OAuth pair cleanly with room invite codes entered on the Home screen. \\
+Unified Search Carousels \& Auto-Room Play (FR-02) & High & Med & Quick Win / Core & Delivers a unified discovery layout (Top Result Hero Card + horizontal Songs and YouTube carousels) that automatically provisions a room on play. \\
+Common Media Sync, Song Queue \& Chat (FR-04--FR-06) & High & Med & Quick Win / Core & Core shared experience; unifies play/pause sync and live chat across both media types, while providing a collaborative queue specifically for Songs (YouTube plays directly without a queue). \\
+Room Type Switcher \& YouTube Chat Config (FR-07, FR-08) & High & High & Major Project & Solves real mobile viewport constraints (such as iPhone landscape keyboard occlusion) by letting users choose between horizontal chat overlay or auto-rotating to portrait split-view. \\
+Reactions \& Room Themes (FR-09, FR-10) & Low & Low & Fill-in & Non-critical cosmetic additions; scheduled only after all 11 core use cases pass acceptance testing. \\
+AI Engine \& TV App (FR-11, FR-12) & Low & High & Thankless Task & Requires excessive computing and cross-platform infrastructure; excluded from the mobile development lifecycle. \\
+\end{longtable}
+}
+
+% ==============================================================================
+% 2.3 USE CASE MODELING
+% ==============================================================================
+\section{Use Case Modeling}
+
+\subsection{System Actors}
+\begin{itemize}
+    \item \textbf{End User (Parent Primary Actor):} A general user of the platform who registers or logs in, controls media playback, manages the song queue, participates in live room chat, switches room modes, and shares room invite codes.
+    \item \textbf{Room Host (Specialized Primary Actor):} A specialized user role (inheriting from \textit{End User}) who initiates a new session by searching, browsing, and playing media, which automatically provisions a synchronized room.
+    \item \textbf{Room Participant (Specialized Primary Actor):} A specialized user role (inheriting from \textit{End User}) who joins an existing room session from the Home screen using a shared invite code.
+    \item \textbf{OAuth Identity Provider (External Secondary Actor):} Third-party identity service (Google OAuth 2.0) that authenticates users signing in with their Google account.
+    \item \textbf{YouTube API (External Secondary Actor):} Third-party video platform providing video search metadata and embedded video streaming.
+    \item \textbf{Music API (External Secondary Actor):} External audio streaming service providing song catalog search results and audio playback streams.
+\end{itemize}
+
+\subsection{System Use Case Diagram}
+Figure~\ref{fig:use_case_diagram} illustrates the ChillTogether application boundary, primary and secondary actors, and system use cases.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{ChillTogertherUsecase.png}
+\caption{System Use Case Diagram for ChillTogether Application}
+\label{fig:use_case_diagram}
+\end{figure}
+
+\subsection{Use Case Catalog \& Detailed Specifications}
+Table~\ref{tab:uc_catalog} summarizes all 11 use cases (including the 2 specialized login sub-use cases) from Figure~\ref{fig:use_case_diagram}, followed by a dedicated specification table for each individual use case.
+
+{\small
+\begin{longtable}{l p{4.6cm} l p{\dimexpr\textwidth-9.2cm-8\tabcolsep\relax}}
+\caption{System Use Case Catalog Mapped to Use Case Diagram} \label{tab:uc_catalog} \\
+\hline
+\textbf{ID} & \textbf{Use Case Name (Diagram)} & \textbf{Primary Actor} & \textbf{Relationship / Scope Summary} \\
+\hline
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{ID} & \textbf{Use Case Name (Diagram)} & \textbf{Primary Actor} & \textbf{Relationship / Scope Summary} \\
+\hline
+\endhead
+\hline
+\multicolumn{4}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+UC-01 & Sign Up & End User & Account registration with email OTP verification. \\
+UC-02 & Log In & End User & Specialized into \textit{Email/Password Login} \& \textit{Google OAuth Login}. \\
+UC-03 & Browse \& Initiate Room & Room Host & Searches/browses media and plays to initiate a room. \\
+UC-04 & Share Invite Code & End User & Copies/shares the room invite code. \\
+UC-05 & Join Room via Invite Code & Room Participant & Joins room from Home screen; includes \textit{UC-06}. \\
+UC-06 & Sync Play State (Play / Pause / Seek) & End User & Common media timestamp sync ($\le 500\text{ ms}$ drift). \\
+UC-07 & Add New Song To Queue & End User & Appends song to shared queue (Music mode only). \\
+UC-08 & Re-order Songs in Queue & End User & Drag-and-drop song queue reordering (Music only). \\
+UC-09 & Chat While Playing Media & End User & Real-time group text chat alongside active player. \\
+UC-10 & Change Room Type (Music $\leftrightarrow$ YouTube) & End User & Switches room mode and clears previous media space. \\
+UC-11 & Configure Default Chat Option YouTube & End User & Extends \textit{UC-09} when watching YouTube in landscape. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-01: SIGN UP
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-01 — Sign Up} \label{tab:uc01_signup} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-01: Sign Up} \\
+\textbf{Primary Actor} & End User \\
+\textbf{Preconditions} & User is not logged in and holds a valid email address. \\
+\textbf{Postconditions} & Account is verified and activated in the database. \\
+\textbf{Main Flow} 
+ & 1. End User opens the Sign Up screen and submits their email and password. \\
+ & 2. System sends a 6-digit verification code (OTP) to the provided email. \\
+ & 3. End User enters the 6-digit OTP code; system validates the code and activates the account. \\
+\textbf{Exceptions} 
+ & \textbf{E1. Invalid/Expired OTP:} System shows an inline error and allows resending a new code. \\
+\textbf{Acceptance} 
+ & \textbf{Given} a new user submits their email, \textbf{When} they enter the valid 6-digit OTP code, \textbf{Then} their account is verified within $< 1.5\text{ s}$. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-02: LOG IN
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-02 — Log In} \label{tab:uc02_login} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-02: Log In} (Specializations: \textit{Email/Password Login}, \textit{Google OAuth Login}) \\
+\textbf{Actors} & \textbf{Primary:} End User \quad | \quad \textbf{Secondary:} OAuth Identity Provider (Google OAuth only) \\
+\textbf{Preconditions} & User is unauthenticated on the Login screen. \\
+\textbf{Postconditions} & User receives an active session token and lands on the Home screen. \\
+\textbf{Main Flow} 
+ & 1. End User enters their registered email and password and taps \texttt{Log In}. \\
+ & 2. System validates the credentials internally. \\
+ & 3. System issues a session token and navigates to the Home screen. \\
+\textbf{Alternative Flow} 
+ & \textbf{1a. Google OAuth Login:} End User selects Google sign-in; system verifies identity via the external \textit{OAuth Identity Provider} without requiring prior manual sign-up, then proceeds to Step 3. \\
+\textbf{Exceptions} 
+ & \textbf{E1. Authentication Failed:} System displays \texttt{"Invalid credentials or OAuth cancelled"}. \\
+\textbf{Acceptance} 
+ & \textbf{Given} a user on the Login screen, \textbf{When} they submit valid Email/Password credentials or complete Google OAuth, \textbf{Then} they are directed to the Home screen within $< 1.5\text{ s}$. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-03: BROWSE & INITIATE ROOM
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-03 — Browse \& Initiate Room} \label{tab:uc03_browse_initiate} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-03: Browse \& Initiate Room} \\
+\textbf{Actors} & \textbf{Primary:} Room Host \quad | \quad \textbf{Secondary:} YouTube API, Music API \\
+\textbf{Preconditions} & User has logged in and is on the Home screen. \\
+\textbf{Postconditions} & Selected Song or YouTube video starts playing; a new room with an invite code is automatically created. \\
+\textbf{Main Flow} 
+ & 1. Room Host enters a keyword in the search bar on the Home screen. \\
+ & 2. System queries the \textit{Music API} and \textit{YouTube API} and renders a large \textbf{Top Result Hero Card} (first match) above two horizontally scrollable panels: a \textbf{Songs Carousel} and a \textbf{YouTube Videos Carousel}. \\
+ & 3. Room Host scrolls left/right to browse and taps a Song or YouTube video to play. \\
+ & 4. System immediately begins playback, automatically provisions a synchronized room (in Music or YouTube mode accordingly), and generates a unique invite code. \\
+\textbf{Acceptance} 
+ & \textbf{Given} a logged-in user searches a keyword, \textbf{When} they tap play on the Top Result card or any item in the Songs/YouTube carousels, \textbf{Then} playback begins and a room with an invite code is initiated within $< 1.0\text{ s}$. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-04: SHARE INVITE CODE
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-04 — Share Invite Code} \label{tab:uc04_share_code} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-04: Share Invite Code} \\
+\textbf{Primary Actor} & End User \\
+\textbf{Preconditions} & User has logged in and a room has been initiated. \\
+\textbf{Postconditions} & Room invite code/link is copied to clipboard or shared with friends. \\
+\textbf{Main Flow} 
+ & 1. End User taps the \texttt{Share Invite Code} button in the active room header. \\
+ & 2. System copies the invite code (or shareable link) to the device clipboard and opens the native share sheet. \\
+\textbf{Acceptance} 
+ & \textbf{Given} an active room session, \textbf{When} the user taps \texttt{Share Invite Code}, \textbf{Then} the invite code is copied to the clipboard immediately. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-05: JOIN ROOM VIA INVITE CODE
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-05 — Join Room via Invite Code} \label{tab:uc05_join_room} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-05: Join Room via Invite Code} (Includes: \textit{UC-06: Sync Play State}) \\
+\textbf{Primary Actor} & Room Participant \\
+\textbf{Preconditions} & User has logged in; target room has been initiated and has at least 1 active member. \\
+\textbf{Postconditions} & Participant enters the room and their player syncs to the live media timestamp. \\
+\textbf{Main Flow} 
+ & 1. Room Participant enters the invite code on the Home screen and taps \texttt{Join}. \\
+ & 2. System validates the invite code and connects the participant to the room session. \\
+ & 3. \textbf{Include (UC-06):} System automatically triggers \textit{Sync Play State} to load the active Song or YouTube video at the current room timestamp. \\
+\textbf{Exceptions} 
+ & \textbf{E1. Invalid/Closed Room:} System displays \texttt{"Room not found or session ended"}. (Note: A room stays open as long as at least 1 participant remains inside). \\
+\textbf{Acceptance} 
+ & \textbf{Given} an active room playing media at timestamp $t$, \textbf{When} a Participant enters the invite code on the Home screen, \textbf{Then} they join within $< 1.5\text{ s}$ and sync to $t$ ($\le 500\text{ ms}$ drift). \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-06: SYNC PLAY STATE
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-06 — Sync Play State (Play / Pause / Seek)} \label{tab:uc06_sync_state} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-06: Sync Play State (Play / Pause / Seek)} [Common: Song \& YouTube] \\
+\textbf{Actors} & \textbf{Primary:} End User \quad | \quad \textbf{Secondary:} YouTube API, Music API \\
+\textbf{Preconditions} & User has logged in and is inside an active room playing a Song or YouTube video. \\
+\textbf{Postconditions} & All room members' players align to the updated playback state and timestamp. \\
+\textbf{Main Flow} 
+ & 1. End User taps \texttt{Play}, \texttt{Pause}, or scrubs the seek bar to timestamp $t_{seek}$. \\
+ & 2. System broadcasts the playback state and reference timestamp to all room members. \\
+ & 3. Connected clients adjust their Music or YouTube player to match $t_{seek}$ within $\le 500\text{ ms}$. \\
+\textbf{Acceptance} 
+ & \textbf{Given} multiple users in a room, \textbf{When} any user plays, pauses, or seeks, \textbf{Then} all connected players synchronize within $\le 500\text{ ms}$ drift. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-07: ADD NEW SONG TO QUEUE
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-07 — Add New Song To Queue} \label{tab:uc07_add_song} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-07: Add New Song To Queue} [Music-Specific] \\
+\textbf{Actors} & \textbf{Primary:} End User \quad | \quad \textbf{Secondary:} Music API \\
+\textbf{Preconditions} & User is in an active room currently in \textbf{Music} mode (YouTube mode has no queue). \\
+\textbf{Postconditions} & Selected song is appended to the room's shared song queue for all members. \\
+\textbf{Main Flow} 
+ & 1. End User opens the Song Queue drawer while current music playback continues. \\
+ & 2. End User searches for a track via the \textit{Music API} and taps \texttt{Add to Queue}. \\
+ & 3. System appends the track to the room queue and broadcasts the updated list to all members. \\
+\textbf{Acceptance} 
+ & \textbf{Given} a room in Music mode, \textbf{When} a user taps \texttt{Add to Queue} on a song, \textbf{Then} the song appears at the end of all members' queues within $< 400\text{ ms}$. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-08: RE-ORDER SONGS IN QUEUE
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-08 — Re-order Songs in Queue} \label{tab:uc08_reorder_queue} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-08: Re-order Songs in Queue} [Music-Specific] \\
+\textbf{Primary Actor} & End User \\
+\textbf{Preconditions} & User is in an active room in \textbf{Music} mode with at least 2 songs in the queue. \\
+\textbf{Postconditions} & Song queue order is updated across all participants' devices. \\
+\textbf{Main Flow} 
+ & 1. End User opens the Song Queue drawer in Music mode. \\
+ & 2. End User drags a song handle and drops it at a new queue index. \\
+ & 3. System persists the new order and broadcasts the updated queue to all room participants. \\
+\textbf{Acceptance} 
+ & \textbf{Given} the song queue drawer is open, \textbf{When} a user drags a song to a new position, \textbf{Then} all room members see the reordered queue within $< 400\text{ ms}$. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-09: CHAT WHILE PLAYING MEDIA
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-09 — Chat While Playing Media} \label{tab:uc09_chat} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-09: Chat While Playing Media} [Common: Song \& YouTube] \\
+\textbf{Primary Actor} & End User \\
+\textbf{Preconditions} & User has logged in and is inside an active room while media is playing. \\
+\textbf{Postconditions} & Chat message is delivered to all room members without interrupting media playback. \\
+\textbf{Main Flow} 
+ & 1. While the player remains docked at the top (compact top-bar for Music; 16:9 player for YouTube in portrait), End User types a message in the chat input bar below. \\
+ & 2. End User taps \texttt{Send}; system broadcasts the timestamped message to all room members. \\
+\textbf{Acceptance} 
+ & \textbf{Given} media is actively streaming, \textbf{When} a user sends or scrolls through chat messages, \textbf{Then} messages update in real time while the top player stays anchored without stutter. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-10: CHANGE ROOM TYPE (MUSIC <-> YOUTUBE)
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-10 — Change Room Type (Music $\leftrightarrow$ YouTube)} \label{tab:uc10_change_type} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-10: Change Room Type (Music $\leftrightarrow$ YouTube)} \\
+\textbf{Primary Actor} & End User \\
+\textbf{Preconditions} & User has logged in and is inside an active room session. \\
+\textbf{Postconditions} & Previous mode's media space/queue is cleared; room transitions to the new media mode while keeping all participants and chat connected. \\
+\textbf{Main Flow} 
+ & 1. End User toggles the room mode switch between \textbf{Listening Music} and \textbf{Watching YouTube} (or selects media of the opposite type). \\
+ & 2. System clears the previous mode's active media space (including the song queue when leaving Music mode). \\
+ & 3. All connected participants transition to the new player layout while preserving the room session and chat history. \\
+\textbf{Acceptance} 
+ & \textbf{Given} an active room in Music mode, \textbf{When} a user changes the room type to YouTube (or vice versa), \textbf{Then} the previous media space is cleared and all members switch layouts within $< 1.0\text{ s}$ without disconnecting. \\
+\end{longtable}
+}
+
+% -------------------------------------------------------------
+% UC-11: CONFIGURE DEFAULT CHAT OPTION YOUTUBE
+% -------------------------------------------------------------
+{\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: UC-11 — Configure Default Chat Option YouTube} \label{tab:uc11_yt_chat_config} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+\textbf{Use Case} & \textbf{UC-11: Configure Default Chat Option YouTube} (Extends: \textit{UC-09: Chat While Playing Media}) \\
+\textbf{Primary Actor} & End User \\
+\textbf{Preconditions} & User is in an active room in \textbf{YouTube} mode on a mobile phone in landscape orientation. \\
+\textbf{Postconditions} & Tapping Chat in landscape YouTube mode executes the user's configured layout preference. \\
+\textbf{Main Flow} 
+ & 1. Because mobile screens (e.g., iPhone) have limited vertical space when the keyboard opens in landscape, End User selects their default landscape chat option: \\
+ & \quad \textbullet\ \textbf{Option A (Landscape Chat Hides Video):} Tapping Chat in landscape keeps the screen horizontal and shows the chat and keyboard over the screen, temporarily hiding the video. \\
+ & \quad \textbullet\ \textbf{Option B (Auto-Rotate to Portrait + Small Video):} Tapping Chat in landscape automatically rotates the view back to vertical (portrait) mode and opens the keyboard so the user can watch the small 16:9 YouTube player at the top while typing below. \\
+\textbf{Acceptance} 
+ & \textbf{Given} a user watching YouTube in landscape taps Chat, \textbf{When} Option A is set, the video hides behind horizontal chat; \textbf{When} Option B is set, the app switches to portrait with the keyboard open below the small 16:9 video player. \\
+\end{longtable}
+}
