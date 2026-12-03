@@ -10,6 +10,7 @@
     "web": "expo start --web",
     "typecheck": "tsc --noEmit",
     "test:auth": "tsx --test tests/auth.test.ts",
+    "test:chat": "tsx --test tests/chat.test.ts",
     "lint": "expo lint",
     "format": "prettier --write \"src/**/*.{ts,tsx,js,jsx,json}\" \"*.{js,ts}\" App.tsx",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,js,jsx,json}\" \"*.{js,ts}\" App.tsx"

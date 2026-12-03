@@ -15,7 +15,12 @@ import {
   isRoomAlive,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
-import type { IMediaCatalogRepository, IRoomRepository } from '../repositories/index.js';
+import type {
+  IMediaCatalogRepository,
+  IRoomRepository,
+  IUserRepository,
+} from '../repositories/index.js';
+import type { IRealtimeBroadcaster } from '../services/index.js';
 
 /** UC-03/UC-04: Start a synchronized Music or Watch Party session and auto-provision invite code. */
 export class StartRoomSessionUseCase {
@@ -130,9 +135,13 @@ export class JoinRoomByCodeUseCase {
   }
 }
 
-/** UC-09: Persist a chat message idempotently via client_message_id. */
+/** UC-09: Persist a chat message idempotently via client_message_id and broadcast live. */
 export class PostChatMessageUseCase {
-  constructor(private readonly roomRepo: IRoomRepository) {}
+  constructor(
+    private readonly roomRepo: IRoomRepository,
+    private readonly broadcaster?: IRealtimeBroadcaster,
+    private readonly userRepo?: IUserRepository,
+  ) {}
 
   async execute(input: {
     groupId: string;
@@ -143,6 +152,7 @@ export class PostChatMessageUseCase {
       input.body.client_message_id,
       input.body.content,
       input.body.msg_type ?? 'TEXT',
+      input.body.sender_name,
     );
 
     const deduplicated = await this.roomRepo.findMessageByClientId(validated.clientMessageId);
@@ -171,25 +181,49 @@ export class PostChatMessageUseCase {
       });
     }
 
+    let senderUser = null;
+    if (this.userRepo) {
+      try {
+        senderUser = await this.userRepo.findById(input.senderId);
+      } catch {
+        senderUser = null;
+      }
+    }
+    const resolvedSenderName = senderUser?.username ?? validated.senderName;
+
     const message: ChatMessageDto = {
       id: `msg_${crypto.randomBytes(4).toString('hex')}`,
       client_message_id: validated.clientMessageId,
       group_id: input.groupId,
       sender_id: input.senderId,
+      ...(resolvedSenderName ? { sender_name: resolvedSenderName } : {}),
       content: validated.content,
       msg_type: validated.msgType,
       created_at: new Date().toISOString(),
     };
     await this.roomRepo.saveMessage(message);
+
+    // Guard concurrent retries: only broadcast if our message won the unique client_message_id slot.
+    const stored = await this.roomRepo.findMessageByClientId(message.client_message_id);
+    if (stored && stored.id !== message.id) {
+      return stored;
+    }
+
+    await this.broadcaster?.broadcastToRoom(input.groupId, 'chat:message', message);
     return message;
   }
 }
 
-/** UC-09: Fetch recent messages for a room group. */
+/** UC-09: Fetch recent messages for a room group (capped to [1, 100]). */
 export class GetRoomMessagesUseCase {
   constructor(private readonly roomRepo: IRoomRepository) {}
 
   async execute(input: { groupId: string; limit?: number }): Promise<ChatMessageDto[]> {
-    return this.roomRepo.listMessages(input.groupId, input.limit ?? 100);
+    const requested = input.limit;
+    const safeLimit =
+      typeof requested === 'number' && Number.isFinite(requested)
+        ? Math.min(100, Math.max(1, Math.floor(requested)))
+        : 100;
+    return this.roomRepo.listMessages(input.groupId, safeLimit);
   }
 }

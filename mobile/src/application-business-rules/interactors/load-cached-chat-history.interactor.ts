@@ -10,7 +10,6 @@ export class LoadCachedChatHistoryInteractor implements LoadCachedChatHistoryUse
   constructor(private readonly chatRepo: IChatRepository) {}
 
   async execute(input: LoadCachedChatHistoryInput): Promise<ChatMessage[]> {
-    // TODO(UC-09): Read latest 100 messages from SQLite and merge newer server deltas.
     return this.chatRepo.loadCachedMessages(input.groupId, input.limit ?? 100);
   }
 }

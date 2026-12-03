@@ -37,6 +37,7 @@ interface RoomMessageRow {
   client_message_id: string;
   group_id: string;
   sender_id: string;
+  sender_name?: string | null;
   content: string;
   msg_type: MessageType;
   created_at: Date | string;
@@ -88,6 +89,7 @@ function mapRowToMessageEntity(row: RoomMessageRow): ChatMessageEntity {
     client_message_id: row.client_message_id,
     group_id: row.group_id,
     sender_id: row.sender_id,
+    ...(row.sender_name ? { sender_name: row.sender_name } : {}),
     content: row.content,
     msg_type: row.msg_type,
     created_at: new Date(row.created_at).toISOString(),
@@ -148,10 +150,14 @@ export class PostgresRoomRepository implements IRoomRepository {
               client_message_id VARCHAR(128) NOT NULL UNIQUE,
               group_id VARCHAR(128) NOT NULL,
               sender_id VARCHAR(128) NOT NULL,
+              sender_name VARCHAR(64),
               content TEXT NOT NULL,
               msg_type VARCHAR(16) NOT NULL CHECK (msg_type IN ('TEXT', 'SYSTEM', 'REACTION')),
               created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
+
+            ALTER TABLE room_messages
+              ADD COLUMN IF NOT EXISTS sender_name VARCHAR(64);
 
             CREATE INDEX IF NOT EXISTS idx_room_messages_group_created
               ON room_messages (group_id, created_at DESC);
@@ -403,7 +409,7 @@ export class PostgresRoomRepository implements IRoomRepository {
       return this.fallback.findMessageByClientId(clientMessageId);
     }
     const res = await this.pool.query<RoomMessageRow>(
-      `SELECT id, client_message_id, group_id, sender_id, content, msg_type, created_at
+      `SELECT id, client_message_id, group_id, sender_id, sender_name, content, msg_type, created_at
        FROM room_messages
        WHERE client_message_id = $1`,
       [clientMessageId],
@@ -417,14 +423,15 @@ export class PostgresRoomRepository implements IRoomRepository {
     }
     await this.pool.query(
       `INSERT INTO room_messages (
-         id, client_message_id, group_id, sender_id, content, msg_type, created_at
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7)
+         id, client_message_id, group_id, sender_id, sender_name, content, msg_type, created_at
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        ON CONFLICT (client_message_id) DO NOTHING`,
       [
         message.id,
         message.client_message_id,
         message.group_id,
         message.sender_id,
+        message.sender_name ?? null,
         message.content,
         message.msg_type,
         new Date(message.created_at),
@@ -437,7 +444,7 @@ export class PostgresRoomRepository implements IRoomRepository {
       return this.fallback.listMessages(groupId, limit);
     }
     const res = await this.pool.query<RoomMessageRow>(
-      `SELECT id, client_message_id, group_id, sender_id, content, msg_type, created_at
+      `SELECT id, client_message_id, group_id, sender_id, sender_name, content, msg_type, created_at
        FROM room_messages
        WHERE group_id = $1
        ORDER BY created_at DESC

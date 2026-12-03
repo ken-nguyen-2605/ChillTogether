@@ -7,17 +7,18 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  ScrollView,
   Text,
   TextInput,
   useWindowDimensions,
   View,
   type LayoutChangeEvent,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {
   INVITE_CODE_PATTERN,
+  MAX_CHAT_MESSAGE_LENGTH,
   type ChatMessage,
   type MediaItem,
   type QueueItem,
@@ -31,6 +32,7 @@ import { extractYoutubeVideoId } from "../../media/media-url-utils";
 import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
 import { YoutubeSyncPlayer } from "../../media/YoutubeSyncPlayer";
 import { formatDuration } from "../components/MediaDiscoverySections";
+import { RoomChatList } from "../components/RoomChatList";
 import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
 
@@ -55,6 +57,7 @@ export interface RoomScreenProps {
   onShareInviteCode: (onCopied?: () => void) => Promise<void> | void;
   onSendMessage: (content: string) => void;
   onSendReaction: (emoji: string) => void;
+  onRetryMessage?: (clientMessageId: string) => void;
   onRetrySync: () => void;
   onLeaveRoom: () => void;
 }
@@ -64,26 +67,6 @@ const QUICK_REACTIONS = ["🔥", "😂", "😮", "💜"] as const;
 const AVATAR_COLORS = ["#E57373", "#64B5F6", "#FFD54F", "#81C784"] as const;
 
 const SKIP_STEP_MS = 10_000;
-
-function formatMessageTime(isoDate: string): string {
-  const date = new Date(isoDate);
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${hours}:${minutes}`;
-}
-
-function getSenderDisplayName(senderId: string, currentUserId: string): string {
-  if (senderId === currentUserId || senderId === "You") {
-    return "You";
-  }
-  if (senderId.startsWith("usr_")) {
-    return "Guest";
-  }
-  return senderId;
-}
 
 export function RoomScreen({
   viewModel,
@@ -103,17 +86,19 @@ export function RoomScreen({
   onShareInviteCode,
   onSendMessage,
   onSendReaction,
+  onRetryMessage,
   onRetrySync,
   onLeaveRoom,
 }: RoomScreenProps): React.JSX.Element {
+  const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isLandscape = windowWidth > windowHeight;
-  const chatScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const portraitChatInputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const landscapeChatInputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const copiedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [draftMessage, setDraftMessage] = useState("");
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [showMenu, setShowMenu] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -149,7 +134,13 @@ export function RoomScreen({
   }, [viewModel.mode]);
 
   useEffect(() => {
+    const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
+    const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
+    const showSub = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
+    const hideSub = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
     return () => {
+      showSub.remove();
+      hideSub.remove();
       if (copiedTimerRef.current) {
         clearTimeout(copiedTimerRef.current);
       }
@@ -373,6 +364,7 @@ export function RoomScreen({
     <KeyboardAvoidingView
       className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-[#0B0B12]"}`}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
+      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
     >
       {!isYoutubeLandscape ? (
         <>
@@ -677,45 +669,14 @@ export function RoomScreen({
                 <Text className="text-xs text-[#7B7B94]">Horizontal Chat</Text>
               </View>
 
-              <ScrollView
-                ref={chatScrollRef}
-                className="flex-1 py-2"
-                contentContainerClassName="gap-2.5 pb-2"
-                showsVerticalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
-              >
-                {messages.length === 0 ? (
-                  <View className="py-4 items-center gap-1">
-                    <Text className="text-sm font-semibold text-white">Say hi to the room</Text>
-                    <Text className="text-xs text-[#7B7B94]">
-                      Video is hidden while typing in landscape.
-                    </Text>
-                  </View>
-                ) : (
-                  messages.map((msg) => {
-                    const isOwn = msg.senderId === currentUserId || msg.senderId === "You";
-                    const senderLabel = getSenderDisplayName(msg.senderId, currentUserId);
-                    return (
-                      <View
-                        key={msg.id}
-                        className={`flex-row ${isOwn ? "justify-end" : "justify-start"}`}
-                      >
-                        <View
-                          className={`max-w-[75%] px-3.5 py-2 rounded-2xl ${
-                            isOwn ? "bg-[#7C3AED]" : "bg-[#1B1B2A]"
-                          }`}
-                        >
-                          <Text className="text-[11px] text-[#D4D4E8] font-semibold">
-                            {senderLabel}
-                          </Text>
-                          <Text className="text-sm text-white">{msg.content}</Text>
-                        </View>
-                      </View>
-                    );
-                  })
-                )}
-              </ScrollView>
+              <RoomChatList
+                messages={messages}
+                currentUserId={currentUserId}
+                isOffline={viewModel.isConnectionLost}
+                compact
+                emptySubtitle="Video is hidden while typing in landscape."
+                onRetryMessage={onRetryMessage}
+              />
 
               <View className="pt-1">
                 <View className="flex-row items-center bg-[#171724] border border-[#242436] rounded-full pl-3.5 pr-1.5 py-1.5 gap-2">
@@ -725,6 +686,7 @@ export function RoomScreen({
                     className="flex-1 min-h-[36px] text-white text-sm"
                     placeholder="Message the watch party..."
                     placeholderTextColor="#6E6E85"
+                    maxLength={MAX_CHAT_MESSAGE_LENGTH}
                     returnKeyType="send"
                     value={draftMessage}
                     onChangeText={setDraftMessage}
@@ -912,28 +874,30 @@ export function RoomScreen({
                 </View>
               </View>
 
-              {queue.length > 0 ? (
-                <View className="gap-0.5">
-                  {queue.slice(0, 2).map((item, index) => (
-                    <Text
-                      key={`${item.id}_${index}`}
-                      className="text-xs text-white"
-                      numberOfLines={1}
-                    >
-                      {index + 1}. {item.title}
-                    </Text>
-                  ))}
-                  {queue.length > 2 ? (
-                    <Text className="text-[11px] text-[#A78BFA] font-medium">
-                      +{queue.length - 2} more in queue — tap to view
-                    </Text>
-                  ) : null}
-                </View>
-              ) : (
-                <Text className="text-xs text-[#8E8EA8]">
-                  Queue is empty — tap + Add Song to queue tracks together.
-                </Text>
-              )}
+              {!isKeyboardVisible ? (
+                queue.length > 0 ? (
+                  <View className="gap-0.5">
+                    {queue.slice(0, 2).map((item, index) => (
+                      <Text
+                        key={`${item.id}_${index}`}
+                        className="text-xs text-white"
+                        numberOfLines={1}
+                      >
+                        {index + 1}. {item.title}
+                      </Text>
+                    ))}
+                    {queue.length > 2 ? (
+                      <Text className="text-[11px] text-[#A78BFA] font-medium">
+                        +{queue.length - 2} more in queue — tap to view
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : (
+                  <Text className="text-xs text-[#8E8EA8]">
+                    Queue is empty — tap + Add Song to queue tracks together.
+                  </Text>
+                )
+              ) : null}
             </Pressable>
           ) : null}
         </View>
@@ -981,74 +945,13 @@ export function RoomScreen({
             <Text className="text-xs text-[#7B7B94]">React together</Text>
           </View>
 
-          <ScrollView
-            ref={chatScrollRef}
-            className="flex-1 py-3"
-            contentContainerClassName="gap-3 pb-2"
-            showsVerticalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            onContentSizeChange={() => chatScrollRef.current?.scrollToEnd({ animated: true })}
-          >
-            {messages.length === 0 ? (
-              <View className="py-6 items-center gap-1">
-                <Text className="text-sm font-semibold text-white">Say hi to the room</Text>
-                <Text className="text-xs text-[#7B7B94] text-center">
-                  Tap a reaction above or send a message below.
-                </Text>
-              </View>
-            ) : (
-              messages.map((msg) => {
-                const isOwn = msg.senderId === currentUserId || msg.senderId === "You";
-                const senderLabel = getSenderDisplayName(msg.senderId, currentUserId);
-                const timeLabel = formatMessageTime(msg.createdAt);
-
-                if (msg.msgType === "REACTION") {
-                  return (
-                    <View
-                      key={msg.id}
-                      className={`flex-row ${isOwn ? "justify-end" : "justify-start"}`}
-                    >
-                      <View className="px-3 py-1.5 rounded-full bg-[#1B1830] border border-[#2E2754] flex-row items-center gap-1.5">
-                        <Text className="text-xs text-[#C4B5FD] font-semibold">{senderLabel}</Text>
-                        <Text className="text-base">{msg.content}</Text>
-                      </View>
-                    </View>
-                  );
-                }
-
-                if (isOwn) {
-                  return (
-                    <View key={msg.id} className="items-end gap-1">
-                      <Text className="text-[11px] text-[#7B7B94]">
-                        You {timeLabel ? ` ${timeLabel}` : ""}
-                      </Text>
-                      <View className="max-w-[80%] px-4 py-2.5 rounded-2xl rounded-br-sm bg-[#7C3AED]">
-                        <Text className="text-sm text-white leading-5">{msg.content}</Text>
-                      </View>
-                    </View>
-                  );
-                }
-
-                return (
-                  <View key={msg.id} className="flex-row items-end gap-2.5">
-                    <View className="w-7 h-7 rounded-full bg-[#FBBF24] items-center justify-center">
-                      <Text className="text-xs font-bold text-[#111827]">
-                        {senderLabel.slice(0, 1).toUpperCase()}
-                      </Text>
-                    </View>
-                    <View className="flex-1 items-start gap-1">
-                      <Text className="text-[11px] text-[#7B7B94]">
-                        {senderLabel} {timeLabel ? ` ${timeLabel}` : ""}
-                      </Text>
-                      <View className="max-w-[85%] px-4 py-2.5 rounded-2xl rounded-bl-sm bg-[#1B1B2A]">
-                        <Text className="text-sm text-white leading-5">{msg.content}</Text>
-                      </View>
-                    </View>
-                  </View>
-                );
-              })
-            )}
-          </ScrollView>
+          <RoomChatList
+            messages={messages}
+            currentUserId={currentUserId}
+            isOffline={viewModel.isConnectionLost}
+            emptySubtitle="Tap a reaction above or send a message below."
+            onRetryMessage={onRetryMessage}
+          />
 
           <View className="pt-1 pb-1">
             <View className="flex-row items-center bg-[#171724] border border-[#242436] rounded-full pl-3.5 pr-1.5 py-1.5 gap-2">
@@ -1061,6 +964,7 @@ export function RoomScreen({
                 className="flex-1 min-h-[36px] text-white text-sm"
                 placeholder="Message the room..."
                 placeholderTextColor="#6E6E85"
+                maxLength={MAX_CHAT_MESSAGE_LENGTH}
                 returnKeyType="send"
                 value={draftMessage}
                 onChangeText={setDraftMessage}

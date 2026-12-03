@@ -17,6 +17,7 @@ import {
   AddSongToQueueInteractor,
   AutoCreateRoomInteractor,
   ChangeRoomTypeInteractor,
+  ChatWhilePlayingInteractor,
   GetRecentSearchesInteractor,
   GetSearchSuggestionsInteractor,
   GetYoutubeChatOptionInteractor,
@@ -56,6 +57,8 @@ import {
   ApiRoomSyncRepository,
   ApiSongQueueRepository,
 } from "./src/frameworks-and-drivers/repositories/api";
+import { SqliteChatMessageStore } from "./src/frameworks-and-drivers/repositories/local/chat-message.store.sqlite";
+import { openExpoChatDatabase } from "./src/frameworks-and-drivers/repositories/local/expo-sqlite-chat.driver";
 import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
 import { MainTabNavigator } from "./src/frameworks-and-drivers/ui/navigation/MainTabNavigator";
 import { RoomScreen } from "./src/frameworks-and-drivers/ui/screens/RoomScreen";
@@ -69,6 +72,7 @@ import {
 
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
 const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000");
+const DEV_GUEST_CLIENT_ID = `usr_guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 function logRoomSync(event: string, data: Record<string, unknown>): void {
   if (__DEV__) {
@@ -118,7 +122,9 @@ export default function App(): React.JSX.Element {
         };
       }
       const api = new ApiClient(API_BASE_URL);
+      api.setDevGuestId(DEV_GUEST_CLIENT_ID);
       const socket = new SocketManager(API_BASE_URL);
+      const chatStore = new SqliteChatMessageStore(openExpoChatDatabase);
       return {
         authRepo: new ApiAuthRepository(api, SecureStore, () => {
           socket.disconnect();
@@ -130,7 +136,7 @@ export default function App(): React.JSX.Element {
         mediaRepo: new ApiMediaRepository(api),
         roomRepo: new ApiRoomSyncRepository(api, socket),
         queueRepo: new ApiSongQueueRepository(socket),
-        chatRepo: new ApiChatRepository(api, socket),
+        chatRepo: new ApiChatRepository(api, socket, chatStore),
         disconnectSocket: () => socket.disconnect(),
       };
     })();
@@ -153,6 +159,7 @@ export default function App(): React.JSX.Element {
       reorderQueue: new ReorderSongQueueInteractor(queueRepo),
       sendChatMessage: new SendChatMessageInteractor(chatRepo),
       loadChatHistory: new LoadCachedChatHistoryInteractor(chatRepo),
+      chatWhilePlaying: new ChatWhilePlayingInteractor(chatRepo),
       changeRoomType: new ChangeRoomTypeInteractor(roomRepo, queueRepo),
       getYoutubeChatOption: new GetYoutubeChatOptionInteractor(authRepo),
       setYoutubeChatOption: new SetYoutubeChatOptionInteractor(authRepo),
@@ -192,6 +199,28 @@ export default function App(): React.JSX.Element {
   const activeGroupId = activeSession?.groupId ?? null;
   const activeInviteCode = activeSession?.inviteCode ?? undefined;
   const activeMode = activeSession?.mode ?? null;
+  const activeGroupIdRef = useRef<string | null>(activeGroupId);
+  useEffect(() => {
+    activeGroupIdRef.current = activeGroupId;
+  }, [activeGroupId]);
+  const effectiveUserId =
+    currentUser?.id ?? (USE_MOCK_REPOSITORIES ? "user_mock_1" : DEV_GUEST_CLIENT_ID);
+  const effectiveUserName = currentUser?.username ?? (USE_MOCK_REPOSITORIES ? "You" : "Guest");
+
+  const reconcileRoomChat = useCallback(
+    async (groupId: string) => {
+      try {
+        await controller.flushPendingChatMessages(groupId);
+        const synced = await controller.syncChatHistory(groupId, 100);
+        if (activeGroupIdRef.current === groupId) {
+          setRoomMessages((prev) => ChatMessage.merge(prev, synced, 100));
+        }
+      } catch {
+        // Offline: cached SQLite messages stay displayed until reconnect
+      }
+    },
+    [controller],
+  );
 
   const syncRoomFromServer = useCallback(
     async (groupId: string, inviteCode?: string) => {
@@ -212,6 +241,7 @@ export default function App(): React.JSX.Element {
           );
         }
         setConnectionStatus("CONNECTED");
+        void reconcileRoomChat(groupId);
       } catch {
         if (inviteCode) {
           try {
@@ -221,13 +251,14 @@ export default function App(): React.JSX.Element {
             clockOffsetMsRef.current = refreshedOffset;
             setActiveSession(refreshed);
             setConnectionStatus("CONNECTED");
+            void reconcileRoomChat(refreshed.groupId);
             return;
           } catch {}
         }
         setConnectionStatus("CONNECTION_LOST");
       }
     },
-    [controller],
+    [controller, reconcileRoomChat],
   );
 
   const performRoomResync = useCallback(
@@ -243,20 +274,32 @@ export default function App(): React.JSX.Element {
       return;
     }
     let active = true;
+
+    const chatSub = controller.observeChatMessages(activeGroupId, (incoming) => {
+      if (active) {
+        setRoomMessages((prev) => ChatMessage.merge(prev, [incoming], 100));
+      }
+    });
+
     controller
-      .loadChatHistory(activeGroupId)
-      .then((history) => {
+      .loadChatHistory(activeGroupId, 100)
+      .then((cached) => {
         if (active) {
-          setRoomMessages(history);
+          setRoomMessages((prev) => ChatMessage.merge(prev, cached, 100));
+        }
+        return controller.flushPendingChatMessages(activeGroupId);
+      })
+      .then(() => controller.syncChatHistory(activeGroupId, 100))
+      .then((synced) => {
+        if (active) {
+          setRoomMessages((prev) => ChatMessage.merge(prev, synced, 100));
         }
       })
-      .catch(() => {
-        if (active) {
-          setRoomMessages([]);
-        }
-      });
+      .catch(() => {});
+
     return () => {
       active = false;
+      chatSub.unsubscribe();
     };
   }, [activeGroupId, controller]);
 
@@ -420,25 +463,54 @@ export default function App(): React.JSX.Element {
     [activeSession, controller, roomQueue],
   );
 
-  function handleSendRoomMessage(content: string, msgType: "TEXT" | "REACTION" = "TEXT"): void {
-    if (!activeSession) {
-      return;
-    }
-    const localMessage = new ChatMessage({
-      id: `local_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      clientMessageId: `cli_${Date.now()}`,
-      groupId: activeSession.groupId,
-      senderId: activeSession.hostUserId,
-      content,
-      msgType,
-      createdAt: new Date().toISOString(),
-    });
-    setRoomMessages((prev) => [...prev, localMessage]);
+  const handleSendRoomMessage = useCallback(
+    (content: string, msgType: "TEXT" | "REACTION" = "TEXT"): void => {
+      if (!activeSession) {
+        return;
+      }
+      const targetGroupId = activeSession.groupId;
+      void controller
+        .sendChatMessage(targetGroupId, content, msgType, {
+          senderId: effectiveUserId,
+          senderName: effectiveUserName,
+          onOptimistic: (pending) => {
+            if (activeGroupIdRef.current === targetGroupId) {
+              setRoomMessages((prev) => ChatMessage.merge(prev, [pending], 100));
+            }
+          },
+        })
+        .then((saved) => {
+          if (activeGroupIdRef.current === targetGroupId) {
+            setRoomMessages((prev) => ChatMessage.merge(prev, [saved], 100));
+          }
+        })
+        .catch(() => {});
+    },
+    [activeSession, controller, effectiveUserId, effectiveUserName],
+  );
 
-    if (msgType === "TEXT") {
-      void controller.sendChatMessage(activeSession.groupId, content).catch(() => {});
-    }
-  }
+  const handleRetryRoomMessage = useCallback(
+    (clientMessageId: string): void => {
+      if (!activeSession) {
+        return;
+      }
+      const targetGroupId = activeSession.groupId;
+      setRoomMessages((prev) =>
+        prev.map((msg) =>
+          msg.clientMessageId === clientMessageId ? msg.withSyncStatus("PENDING") : msg,
+        ),
+      );
+      void controller
+        .retryChatMessage(targetGroupId, clientMessageId)
+        .then((updated) => {
+          if (updated && activeGroupIdRef.current === targetGroupId) {
+            setRoomMessages((prev) => ChatMessage.merge(prev, [updated], 100));
+          }
+        })
+        .catch(() => {});
+    },
+    [activeSession, controller],
+  );
 
   const handleSetPlayState = useCallback(
     (nextPlaying: boolean, currentPositionMs: number): void => {
@@ -559,7 +631,7 @@ export default function App(): React.JSX.Element {
               viewModel={presenter.presentRoom(activeSession, connectionStatus)}
               messages={roomMessages}
               queue={roomQueue}
-              currentUserId={activeSession.hostUserId}
+              currentUserId={effectiveUserId}
               clockOffsetMs={clockOffsetMs}
               youtubeChatOption={youtubeChatOption}
               onResolveLandscapeYoutubeChatTap={(isLandscape, preference) =>
@@ -579,6 +651,7 @@ export default function App(): React.JSX.Element {
               onShareInviteCode={handleShareInviteCode}
               onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
               onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
+              onRetryMessage={handleRetryRoomMessage}
               onRetrySync={() => {
                 void performRoomResync(activeSession.groupId, activeSession.inviteCode);
               }}

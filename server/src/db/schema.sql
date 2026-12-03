@@ -69,6 +69,7 @@ CREATE TABLE IF NOT EXISTS room_messages (
   client_message_id VARCHAR(128) NOT NULL UNIQUE,
   group_id VARCHAR(128) NOT NULL,
   sender_id VARCHAR(128) NOT NULL,
+  sender_name VARCHAR(64),
   content TEXT NOT NULL,
   msg_type VARCHAR(16) NOT NULL CHECK (msg_type IN ('TEXT', 'SYSTEM', 'REACTION')),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

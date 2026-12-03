@@ -35,6 +35,18 @@ class SocketIoBroadcaster implements IRealtimeBroadcaster {
   }
 }
 
+class DeferredBroadcaster implements IRealtimeBroadcaster {
+  private target: IRealtimeBroadcaster | null = null;
+
+  setTarget(broadcaster: IRealtimeBroadcaster): void {
+    this.target = broadcaster;
+  }
+
+  async broadcastToRoom(groupId: string, event: string, payload: unknown): Promise<void> {
+    await this.target?.broadcastToRoom(groupId, event, payload);
+  }
+}
+
 function sendHttpResponse(res: Response, response: HttpResponse): void {
   res.status(response.statusCode).json(response.body);
 }
@@ -45,7 +57,8 @@ function sendHttpResponse(res: Response, response: HttpResponse): void {
  */
 export function startLocalDevServer(): http.Server {
   const port = Number(process.env.PORT ?? 4000);
-  const container = createServerContainer();
+  const roomBroadcaster = new DeferredBroadcaster();
+  const container = createServerContainer({ broadcaster: roomBroadcaster });
   const dbPool = container.pgPool;
   const pendingCloseTimers = new Map<string, ReturnType<typeof setTimeout>>();
 
@@ -63,10 +76,12 @@ export function startLocalDevServer(): http.Server {
 
   const requireAuth = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
     try {
+      const devGuestHeader = req.headers['x-dev-guest-id'];
       req.userId = resolveAuthenticatedUserId(
         req.headers.authorization,
         container.tokenService,
         container.allowDevGuestAuth,
+        Array.isArray(devGuestHeader) ? devGuestHeader[0] : devGuestHeader,
       );
       next();
     } catch (err) {
@@ -207,7 +222,9 @@ export function startLocalDevServer(): http.Server {
     httpServer.on('close', () => { void dbPool.end(); });
   }
   const io = new SocketIOServer(httpServer, { cors: { origin: '*' } });
-  const realtimeController = container.createRealtimeController(new SocketIoBroadcaster(io));
+  const socketBroadcaster = new SocketIoBroadcaster(io);
+  roomBroadcaster.setTarget(socketBroadcaster);
+  const realtimeController = container.createRealtimeController(socketBroadcaster);
 
   io.on('connection', (socket: Socket) => {
     const userId = String(socket.handshake.auth?.userId ?? 'usr_anonymous');

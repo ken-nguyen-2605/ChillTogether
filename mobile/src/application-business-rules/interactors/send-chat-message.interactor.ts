@@ -1,4 +1,4 @@
-import type { ChatMessage } from "@enterprise/entities";
+import { MAX_CHAT_MESSAGE_LENGTH, type ChatMessage } from "@enterprise/entities";
 import type { IChatRepository } from "../repositories";
 import {
   SendChatMessageUseCase,
@@ -10,10 +10,13 @@ export class SendChatMessageInteractor implements SendChatMessageUseCase {
   constructor(private readonly chatRepo: IChatRepository) {}
 
   async execute(input: SendChatMessageInput): Promise<ChatMessage> {
-    // TODO(UC-09): Queue PENDING message in SQLite when offline and flush on reconnect.
-    if (!input.content.trim()) {
+    const trimmed = input.content.trim();
+    if (!trimmed) {
       throw new Error("Message content cannot be empty.");
     }
-    return this.chatRepo.sendMessage(input.groupId, input.content.trim(), input.msgType ?? "TEXT");
+    if (trimmed.length > MAX_CHAT_MESSAGE_LENGTH) {
+      throw new Error(`Message cannot exceed ${MAX_CHAT_MESSAGE_LENGTH} characters.`);
+    }
+    return this.chatRepo.sendMessage(input.groupId, trimmed, input.msgType ?? "TEXT");
   }
 }

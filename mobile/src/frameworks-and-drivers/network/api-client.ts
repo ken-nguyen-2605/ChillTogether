@@ -23,12 +23,17 @@ export class ApiHttpError extends Error {
 
 export class ApiClient {
   private accessToken: string | null = null;
+  private devGuestId: string | null = null;
   private refreshToken: (() => Promise<void>) | null = null;
 
   constructor(private readonly baseUrl: string = "http://localhost:4000") {}
 
   setAccessToken(token: string | null): void {
     this.accessToken = token;
+  }
+
+  setDevGuestId(guestId: string | null): void {
+    this.devGuestId = guestId;
   }
 
   setTokenRefresher(refresh: () => Promise<void>): void {
@@ -47,6 +52,8 @@ export class ApiClient {
     };
     if (token) {
       headers.Authorization = `Bearer ${token}`;
+    } else if (this.devGuestId) {
+      headers["x-dev-guest-id"] = this.devGuestId;
     }
 
     const abort = new AbortController();

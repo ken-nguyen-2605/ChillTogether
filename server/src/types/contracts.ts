@@ -115,6 +115,7 @@ export interface PostMessageRequest {
   client_message_id: string;
   content: string;
   msg_type: MessageType;
+  sender_name?: string;
 }
 
 export interface ChatMessageDto {
@@ -122,6 +123,7 @@ export interface ChatMessageDto {
   client_message_id: string;
   group_id: string;
   sender_id: string;
+  sender_name?: string;
   content: string;
   msg_type: MessageType;
   created_at: string;
@@ -188,6 +190,7 @@ export interface QueueReorderPayload {
 export interface ChatSendPayload {
   group_id: string;
   sender_id: string;
+  sender_name?: string;
   client_message_id: string;
   content: string;
   msg_type: MessageType;
