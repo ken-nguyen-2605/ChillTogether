@@ -19,6 +19,7 @@ export * from "./observe-song-queue.interactor";
 export * from "./reorder-song-queue.interactor";
 export * from "./send-chat-message.interactor";
 export * from "./load-cached-chat-history.interactor";
+export * from "./chat-while-playing.interactor";
 export * from "./change-room-type.interactor";
 export * from "./get-youtube-chat-option.interactor";
 export * from "./set-youtube-chat-option.interactor";

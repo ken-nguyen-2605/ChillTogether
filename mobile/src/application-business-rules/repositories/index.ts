@@ -1,5 +1,5 @@
 export type { AuthSessionResult, IAuthRepository } from "./auth.repository";
-export type { IChatRepository } from "./chat.repository";
+export type { IChatRepository, SendChatMessageOptions } from "./chat.repository";
 export type { IMediaRepository, MediaDiscoveryResult } from "./media.repository";
 export type {
   InviteShareOutcome,

@@ -87,12 +87,16 @@ function createMusicProvider(): IMusicProvider {
   });
 }
 
+export interface ServerContainerOptions {
+  broadcaster?: IRealtimeBroadcaster;
+}
+
 /**
  * Layer 4 (Frameworks & Drivers): Composition root wiring DynamoDB (when DYNAMODB_TABLE_NAME
  * is configured), PostgreSQL (when DATABASE_URL is configured), or in-memory repositories
  * into shared Layer 2 use cases and Layer 3 controllers.
  */
-export function createServerContainer(): ServerContainer {
+export function createServerContainer(options: ServerContainerOptions = {}): ServerContainer {
   const jwtSecret = process.env.JWT_SECRET ?? 'dev-only-secret-change-in-env';
   const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim() ?? '';
   const allowDevGuestAuth = process.env.ALLOW_DEV_GUEST_AUTH === 'true';
@@ -160,7 +164,7 @@ export function createServerContainer(): ServerContainer {
   const roomController = new RoomController(
     new StartRoomSessionUseCase(roomRepo, mediaRepo),
     new JoinRoomByCodeUseCase(roomRepo),
-    new PostChatMessageUseCase(roomRepo),
+    new PostChatMessageUseCase(roomRepo, options.broadcaster, userRepo),
     new GetRoomMessagesUseCase(roomRepo),
   );
 
@@ -171,7 +175,7 @@ export function createServerContainer(): ServerContainer {
       new HandlePlaybackControlUseCase(roomRepo, broadcaster),
       new HandleQueueAddUseCase(roomRepo, mediaRepo, broadcaster),
       new HandleQueueReorderUseCase(roomRepo, broadcaster),
-      new HandleChatSendUseCase(roomRepo, broadcaster),
+      new HandleChatSendUseCase(roomRepo, broadcaster, userRepo),
       new HandleRoomModeSwitchUseCase(roomRepo, broadcaster),
       new HandleSyncPingUseCase(),
     );

@@ -16,6 +16,8 @@ interface UserRow {
   avatar_url: string | null;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function mapUser(row: UserRow | undefined): UserRecord | null {
   return row
     ? {
@@ -76,6 +78,9 @@ export class PostgresUserRepository implements IUserRepository {
   }
 
   async findById(userId: string): Promise<UserRecord | null> {
+    if (!UUID_PATTERN.test(userId)) {
+      return null;
+    }
     await this.ensureSchema();
     const result = await this.pool.query<UserRow>('SELECT * FROM users WHERE id = $1', [userId]);
     return mapUser(result.rows[0]);

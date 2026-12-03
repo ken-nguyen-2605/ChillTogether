@@ -12,8 +12,10 @@ export const LOCAL_SQLITE_DDL: readonly string[] = [
   );`,
   `CREATE TABLE IF NOT EXISTS messages (
     message_id TEXT PRIMARY KEY NOT NULL,
+    client_message_id TEXT NOT NULL UNIQUE,
     group_id TEXT NOT NULL,
     sender TEXT NOT NULL,
+    sender_name TEXT,
     content TEXT NOT NULL,
     type TEXT NOT NULL CHECK (type IN ('TEXT', 'SYSTEM', 'REACTION')),
     created_at TEXT NOT NULL,

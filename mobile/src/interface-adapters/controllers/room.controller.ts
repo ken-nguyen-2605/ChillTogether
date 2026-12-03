@@ -1,5 +1,6 @@
 import type {
   ChatMessage,
+  ChatMessageType,
   MediaItem,
   QueueItem,
   RoomMode,
@@ -11,6 +12,8 @@ import type {
   AddSongToQueueUseCase,
   AutoCreateRoomUseCase,
   ChangeRoomTypeUseCase,
+  ChatWhilePlayingSubscription,
+  ChatWhilePlayingUseCase,
   GetRecentSearchesUseCase,
   GetSearchSuggestionsUseCase,
   GetYoutubeChatOptionUseCase,
@@ -28,6 +31,7 @@ import type {
   RoomSyncSubscription,
   SearchMediaUseCase,
   SendChatMessageUseCase,
+  SendLiveChatMessageInput,
   SetYoutubeChatOptionUseCase,
   ShareInviteCodeOutput,
   ShareInviteCodeUseCase,
@@ -51,6 +55,7 @@ export interface RoomControllerDeps {
   reorderQueue: ReorderSongQueueUseCase;
   sendChatMessage: SendChatMessageUseCase;
   loadChatHistory: LoadCachedChatHistoryUseCase;
+  chatWhilePlaying?: ChatWhilePlayingUseCase;
   changeRoomType: ChangeRoomTypeUseCase;
   getYoutubeChatOption: GetYoutubeChatOptionUseCase;
   setYoutubeChatOption: SetYoutubeChatOptionUseCase;
@@ -141,12 +146,59 @@ export class RoomController {
     });
   }
 
-  sendChatMessage(groupId: string, content: string): Promise<ChatMessage> {
-    return this.deps.sendChatMessage.execute({ groupId, content, msgType: "TEXT" });
+  sendChatMessage(
+    groupId: string,
+    content: string,
+    msgType: ChatMessageType = "TEXT",
+    options?: Omit<SendLiveChatMessageInput, "groupId" | "content" | "msgType">,
+  ): Promise<ChatMessage> {
+    if (this.deps.chatWhilePlaying) {
+      return this.deps.chatWhilePlaying.sendMessage({
+        groupId,
+        content,
+        msgType,
+        ...options,
+      });
+    }
+    return this.deps.sendChatMessage.execute({ groupId, content, msgType });
   }
 
   loadChatHistory(groupId: string, limit?: number): Promise<ChatMessage[]> {
+    if (this.deps.chatWhilePlaying) {
+      return this.deps.chatWhilePlaying.loadCachedHistory(groupId, limit);
+    }
     return this.deps.loadChatHistory.execute({ groupId, limit });
+  }
+
+  syncChatHistory(groupId: string, limit?: number): Promise<ChatMessage[]> {
+    if (this.deps.chatWhilePlaying) {
+      return this.deps.chatWhilePlaying.syncHistory(groupId, limit);
+    }
+    return this.deps.loadChatHistory.execute({ groupId, limit });
+  }
+
+  flushPendingChatMessages(groupId: string): Promise<ChatMessage[]> {
+    if (this.deps.chatWhilePlaying) {
+      return this.deps.chatWhilePlaying.flushPending(groupId);
+    }
+    return this.deps.loadChatHistory.execute({ groupId });
+  }
+
+  retryChatMessage(groupId: string, clientMessageId: string): Promise<ChatMessage | null> {
+    if (this.deps.chatWhilePlaying) {
+      return this.deps.chatWhilePlaying.retryMessage(groupId, clientMessageId);
+    }
+    return Promise.resolve(null);
+  }
+
+  observeChatMessages(
+    groupId: string,
+    onMessage: (message: ChatMessage) => void,
+  ): ChatWhilePlayingSubscription {
+    if (this.deps.chatWhilePlaying) {
+      return this.deps.chatWhilePlaying.observeMessages(groupId, onMessage);
+    }
+    return { unsubscribe: () => {} };
   }
 
   switchMode(groupId: string, targetMode: RoomMode): Promise<void> {

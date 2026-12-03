@@ -76,6 +76,9 @@ export class MemoryRoomRepository implements IRoomRepository {
   }
 
   async saveMessage(message: ChatMessageEntity): Promise<void> {
+    if (this.seenClientMessageIds.has(message.client_message_id)) {
+      return;
+    }
     this.seenClientMessageIds.set(message.client_message_id, message);
     const list = this.messagesByGroupId.get(message.group_id) ?? [];
     list.push(message);

@@ -11,6 +11,7 @@
     "start": "node dist/index.js",
     "typecheck": "tsc --noEmit",
     "test:room-mode": "tsx --test tests/room-mode-switch.test.ts",
+    "test:chat": "tsx --test tests/room-chat.test.ts",
     "test:signup": "tsx --test tests/sign-up-otp.test.ts"
   },
   "dependencies": {

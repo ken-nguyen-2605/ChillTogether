@@ -14,7 +14,8 @@
       "bundleIdentifier": "app.chilltogether.mobile"
     },
     "android": {
-      "package": "app.chilltogether.mobile"
+      "package": "app.chilltogether.mobile",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "plugins": [
       "expo-sqlite",

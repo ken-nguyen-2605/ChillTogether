@@ -60,6 +60,7 @@ export interface RawMessageDto {
   client_message_id?: string;
   group_id: string;
   sender_id: string;
+  sender_name?: string | null;
   content: string;
   msg_type?: string;
   created_at: string;
@@ -132,8 +133,10 @@ export function mapMessageDtoToEntity(dto: RawMessageDto): ChatMessage {
     clientMessageId: dto.client_message_id ?? dto.id,
     groupId: dto.group_id,
     senderId: dto.sender_id,
+    senderName: dto.sender_name ?? null,
     content: dto.content,
     msgType,
     createdAt: dto.created_at,
+    syncStatus: "SENT",
   });
 }

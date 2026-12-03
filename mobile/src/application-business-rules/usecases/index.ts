@@ -20,6 +20,7 @@ export * from "./observe-song-queue.usecase";
 export * from "./reorder-song-queue.usecase";
 export * from "./send-chat-message.usecase";
 export * from "./load-cached-chat-history.usecase";
+export * from "./chat-while-playing.usecase";
 export * from "./change-room-type.usecase";
 export * from "./get-youtube-chat-option.usecase";
 export * from "./set-youtube-chat-option.usecase";

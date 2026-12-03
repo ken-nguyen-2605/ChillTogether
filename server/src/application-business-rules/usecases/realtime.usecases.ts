@@ -26,6 +26,7 @@ import {
 import type {
   IMediaCatalogRepository,
   IRoomRepository,
+  IUserRepository,
 } from '../repositories/index.js';
 import type { IRealtimeBroadcaster } from '../services/index.js';
 
@@ -225,6 +226,7 @@ export class HandleChatSendUseCase {
   constructor(
     private readonly roomRepo: IRoomRepository,
     private readonly broadcaster: IRealtimeBroadcaster,
+    private readonly userRepo?: IUserRepository,
   ) {}
 
   async execute(input: {
@@ -240,6 +242,7 @@ export class HandleChatSendUseCase {
       input.payload.client_message_id,
       input.payload.content,
       input.payload.msg_type ?? 'TEXT',
+      input.payload.sender_name,
     );
 
     const existing = await this.roomRepo.findMessageByClientId(validated.clientMessageId);
@@ -247,16 +250,37 @@ export class HandleChatSendUseCase {
       return { ok: true, message: existing };
     }
 
+    const senderId =
+      input.userId && input.userId !== 'usr_anonymous'
+        ? input.userId
+        : input.payload.sender_id || input.userId;
+    let senderUser = null;
+    if (this.userRepo) {
+      try {
+        senderUser = await this.userRepo.findById(senderId);
+      } catch {
+        senderUser = null;
+      }
+    }
+    const resolvedSenderName = senderUser?.username ?? validated.senderName;
+
     const message: ChatMessageDto = {
       id: `msg_${crypto.randomBytes(4).toString('hex')}`,
       client_message_id: validated.clientMessageId,
       group_id: room.groupId,
-      sender_id: input.payload.sender_id || input.userId,
+      sender_id: senderId,
+      ...(resolvedSenderName ? { sender_name: resolvedSenderName } : {}),
       content: validated.content,
       msg_type: validated.msgType,
       created_at: new Date().toISOString(),
     };
     await this.roomRepo.saveMessage(message);
+
+    const stored = await this.roomRepo.findMessageByClientId(message.client_message_id);
+    if (stored && stored.id !== message.id) {
+      return { ok: true, message: stored };
+    }
+
     await this.broadcaster.broadcastToRoom(room.groupId, 'chat:message', message);
     return { ok: true, message };
   }
