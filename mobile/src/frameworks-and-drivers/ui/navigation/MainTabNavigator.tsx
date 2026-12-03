@@ -23,6 +23,8 @@ export interface MainTabNavigatorProps {
   controller: RoomController;
   authController: AuthController;
   currentUser: User | null;
+  displayName: string;
+  onUpdateDisplayName: (nextName: string) => Promise<void>;
   onAuthenticated: (session: AuthSessionResult) => void;
   onLoggedOut: () => void;
   onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
@@ -45,6 +47,8 @@ export function MainTabNavigator({
   controller,
   authController,
   currentUser,
+  displayName,
+  onUpdateDisplayName,
   onAuthenticated,
   onLoggedOut,
   onEnteredRoom,
@@ -106,6 +110,8 @@ export function MainTabNavigator({
             controller={controller}
             authController={authController}
             currentUser={currentUser}
+            displayName={displayName}
+            onUpdateDisplayName={onUpdateDisplayName}
             onAuthenticated={onAuthenticated}
             onLoggedOut={onLoggedOut}
           />

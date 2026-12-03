@@ -57,11 +57,13 @@ import {
   ApiRoomSyncRepository,
   ApiSongQueueRepository,
 } from "./src/frameworks-and-drivers/repositories/api";
+import { DisplayNameStore } from "./src/frameworks-and-drivers/repositories/local/display-name.store";
 import { SqliteChatMessageStore } from "./src/frameworks-and-drivers/repositories/local/chat-message.store.sqlite";
 import { openExpoChatDatabase } from "./src/frameworks-and-drivers/repositories/local/expo-sqlite-chat.driver";
 import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
 import { MainTabNavigator } from "./src/frameworks-and-drivers/ui/navigation/MainTabNavigator";
 import { RoomScreen } from "./src/frameworks-and-drivers/ui/screens/RoomScreen";
+import { WelcomeNameScreen } from "./src/frameworks-and-drivers/ui/screens/WelcomeNameScreen";
 import {
   MockAuthRepository,
   MockChatRepository,
@@ -94,6 +96,8 @@ const APP_THEME = {
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [localGuestId, setLocalGuestId] = useState<string>(DEV_GUEST_CLIENT_ID);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
@@ -109,37 +113,48 @@ export default function App(): React.JSX.Element {
     clockOffsetMsRef.current = clockOffsetMs;
   }, [clockOffsetMs]);
 
-  const { controller, presenter, authController, disconnectSocket } = useMemo(() => {
-    const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo, disconnectSocket } = (() => {
-      if (USE_MOCK_REPOSITORIES) {
+  const {
+    controller,
+    presenter,
+    authController,
+    disconnectSocket,
+    displayNameStore,
+    setDevGuestId,
+  } = useMemo(() => {
+    const nameStore = new DisplayNameStore(SecureStore);
+    const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo, disconnectSocket, setDevGuestId } =
+      (() => {
+        if (USE_MOCK_REPOSITORIES) {
+          return {
+            authRepo: new MockAuthRepository(SecureStore),
+            mediaRepo: new MockMediaRepository(),
+            roomRepo: new MockRoomSyncRepository(),
+            queueRepo: new MockSongQueueRepository(),
+            chatRepo: new MockChatRepository(),
+            disconnectSocket: () => {},
+            setDevGuestId: () => {},
+          };
+        }
+        const api = new ApiClient(API_BASE_URL);
+        api.setDevGuestId(DEV_GUEST_CLIENT_ID);
+        const socket = new SocketManager(API_BASE_URL);
+        const chatStore = new SqliteChatMessageStore(openExpoChatDatabase);
         return {
-          authRepo: new MockAuthRepository(SecureStore),
-          mediaRepo: new MockMediaRepository(),
-          roomRepo: new MockRoomSyncRepository(),
-          queueRepo: new MockSongQueueRepository(),
-          chatRepo: new MockChatRepository(),
-          disconnectSocket: () => {},
+          authRepo: new ApiAuthRepository(api, SecureStore, () => {
+            socket.disconnect();
+            setCurrentUser(null);
+            setActiveSession(null);
+            setRoomMessages([]);
+            setRoomQueue([]);
+          }),
+          mediaRepo: new ApiMediaRepository(api),
+          roomRepo: new ApiRoomSyncRepository(api, socket),
+          queueRepo: new ApiSongQueueRepository(socket),
+          chatRepo: new ApiChatRepository(api, socket, chatStore),
+          disconnectSocket: () => socket.disconnect(),
+          setDevGuestId: (id: string) => api.setDevGuestId(id),
         };
-      }
-      const api = new ApiClient(API_BASE_URL);
-      api.setDevGuestId(DEV_GUEST_CLIENT_ID);
-      const socket = new SocketManager(API_BASE_URL);
-      const chatStore = new SqliteChatMessageStore(openExpoChatDatabase);
-      return {
-        authRepo: new ApiAuthRepository(api, SecureStore, () => {
-          socket.disconnect();
-          setCurrentUser(null);
-          setActiveSession(null);
-          setRoomMessages([]);
-          setRoomQueue([]);
-        }),
-        mediaRepo: new ApiMediaRepository(api),
-        roomRepo: new ApiRoomSyncRepository(api, socket),
-        queueRepo: new ApiSongQueueRepository(socket),
-        chatRepo: new ApiChatRepository(api, socket, chatStore),
-        disconnectSocket: () => socket.disconnect(),
-      };
-    })();
+      })();
 
     const searchHistoryRepo = new SqliteSearchHistoryRepository();
 
@@ -169,6 +184,8 @@ export default function App(): React.JSX.Element {
       controller: ctrl,
       presenter: new RoomPresenter(),
       disconnectSocket,
+      displayNameStore: nameStore,
+      setDevGuestId,
       authController: new AuthController(
         new RequestSignUpOtpInteractor(authRepo),
         new VerifySignUpOtpInteractor(authRepo),
@@ -182,19 +199,33 @@ export default function App(): React.JSX.Element {
 
   useEffect(() => {
     let active = true;
-    authController
-      .restoreSession()
-      .then((session) => {
-        if (active) setCurrentUser(session?.user ?? null);
+    Promise.all([
+      authController.restoreSession().catch(() => null),
+      displayNameStore.loadDisplayName().catch(() => null),
+      displayNameStore.loadOrCreateGuestId().catch(() => DEV_GUEST_CLIENT_ID),
+    ])
+      .then(([session, savedName, savedGuestId]) => {
+        if (!active) return;
+        setCurrentUser(session?.user ?? null);
+        setDisplayName(savedName);
+        setLocalGuestId(savedGuestId);
+        setDevGuestId(savedGuestId);
       })
-      .catch(() => {})
       .finally(() => {
         if (active) setIsRestoringSession(false);
       });
     return () => {
       active = false;
     };
-  }, [authController]);
+  }, [authController, displayNameStore, setDevGuestId]);
+
+  const handleSaveDisplayName = useCallback(
+    async (nextName: string): Promise<void> => {
+      const saved = await displayNameStore.saveDisplayName(nextName);
+      setDisplayName(saved);
+    },
+    [displayNameStore],
+  );
 
   const activeGroupId = activeSession?.groupId ?? null;
   const activeInviteCode = activeSession?.inviteCode ?? undefined;
@@ -203,9 +234,8 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     activeGroupIdRef.current = activeGroupId;
   }, [activeGroupId]);
-  const effectiveUserId =
-    currentUser?.id ?? (USE_MOCK_REPOSITORIES ? "user_mock_1" : DEV_GUEST_CLIENT_ID);
-  const effectiveUserName = currentUser?.username ?? (USE_MOCK_REPOSITORIES ? "You" : "Guest");
+  const effectiveUserId = currentUser?.id ?? (USE_MOCK_REPOSITORIES ? "user_mock_1" : localGuestId);
+  const effectiveUserName = displayName ?? "Guest";
 
   const reconcileRoomChat = useCallback(
     async (groupId: string) => {
@@ -626,6 +656,8 @@ export default function App(): React.JSX.Element {
               <ActivityIndicator color="#A78BFA" size="large" />
               <Text className="text-sm text-[#9C9CB5]">Opening ChillTogether...</Text>
             </View>
+          ) : !displayName ? (
+            <WelcomeNameScreen onSaveName={handleSaveDisplayName} />
           ) : activeSession ? (
             <RoomScreen
               viewModel={presenter.presentRoom(activeSession, connectionStatus)}
@@ -671,6 +703,8 @@ export default function App(): React.JSX.Element {
                 controller={controller}
                 authController={authController}
                 currentUser={currentUser}
+                displayName={displayName}
+                onUpdateDisplayName={handleSaveDisplayName}
                 onAuthenticated={(session) => {
                   disconnectSocket();
                   setCurrentUser(session.user);

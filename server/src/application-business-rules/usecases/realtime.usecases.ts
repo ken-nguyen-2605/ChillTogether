@@ -262,7 +262,7 @@ export class HandleChatSendUseCase {
         senderUser = null;
       }
     }
-    const resolvedSenderName = senderUser?.username ?? validated.senderName;
+    const resolvedSenderName = validated.senderName ?? senderUser?.username;
 
     const message: ChatMessageDto = {
       id: `msg_${crypto.randomBytes(4).toString('hex')}`,
