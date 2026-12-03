@@ -22,31 +22,18 @@ export class ApiHttpError extends Error {
 }
 
 export class ApiClient {
-  private accessToken: string | null = null;
-  private refreshToken: (() => Promise<void>) | null = null;
-
-  constructor(private readonly baseUrl: string = "http://localhost:4000") {}
-
-  setAccessToken(token: string | null): void {
-    this.accessToken = token;
-  }
-
-  setTokenRefresher(refresh: () => Promise<void>): void {
-    this.refreshToken = refresh;
-  }
+  constructor(
+    private readonly baseUrl: string = "http://localhost:4000",
+    private readonly guestId?: string,
+  ) {}
 
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
-    return this.send<T>(path, init, true);
-  }
-
-  private async send<T>(path: string, init: RequestInit, canRetry: boolean): Promise<T> {
-    const token = this.accessToken;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       ...(init.headers as Record<string, string> | undefined),
     };
-    if (token) {
-      headers.Authorization = `Bearer ${token}`;
+    if (this.guestId) {
+      headers["X-Guest-Id"] = this.guestId;
     }
 
     const abort = new AbortController();
@@ -74,17 +61,6 @@ export class ApiClient {
 
     if (!response.ok) {
       const apiErr = parsed as Partial<ApiErrorPayload>;
-      if (
-        response.status === 401 &&
-        apiErr.error?.code === "TOKEN_EXPIRED" &&
-        canRetry &&
-        token &&
-        this.refreshToken &&
-        !path.startsWith("/api/v1/auth/")
-      ) {
-        if (this.accessToken === token) await this.refreshToken();
-        if (this.accessToken) return this.send<T>(path, init, false);
-      }
       throw new ApiHttpError(
         response.status,
         apiErr.error?.message ?? `Request failed (${response.status})`,

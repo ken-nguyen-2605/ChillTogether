@@ -1,13 +1,12 @@
 import type { YoutubeLandscapeChatOption } from "@enterprise/entities";
-import type { IAuthRepository } from "../repositories";
+import type { IPreferencesRepository } from "../repositories";
 import { GetYoutubeChatOptionUseCase } from "../usecases/get-youtube-chat-option.usecase";
 
 /** UC-11 Interactor: Reads the user's configured YouTube landscape chat mode. */
 export class GetYoutubeChatOptionInteractor implements GetYoutubeChatOptionUseCase {
-  constructor(private readonly authRepo: IAuthRepository) {}
+  constructor(private readonly preferencesRepo: IPreferencesRepository) {}
 
   async execute(): Promise<YoutubeLandscapeChatOption> {
-    // TODO(UC-11): Hydrate preference from local SQLite/SecureStore with Option B fallback.
-    return this.authRepo.getYoutubeChatPreference();
+    return this.preferencesRepo.getYoutubeChatPreference();
   }
 }

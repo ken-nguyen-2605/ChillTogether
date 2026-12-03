@@ -5,24 +5,20 @@ import * as pulumi from '@pulumi/pulumi';
 export interface ServerLambdasInput {
   stage: string;
   table: aws.dynamodb.Table;
-  jwtSecret: pulumi.Output<string>;
   youtubeApiKey: pulumi.Output<string>;
-  allowDevGuestAuth: string;
   wsManagementEndpoint: pulumi.Output<string>;
-  smtpEnvironment: Record<string, pulumi.Input<string>>;
 }
 
 export interface ServerLambdasOutput {
   role: aws.iam.Role;
-  authFn: aws.lambda.Function;
   mediaFn: aws.lambda.Function;
   roomsFn: aws.lambda.Function;
   realtimeFn: aws.lambda.Function;
 }
 
 /**
- * Provisions IAM execution role + 4 domain-grouped ARM64 Node.js 22 Lambdas
- * (`auth`, `media`, `rooms`, `realtime`).
+ * Provisions IAM execution role + 3 domain-grouped ARM64 Node.js 22 Lambdas
+ * (`media`, `rooms`, `realtime`).
  */
 export function createServerLambdas(args: ServerLambdasInput): ServerLambdasOutput {
   const { stage, table } = args;
@@ -69,7 +65,7 @@ export function createServerLambdas(args: ServerLambdasInput): ServerLambdasOutp
   const distLambdasDir = path.resolve(__dirname, '..', '..', 'dist', 'lambdas');
 
   const createFn = (
-    name: 'auth' | 'media' | 'rooms' | 'realtime',
+    name: 'media' | 'rooms' | 'realtime',
     extraEnv: Record<string, pulumi.Input<string>> = {},
   ) =>
     new aws.lambda.Function(`chilltogether-${stage}-${name}`, {
@@ -84,9 +80,7 @@ export function createServerLambdas(args: ServerLambdasInput): ServerLambdasOutp
       environment: {
         variables: {
           DYNAMODB_TABLE_NAME: table.name,
-          JWT_SECRET: args.jwtSecret,
           YOUTUBE_API_KEY: args.youtubeApiKey,
-          ALLOW_DEV_GUEST_AUTH: args.allowDevGuestAuth,
           ...extraEnv,
         },
       },
@@ -99,7 +93,6 @@ export function createServerLambdas(args: ServerLambdasInput): ServerLambdasOutp
 
   return {
     role,
-    authFn: createFn('auth', args.smtpEnvironment),
     mediaFn: createFn('media'),
     roomsFn: createFn('rooms'),
     realtimeFn: createFn('realtime', {

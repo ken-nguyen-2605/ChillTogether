@@ -48,8 +48,8 @@ jobs:
       - name: Typecheck (mobile)
         run: pnpm --filter @chilltogether/mobile run typecheck
 
-      - name: Authentication tests (mobile)
-        run: pnpm --filter @chilltogether/mobile run test:auth
+      - name: Guest identity and preferences tests (mobile)
+        run: pnpm --filter @chilltogether/mobile run test:guest
 
   server:
     name: Server Quality
@@ -94,7 +94,7 @@ jobs:
       - name: Room mode regression tests
         run: pnpm --filter @chilltogether/server run test:room-mode
 
-      - name: Sign-up OTP tests
-        run: pnpm --filter @chilltogether/server run test:signup
+      - name: Guest room integration tests
+        run: pnpm --filter @chilltogether/server run test:guest
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/chilltogether_test

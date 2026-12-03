@@ -1,4 +1,4 @@
-export type { AuthSessionResult, IAuthRepository } from "./auth.repository";
+export type { IPreferencesRepository } from "./preferences.repository";
 export type { IChatRepository } from "./chat.repository";
 export type { IMediaRepository, MediaDiscoveryResult } from "./media.repository";
 export type {

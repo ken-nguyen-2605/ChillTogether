@@ -1,8 +1,7 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import { DomainError } from '../../enterprise-business-rules/entities/index.js';
-import { resolveAuthenticatedUserId } from '../../interface-adapters/auth/bearer-auth.js';
 import { createServerContainer } from '../container.js';
-import { getHeader, runHttpLambda } from './http-adapter.js';
+import { runHttpLambda } from './http-adapter.js';
 
 const container = createServerContainer();
 
@@ -15,12 +14,6 @@ export async function handler(
   event: APIGatewayProxyEventV2,
 ): Promise<APIGatewayProxyStructuredResultV2> {
   return runHttpLambda(event, async () => {
-    resolveAuthenticatedUserId(
-      getHeader(event, 'authorization'),
-      container.tokenService,
-      container.allowDevGuestAuth,
-    );
-
     const method = event.requestContext.http.method.toUpperCase();
     const path = event.rawPath;
     const query = event.queryStringParameters?.query;

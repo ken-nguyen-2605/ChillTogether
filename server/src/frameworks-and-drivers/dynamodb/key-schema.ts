@@ -4,18 +4,6 @@
 export const DDB_GSI1_NAME = 'GSI1';
 
 export const DynamoKeys = {
-  userByEmail: (email: string) => ({
-    PK: `USER#${email.toLowerCase()}`,
-    SK: 'PROFILE',
-  }),
-  userIdGsi: (userId: string) => ({
-    GSI1PK: `USER_ID#${userId}`,
-    GSI1SK: 'PROFILE',
-  }),
-  otpByEmail: (email: string) => ({
-    PK: `OTP#${email.toLowerCase()}`,
-    SK: 'CODE',
-  }),
   mediaById: (mediaId: string) => ({
     PK: `MEDIA#${mediaId}`,
     SK: 'ITEM',

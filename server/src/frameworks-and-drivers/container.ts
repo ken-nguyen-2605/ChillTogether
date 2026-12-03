@@ -3,12 +3,10 @@ import type {
   IConnectionRepository,
   IMediaCatalogRepository,
   IRoomRepository,
-  IUserRepository,
 } from '../application-business-rules/repositories/index.js';
 import type {
   IMusicProvider,
   IRealtimeBroadcaster,
-  ITokenService,
 } from '../application-business-rules/services/index.js';
 import {
   GetMediaSuggestionsUseCase,
@@ -21,17 +19,12 @@ import {
   HandleRoomModeSwitchUseCase,
   HandleRoomPresenceUseCase,
   HandleSyncPingUseCase,
-  IssueAuthTokenUseCase,
   JoinRoomByCodeUseCase,
   PostChatMessageUseCase,
-  ResendSignUpOtpUseCase,
   SearchMediaUseCase,
-  SignUpUseCase,
   StartRoomSessionUseCase,
-  VerifyOtpUseCase,
 } from '../application-business-rules/usecases/index.js';
 import {
-  AuthController,
   MediaController,
   RealtimeController,
   RoomController,
@@ -40,31 +33,23 @@ import {
   DynamoConnectionRepository,
   DynamoMediaCatalogRepository,
   DynamoRoomRepository,
-  DynamoUserRepository,
   createDynamoDocumentClient,
 } from './dynamodb/index.js';
 import {
   MemoryConnectionRepository,
   MemoryMediaCatalogRepository,
   MemoryRoomRepository,
-  MemoryUserRepository,
 } from './memory/index.js';
 import { AudiusMusicProvider, NoopMusicProvider } from './external/audius-music.provider.js';
-import { PostgresRoomRepository, PostgresUserRepository } from './postgres/index.js';
-import { SmtpOtpEmailSender } from './external/smtp-otp-email.service.js';
-import { JwtTokenService } from './security/jwt-token.service.js';
+import { PostgresRoomRepository } from './postgres/index.js';
 
 export interface ServerContainer {
   storageMode: 'dynamodb' | 'postgres' | 'memory';
   pgPool: Pool | null;
-  allowDevGuestAuth: boolean;
-  tokenService: ITokenService;
   musicProvider: IMusicProvider;
-  userRepo: IUserRepository;
   mediaRepo: IMediaCatalogRepository;
   roomRepo: IRoomRepository;
   connectionRepo: IConnectionRepository;
-  authController: AuthController;
   mediaController: MediaController;
   roomController: RoomController;
   createRealtimeController: (broadcaster: IRealtimeBroadcaster) => RealtimeController;
@@ -93,13 +78,10 @@ function createMusicProvider(): IMusicProvider {
  * into shared Layer 2 use cases and Layer 3 controllers.
  */
 export function createServerContainer(): ServerContainer {
-  const jwtSecret = process.env.JWT_SECRET ?? 'dev-only-secret-change-in-env';
   const youtubeApiKey = process.env.YOUTUBE_API_KEY?.trim() ?? '';
-  const allowDevGuestAuth = process.env.ALLOW_DEV_GUEST_AUTH === 'true';
   const dynamoTableName = process.env.DYNAMODB_TABLE_NAME?.trim() ?? '';
   const databaseUrl = process.env.DATABASE_URL?.trim() ?? '';
 
-  const tokenService = new JwtTokenService(jwtSecret);
   const musicProvider = createMusicProvider();
 
   const isDynamo = Boolean(dynamoTableName);
@@ -111,13 +93,6 @@ export function createServerContainer(): ServerContainer {
           connectionTimeoutMillis: 10000,
         })
       : null;
-
-  const userRepo: IUserRepository =
-    isDynamo && docClient
-      ? new DynamoUserRepository(docClient, dynamoTableName)
-      : pgPool
-        ? new PostgresUserRepository(pgPool)
-        : new MemoryUserRepository();
 
   const mediaRepo: IMediaCatalogRepository =
     isDynamo && docClient
@@ -135,22 +110,6 @@ export function createServerContainer(): ServerContainer {
     isDynamo && docClient
       ? new DynamoConnectionRepository(docClient, dynamoTableName)
       : new MemoryConnectionRepository();
-
-  const smtpPort = Number(process.env.SMTP_PORT || 587);
-  const emailSender = new SmtpOtpEmailSender({
-    host: process.env.SMTP_HOST?.trim() ?? '',
-    port: smtpPort,
-    secure: process.env.SMTP_SECURE === 'true' || smtpPort === 465,
-    user: process.env.SMTP_USER?.trim() ?? '',
-    pass: process.env.SMTP_PASS ?? '',
-    from: process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim() || '',
-  });
-  const authController = new AuthController(
-    new SignUpUseCase(userRepo, emailSender),
-    new VerifyOtpUseCase(userRepo, tokenService),
-    new IssueAuthTokenUseCase(userRepo, tokenService),
-    new ResendSignUpOtpUseCase(userRepo, emailSender),
-  );
 
   const mediaController = new MediaController(
     new SearchMediaUseCase(mediaRepo),
@@ -179,14 +138,10 @@ export function createServerContainer(): ServerContainer {
   return {
     storageMode: isDynamo ? 'dynamodb' : pgPool ? 'postgres' : 'memory',
     pgPool,
-    allowDevGuestAuth,
-    tokenService,
     musicProvider,
-    userRepo,
     mediaRepo,
     roomRepo,
     connectionRepo,
-    authController,
     mediaController,
     roomController,
     createRealtimeController,

@@ -1,30 +1,24 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
-import type { RoomSession, User } from "@enterprise/entities";
-import type { AuthSessionResult } from "@application/repositories";
-import type { AuthController } from "@interface/controllers/auth.controller";
+import type { RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
 import { LibraryScreen } from "../screens/LibraryScreen";
-import { ProfileScreen } from "../screens/ProfileScreen";
+import { SettingsScreen } from "../screens/SettingsScreen";
 
 export type MainTabParamList = {
   Feed: undefined;
   Search: { initialQuery?: string; submitId?: number } | undefined;
   Library: undefined;
-  Profile: undefined;
+  Settings: undefined;
 };
 
 const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export interface MainTabNavigatorProps {
   controller: RoomController;
-  authController: AuthController;
-  currentUser: User | null;
-  onAuthenticated: (session: AuthSessionResult) => void;
-  onLoggedOut: () => void;
   onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
 }
 
@@ -38,15 +32,11 @@ const TAB_ICONS: Record<
   Feed: { active: "home", inactive: "home-outline" },
   Search: { active: "search", inactive: "search-outline" },
   Library: { active: "albums", inactive: "albums-outline" },
-  Profile: { active: "person", inactive: "person-outline" },
+  Settings: { active: "settings", inactive: "settings-outline" },
 };
 
 export function MainTabNavigator({
   controller,
-  authController,
-  currentUser,
-  onAuthenticated,
-  onLoggedOut,
   onEnteredRoom,
 }: MainTabNavigatorProps): React.JSX.Element {
   return (
@@ -100,17 +90,7 @@ export function MainTabNavigator({
       <Tab.Screen name="Library">
         {({ navigation }) => <LibraryScreen onBrowseFeed={() => navigation.navigate("Feed")} />}
       </Tab.Screen>
-      <Tab.Screen name="Profile">
-        {() => (
-          <ProfileScreen
-            controller={controller}
-            authController={authController}
-            currentUser={currentUser}
-            onAuthenticated={onAuthenticated}
-            onLoggedOut={onLoggedOut}
-          />
-        )}
-      </Tab.Screen>
+      <Tab.Screen name="Settings">{() => <SettingsScreen controller={controller} />}</Tab.Screen>
     </Tab.Navigator>
   );
 }

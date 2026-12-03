@@ -23,10 +23,7 @@ import {
   isRoomAlive,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
-import type {
-  IMediaCatalogRepository,
-  IRoomRepository,
-} from '../repositories/index.js';
+import type { IMediaCatalogRepository, IRoomRepository } from '../repositories/index.js';
 import type { IRealtimeBroadcaster } from '../services/index.js';
 
 function toStateUpdate(
@@ -67,10 +64,7 @@ export class HandleSyncPingUseCase {
 export class HandleRoomJoinUseCase {
   constructor(private readonly roomRepo: IRoomRepository) {}
 
-  async execute(input: {
-    userId: string;
-    payload: RoomJoinPayload;
-  }): Promise<{
+  async execute(input: { userId: string; payload: RoomJoinPayload }): Promise<{
     ok: true;
     group_id: string;
     sync_state: StateUpdatedPayload | null;
@@ -171,11 +165,7 @@ export class HandleQueueAddUseCase {
     }
 
     const media = await this.mediaRepo.findById(input.payload.media_id);
-    const { item, queue } = appendSongToQueue(
-      room,
-      media,
-      input.payload.requester_id || input.userId,
-    );
+    const { item, queue } = appendSongToQueue(room, media, input.userId);
 
     const nowMs = Date.now();
     room.queue = queue;
@@ -215,7 +205,11 @@ export class HandleQueueReorderUseCase {
       queue: reorderedQueue,
       server_timestamp_ms: nowMs,
     };
-    await this.broadcaster.broadcastToRoom(input.payload.group_id, 'queue:updated', broadcastPayload);
+    await this.broadcaster.broadcastToRoom(
+      input.payload.group_id,
+      'queue:updated',
+      broadcastPayload,
+    );
     return { ok: true, queue: reorderedQueue };
   }
 }
@@ -251,7 +245,7 @@ export class HandleChatSendUseCase {
       id: `msg_${crypto.randomBytes(4).toString('hex')}`,
       client_message_id: validated.clientMessageId,
       group_id: room.groupId,
-      sender_id: input.payload.sender_id || input.userId,
+      sender_id: input.userId,
       content: validated.content,
       msg_type: validated.msgType,
       created_at: new Date().toISOString(),
@@ -269,10 +263,7 @@ export class HandleRoomModeSwitchUseCase {
     private readonly broadcaster: IRealtimeBroadcaster,
   ) {}
 
-  async execute(input: {
-    userId: string;
-    payload: RoomModeSwitchPayload;
-  }): Promise<{
+  async execute(input: { userId: string; payload: RoomModeSwitchPayload }): Promise<{
     ok: true;
     group_id: string;
     session_type: 'MUSIC' | 'YOUTUBE';

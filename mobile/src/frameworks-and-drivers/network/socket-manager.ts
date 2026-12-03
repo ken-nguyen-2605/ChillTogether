@@ -16,7 +16,7 @@ const DEFAULT_ACK_TIMEOUT_MS = 5000;
 
 export class SocketManager {
   private socket: Socket | null = null;
-  private lastUserId = "usr_anonymous";
+  private lastGuestId: string | null = null;
   private connectionState: RealtimeConnectionState = "SYNCING";
   private readonly connectionListeners = new Set<(state: RealtimeConnectionState) => void>();
   private readonly eventListeners = new Map<string, Set<(payload: unknown) => void>>();
@@ -27,8 +27,9 @@ export class SocketManager {
     return this.connectionState;
   }
 
-  connect(userId: string): Socket {
-    this.lastUserId = userId;
+  connect(guestId: string): Socket {
+    if (this.lastGuestId !== guestId && this.socket) this.disconnect();
+    this.lastGuestId = guestId;
     if (this.socket) {
       if (!this.socket.connected) {
         this.setConnectionState("SYNCING");
@@ -40,7 +41,7 @@ export class SocketManager {
     this.setConnectionState("SYNCING");
     const socket = io(this.serverUrl, {
       transports: ["websocket"],
-      auth: { userId },
+      auth: { guestId },
       reconnection: true,
       reconnectionDelay: 1000,
       reconnectionDelayMax: 5000,
@@ -76,8 +77,10 @@ export class SocketManager {
     return socket;
   }
 
-  async ensureConnected(userId?: string, timeoutMs = DEFAULT_ACK_TIMEOUT_MS): Promise<Socket> {
-    const socket = this.connect(userId ?? this.lastUserId);
+  async ensureConnected(guestId?: string, timeoutMs = DEFAULT_ACK_TIMEOUT_MS): Promise<Socket> {
+    const identity = guestId ?? this.lastGuestId;
+    if (!identity) throw new Error("Open a room before connecting.");
+    const socket = this.connect(identity);
     if (socket.connected) {
       return socket;
     }
