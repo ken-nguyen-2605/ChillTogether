@@ -48,6 +48,7 @@ export function createHttpApi(args: HttpApiInput) {
   const routes: Array<{ key: string; routeKey: string; integrationId: aws.apigatewayv2.Integration['id'] }> = [
     { key: 'auth-signup', routeKey: 'POST /api/v1/auth/signup', integrationId: integrations.auth.id },
     { key: 'auth-otp', routeKey: 'POST /api/v1/auth/verify-otp', integrationId: integrations.auth.id },
+    { key: 'auth-resend-otp', routeKey: 'POST /api/v1/auth/resend-otp', integrationId: integrations.auth.id },
     { key: 'auth-token', routeKey: 'POST /api/v1/auth/token', integrationId: integrations.auth.id },
     { key: 'media-search', routeKey: 'GET /api/v1/media', integrationId: integrations.media.id },
     {

@@ -9,6 +9,7 @@ import {
   QueueItem,
   type RoomSession,
   type MediaItem,
+  type User,
   type YoutubeLandscapeChatOption,
 } from "./src/enterprise-business-rules/entities";
 import {
@@ -25,6 +26,9 @@ import {
   RemoveRecentSearchInteractor,
   ReorderSongQueueInteractor,
   ResyncRoomInteractor,
+  RequestSignUpOtpInteractor,
+  ResendSignUpOtpInteractor,
+  VerifySignUpOtpInteractor,
   SearchMediaInteractor,
   SendChatMessageInteractor,
   SetYoutubeChatOptionInteractor,
@@ -33,6 +37,7 @@ import {
 } from "./src/application-business-rules/interactors";
 import type { RoomSyncSubscription } from "./src/application-business-rules/usecases";
 import { RoomController } from "./src/interface-adapters/controllers/room.controller";
+import { AuthController } from "./src/interface-adapters/controllers/auth.controller";
 import {
   RoomPresenter,
   type RoomConnectionStatus,
@@ -79,6 +84,7 @@ const APP_THEME = {
 
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
@@ -93,7 +99,7 @@ export default function App(): React.JSX.Element {
     clockOffsetMsRef.current = clockOffsetMs;
   }, [clockOffsetMs]);
 
-  const { controller, presenter } = useMemo(() => {
+  const { controller, presenter, authController } = useMemo(() => {
     const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo } = (() => {
       if (USE_MOCK_REPOSITORIES) {
         return {
@@ -138,7 +144,15 @@ export default function App(): React.JSX.Element {
       setYoutubeChatOption: new SetYoutubeChatOptionInteractor(authRepo),
     });
 
-    return { controller: ctrl, presenter: new RoomPresenter() };
+    return {
+      controller: ctrl,
+      presenter: new RoomPresenter(),
+      authController: new AuthController(
+        new RequestSignUpOtpInteractor(authRepo),
+        new VerifySignUpOtpInteractor(authRepo),
+        new ResendSignUpOtpInteractor(authRepo),
+      ),
+    };
   }, []);
 
   const activeGroupId = activeSession?.groupId ?? null;
@@ -540,8 +554,14 @@ export default function App(): React.JSX.Element {
               }}
             />
           ) : (
-            <NavigationContainer theme={APP_THEME}>
-              <MainTabNavigator controller={controller} onEnteredRoom={handleEnteredRoom} />
+            <NavigationContainer key={currentUser?.id ?? "guest"} theme={APP_THEME}>
+              <MainTabNavigator
+                controller={controller}
+                authController={authController}
+                currentUser={currentUser}
+                onSignedUp={(session) => setCurrentUser(session.user)}
+                onEnteredRoom={handleEnteredRoom}
+              />
             </NavigationContainer>
           )}
         </SafeAreaView>

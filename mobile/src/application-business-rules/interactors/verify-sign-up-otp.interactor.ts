@@ -9,7 +9,9 @@ export class VerifySignUpOtpInteractor implements VerifySignUpOtpUseCase {
   constructor(private readonly authRepo: IAuthRepository) {}
 
   async execute(input: VerifySignUpOtpInput): Promise<AuthSessionResult> {
-    // TODO(UC-01): Enforce 6-digit OTP format and handle expired/invalid OTP retries.
+    if (!/^\d{6}$/.test(input.otpCode.trim())) {
+      throw new Error("Enter the 6-digit verification code.");
+    }
     return this.authRepo.verifyEmailOtp(input.email.trim().toLowerCase(), input.otpCode.trim());
   }
 }

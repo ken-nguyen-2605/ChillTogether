@@ -13,7 +13,11 @@ export type ErrorCode =
   | 'ROOM_NOT_FOUND'
   | 'SESSION_ALREADY_ACTIVE'
   | 'INVALID_ACTION'
-  | 'INVALID_OTP';
+  | 'INVALID_OTP'
+  | 'EMAIL_ALREADY_EXISTS'
+  | 'ACCOUNT_UNVERIFIED'
+  | 'OTP_RATE_LIMITED'
+  | 'EMAIL_DELIVERY_FAILED';
 
 export interface ErrorEnvelope {
   error: {

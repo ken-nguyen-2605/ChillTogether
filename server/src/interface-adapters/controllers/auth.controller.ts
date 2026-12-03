@@ -1,6 +1,7 @@
 import type { AuthTokenRequest } from '../../types/contracts.js';
 import type {
   IssueAuthTokenUseCase,
+  ResendSignUpOtpUseCase,
   SignUpUseCase,
   VerifyOtpUseCase,
 } from '../../application-business-rules/usecases/index.js';
@@ -14,6 +15,7 @@ export class AuthController {
     private readonly signUpUseCase: SignUpUseCase,
     private readonly verifyOtpUseCase: VerifyOtpUseCase,
     private readonly issueAuthTokenUseCase: IssueAuthTokenUseCase,
+    private readonly resendOtpUseCase: ResendSignUpOtpUseCase,
   ) {}
 
   async signUp(body: {
@@ -28,6 +30,10 @@ export class AuthController {
   async verifyOtp(body: { email?: string; otp_code?: string }): Promise<HttpResponse> {
     const result = await this.verifyOtpUseCase.execute(body);
     return { statusCode: 200, body: result };
+  }
+
+  async resendOtp(body: { email?: string }): Promise<HttpResponse> {
+    return { statusCode: 200, body: await this.resendOtpUseCase.execute(body) };
   }
 
   async issueToken(body: AuthTokenRequest): Promise<HttpResponse> {

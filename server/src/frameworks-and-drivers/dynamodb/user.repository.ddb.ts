@@ -3,9 +3,15 @@ import {
   GetCommand,
   PutCommand,
   QueryCommand,
+  UpdateCommand,
   type DynamoDBDocumentClient,
 } from '@aws-sdk/lib-dynamodb';
-import type { OtpRecord, UserRecord } from '../../enterprise-business-rules/entities/index.js';
+import {
+  DomainError,
+  MAX_OTP_ATTEMPTS,
+  type OtpRecord,
+  type UserRecord,
+} from '../../enterprise-business-rules/entities/index.js';
 import type { IUserRepository } from '../../application-business-rules/repositories/index.js';
 import { DDB_GSI1_NAME, DynamoKeys } from './key-schema.js';
 
@@ -23,6 +29,7 @@ export class DynamoUserRepository implements IUserRepository {
       new GetCommand({
         TableName: this.tableName,
         Key: DynamoKeys.userByEmail(email),
+        ConsistentRead: true,
       }),
     );
     return (res.Item?.data as UserRecord | undefined) ?? null;
@@ -46,17 +53,27 @@ export class DynamoUserRepository implements IUserRepository {
   }
 
   async saveUser(user: UserRecord): Promise<void> {
-    await this.docClient.send(
-      new PutCommand({
-        TableName: this.tableName,
-        Item: {
-          ...DynamoKeys.userByEmail(user.email),
-          ...DynamoKeys.userIdGsi(user.id),
-          entityType: 'USER',
-          data: user,
-        },
-      }),
-    );
+    try {
+      await this.docClient.send(
+        new PutCommand({
+          TableName: this.tableName,
+          ConditionExpression: 'attribute_not_exists(PK) OR #data.#id = :id',
+          ExpressionAttributeNames: { '#data': 'data', '#id': 'id' },
+          ExpressionAttributeValues: { ':id': user.id },
+          Item: {
+            ...DynamoKeys.userByEmail(user.email),
+            ...DynamoKeys.userIdGsi(user.id),
+            entityType: 'USER',
+            data: user,
+          },
+        }),
+      );
+    } catch (err) {
+      if (err instanceof Error && err.name === 'ConditionalCheckFailedException') {
+        throw new DomainError(409, 'EMAIL_ALREADY_EXISTS', 'This email is already registered.');
+      }
+      throw err;
+    }
   }
 
   async saveOtp(otp: OtpRecord): Promise<void> {
@@ -78,6 +95,7 @@ export class DynamoUserRepository implements IUserRepository {
       new GetCommand({
         TableName: this.tableName,
         Key: DynamoKeys.otpByEmail(email),
+        ConsistentRead: true,
       }),
     );
     return (res.Item?.data as OtpRecord | undefined) ?? null;
@@ -90,5 +108,64 @@ export class DynamoUserRepository implements IUserRepository {
         Key: DynamoKeys.otpByEmail(email),
       }),
     );
+  }
+
+  async recordFailedOtpAttempt(email: string, code: string): Promise<void> {
+    try {
+      await this.docClient.send(
+        new UpdateCommand({
+          TableName: this.tableName,
+          Key: DynamoKeys.otpByEmail(email),
+          UpdateExpression: 'SET #data.#attempts = if_not_exists(#data.#attempts, :zero) + :one',
+          ConditionExpression:
+            '#data.#code = :code AND (attribute_not_exists(#data.#attempts) OR #data.#attempts < :max)',
+          ExpressionAttributeNames: {
+            '#data': 'data',
+            '#code': 'code',
+            '#attempts': 'failedAttempts',
+          },
+          ExpressionAttributeValues: {
+            ':code': code,
+            ':max': MAX_OTP_ATTEMPTS,
+            ':zero': 0,
+            ':one': 1,
+          },
+        }),
+      );
+    } catch (err) {
+      if (!(err instanceof Error && err.name === 'ConditionalCheckFailedException')) {
+        throw err;
+      }
+    }
+  }
+
+  async consumeOtp(email: string, code: string, nowMs: number): Promise<boolean> {
+    try {
+      await this.docClient.send(
+        new DeleteCommand({
+          TableName: this.tableName,
+          Key: DynamoKeys.otpByEmail(email),
+          ConditionExpression:
+            '#data.#code = :code AND #data.#expires > :now AND (attribute_not_exists(#data.#attempts) OR #data.#attempts < :max)',
+          ExpressionAttributeNames: {
+            '#data': 'data',
+            '#code': 'code',
+            '#expires': 'expiresAtMs',
+            '#attempts': 'failedAttempts',
+          },
+          ExpressionAttributeValues: {
+            ':code': code,
+            ':now': nowMs,
+            ':max': MAX_OTP_ATTEMPTS,
+          },
+        }),
+      );
+      return true;
+    } catch (err) {
+      if (err instanceof Error && err.name === 'ConditionalCheckFailedException') {
+        return false;
+      }
+      throw err;
+    }
   }
 }

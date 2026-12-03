@@ -9,14 +9,47 @@ const SECURE_PREF_YT_CHAT_KEY = "chilltogether_yt_landscape_chat";
  * for local UI development and testing without a live backend.
  */
 export class MockAuthRepository implements IAuthRepository {
+  private readonly signUps = new Map<
+    string,
+    { username: string; expiresAt: number; verified: boolean }
+  >();
   private youtubeChatPreference: YoutubeLandscapeChatOption = "OPTION_A_HIDE_VIDEO";
 
-  async requestEmailOtp(_email: string, _username: string, _password: string): Promise<void> {
-    // No-op in mock mode.
+  async requestEmailOtp(email: string, username: string, _password: string): Promise<void> {
+    const existing = this.signUps.get(email);
+    if (existing) {
+      throw Object.assign(
+        new Error(
+          existing.verified
+            ? "This email is already registered."
+            : "This email is awaiting verification. Enter your code or request a new one.",
+        ),
+        {
+          code: existing.verified ? "EMAIL_ALREADY_EXISTS" : "ACCOUNT_UNVERIFIED",
+        },
+      );
+    }
+    this.signUps.set(email, { username, expiresAt: Date.now() + 10 * 60_000, verified: false });
   }
 
-  async verifyEmailOtp(email: string, _otpCode: string): Promise<AuthSessionResult> {
+  async verifyEmailOtp(email: string, otpCode: string): Promise<AuthSessionResult> {
+    const pending = this.signUps.get(email);
+    if (!pending || pending.verified || pending.expiresAt <= Date.now()) {
+      throw new Error("This code has expired. Request a new code.");
+    }
+    if (otpCode !== "123456") {
+      throw new Error("Incorrect code. Please try again.");
+    }
+    pending.verified = true;
     return this.buildSession(email);
+  }
+
+  async resendEmailOtp(email: string): Promise<void> {
+    const pending = this.signUps.get(email);
+    if (!pending || pending.verified) {
+      throw new Error("No account is awaiting verification for this email.");
+    }
+    pending.expiresAt = Date.now() + 10 * 60_000;
   }
 
   async loginWithPassword(email: string, _password: string): Promise<AuthSessionResult> {
@@ -57,7 +90,7 @@ export class MockAuthRepository implements IAuthRepository {
       expiresIn: 3600,
       user: new User({
         id: "user_mock_1",
-        username: safeEmail.split("@")[0],
+        username: this.signUps.get(email)?.username || safeEmail.split("@")[0],
         email: safeEmail,
         avatarUrl: null,
         isVerified: true,

@@ -20,13 +20,21 @@ export async function handler(
     const path = event.rawPath;
 
     if (method === 'POST' && path === '/api/v1/auth/signup') {
-      const body = parseJsonBody<{ email?: string; username?: string; password?: string }>(event);
+      const body = parseJsonBody<{
+        email?: string;
+        username?: string;
+        password?: string;
+      }>(event);
       return container.authController.signUp(body);
     }
 
     if (method === 'POST' && path === '/api/v1/auth/verify-otp') {
       const body = parseJsonBody<{ email?: string; otp_code?: string }>(event);
       return container.authController.verifyOtp(body);
+    }
+
+    if (method === 'POST' && path === '/api/v1/auth/resend-otp') {
+      return container.authController.resendOtp(parseJsonBody<{ email?: string }>(event));
     }
 
     if (method === 'POST' && path === '/api/v1/auth/token') {

@@ -13,6 +13,7 @@ export interface AuthSessionResult {
 
 export interface IAuthRepository {
   requestEmailOtp(email: string, username: string, password: string): Promise<void>;
+  resendEmailOtp(email: string): Promise<void>;
   verifyEmailOtp(email: string, otpCode: string): Promise<AuthSessionResult>;
   loginWithPassword(email: string, password: string): Promise<AuthSessionResult>;
   loginWithGoogleOAuth(idToken: string): Promise<AuthSessionResult>;

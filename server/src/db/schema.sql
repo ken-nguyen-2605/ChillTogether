@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS email_otps (
   email VARCHAR(255) PRIMARY KEY,
   otp_code CHAR(6) NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
+  failed_attempts INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 

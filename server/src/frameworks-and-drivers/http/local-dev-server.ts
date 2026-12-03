@@ -43,7 +43,7 @@ function sendHttpResponse(res: Response, response: HttpResponse): void {
  * Layer 4 (Frameworks & Drivers): Unified local Express + Socket.IO dev server
  * sharing the exact same Clean Architecture controllers as AWS Lambda.
  */
-export function startLocalDevServer(): void {
+export function startLocalDevServer(): http.Server {
   const port = Number(process.env.PORT ?? 4000);
   const container = createServerContainer();
   const dbPool = container.pgPool;
@@ -126,6 +126,11 @@ export function startLocalDevServer(): void {
     handleAsync((req) => container.authController.issueToken(req.body as AuthTokenRequest)),
   );
 
+  app.post(
+    '/api/v1/auth/resend-otp',
+    handleAsync((req) => container.authController.resendOtp(req.body as { email?: string })),
+  );
+
   app.get(
     '/api/v1/media',
     requireAuth,
@@ -198,6 +203,9 @@ export function startLocalDevServer(): void {
   );
 
   const httpServer = http.createServer(app);
+  if (dbPool) {
+    httpServer.on('close', () => { void dbPool.end(); });
+  }
   const io = new SocketIOServer(httpServer, { cors: { origin: '*' } });
   const realtimeController = container.createRealtimeController(new SocketIoBroadcaster(io));
 
@@ -350,4 +358,5 @@ export function startLocalDevServer(): void {
       `ChillTogether unified server listening on http://localhost:${port} (storage=${container.storageMode})`,
     );
   });
+  return httpServer;
 }

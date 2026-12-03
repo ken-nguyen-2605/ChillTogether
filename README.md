@@ -102,12 +102,40 @@ Press `a` to open on an Android emulator, `i` for iOS simulator, or scan the QR 
 
 ---
 
+## Email OTP Sign-Up (UC-01)
+
+Open **Profile → Create account** to register. Enter an email, password (6–128 characters), and an optional username. Enter the six-digit code from your email to activate the account and return to Feed. Invalid or expired codes show an inline error; a new code can be requested after 60 seconds.
+
+Configure the sending mailbox in `server/.env` before trying real email delivery:
+
+```dotenv
+SMTP_HOST=smtp.example.com
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER=your-smtp-user
+SMTP_PASS=your-smtp-password
+SMTP_FROM=ChillTogether <no-reply@example.com>
+```
+
+Use the host, credentials, and sender supplied by your mail provider. Set `SMTP_SECURE=true` for port 465; port 587 uses STARTTLS. Restart the backend after editing these values. Without SMTP configuration, registration reports a delivery error rather than returning a usable code.
+
+With `DATABASE_URL` set, users and OTPs are stored in PostgreSQL; the auth repository creates its tables and adds `failed_attempts` for older schemas. With no database configured, local users live in memory and disappear when the backend restarts. DynamoDB storage is also supported.
+
+The auth API includes `POST /api/v1/auth/signup`, `POST /api/v1/auth/resend-otp`, and `POST /api/v1/auth/verify-otp`. Codes expire after ten minutes, are limited to five incorrect attempts, and are consumed once. Verified accounts cannot be overwritten by a new sign-up. New passwords use salted scrypt hashes; existing SHA-256 accounts remain compatible.
+
+Run `pnpm --filter @chilltogether/server run test:signup` for the regression tests. Set `TEST_DATABASE_URL` to a dedicated PostgreSQL test database to include database integration tests; CI provisions one automatically. Tests capture SMTP messages locally without sending real email.
+
+For UI-only testing, set `EXPO_PUBLIC_USE_MOCKS=true` and use the mock code `123456`. For real SMTP, use `EXPO_PUBLIC_USE_MOCKS=false`. After verification, access and refresh tokens are saved with SecureStore.
+
+For AWS, set Pulumi config `smtpHost`, `smtpPort`, `smtpSecure`, `smtpUser`, `smtpFrom`, and `smtpPass` (using `pulumi config set --secret smtpPass`). The auth Lambda receives these settings. Google OAuth and the sign-in screen remain in UC-02.
+
 ## Change Log Against Assignment 01 Spec
 
 All design deviations between the Assignment 01 specification and the Assignment 02 implementation (`mobile/`, `server/`) are tracked below per the course rubric.
 
 | Date | Area | Spec Reference | Change & Rationale |
 | :--- | :--- | :--- | :--- |
+| 2026-12-03 | Email OTP Sign-Up (UC-01) | Assignment 01 FR-01 | Added sign-up/verification UI, SMTP delivery and resend, PostgreSQL auth persistence, one-time OTP consumption, and salted password hashing. Existing sign-in tokens and SHA-256 accounts remain compatible. |
 | 2026-11-16 | Project Scaffold | Assignment 01 Ch. 4 & Ch. 5 | Initial repository scaffold aligning `mobile/` 4-layer Clean Architecture and `server/` unified Express + Socket.IO + PostgreSQL contracts. |
 | 2026-11-16 | Monorepo & Tooling | Assignment 01 Ch. 4 | Adopted **PNPM Workspaces + Turborepo** (`node-linker=hoisted`) and Expo (`expo-sqlite`, `expo-secure-store`, `expo-screen-orientation`) for fast cached monorepo tasks and unified cross-platform builds. |
 | 2026-12-02 | Synchronized Media Playback (UC-06) | Assignment 01 Ch. 4 & FR-04 | Integrated `react-native-youtube-iframe` (`react-native-webview`) for Watch Party playback and `expo-audio` (official Expo SDK 58 audio module) for Music playback so synchronized playback and `<= 500 ms` drift correction run natively inside Expo Go without requiring custom native prebuilds. |

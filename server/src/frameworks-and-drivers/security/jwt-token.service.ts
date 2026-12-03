@@ -1,9 +1,6 @@
 import jwt from 'jsonwebtoken';
 import type { AuthTokenResponse } from '../../types/contracts.js';
-import {
-  DomainError,
-  type UserRecord,
-} from '../../enterprise-business-rules/entities/index.js';
+import { DomainError, type UserRecord } from '../../enterprise-business-rules/entities/index.js';
 import type { ITokenService } from '../../application-business-rules/services/index.js';
 
 /**
@@ -33,8 +30,8 @@ export class JwtTokenService implements ITokenService {
 
   verifyAccessToken(token: string): { userId: string } {
     try {
-      const decoded = jwt.verify(token, this.jwtSecret) as { sub?: string };
-      if (!decoded.sub) {
+      const decoded = jwt.verify(token, this.jwtSecret) as { sub?: string; type?: string };
+      if (!decoded.sub || decoded.type === 'refresh') {
         throw new DomainError(401, 'TOKEN_EXPIRED', 'Token subject is missing.');
       }
       return { userId: decoded.sub };
