@@ -350,7 +350,7 @@ export class PostgresRoomRepository implements IRoomRepository {
 
       await client.query(
         `UPDATE active_rooms
-         SET queue = $2::jsonb, updated_at = NOW()
+         SET queue = $2::jsonb
          WHERE group_id = $1`,
         [groupId, JSON.stringify(reordered)],
       );
@@ -378,7 +378,7 @@ export class PostgresRoomRepository implements IRoomRepository {
     }
     const res = await this.pool.query<ActiveRoomRow>(
       `UPDATE active_rooms
-       SET active_participant_count = $2, updated_at = NOW()
+       SET active_participant_count = $2
        WHERE group_id = $1
        RETURNING group_id, session_id, invite_code, host_user_id, current_media_id, current_media,
                  session_type, is_playing, playback_pos_ms, active_participant_count, queue, updated_at`,

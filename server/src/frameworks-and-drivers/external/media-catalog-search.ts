@@ -1,7 +1,7 @@
 import type { MediaItemDto } from '../../types/contracts.js';
 import { DEFAULT_MEDIA_CATALOG } from '../../enterprise-business-rules/entities/index.js';
 import type { IMusicProvider } from '../../application-business-rules/services/index.js';
-import { searchYoutubeVideos } from './youtube-proxy.js';
+import { getTrendingYoutubeVideos, searchYoutubeVideos } from './youtube-proxy.js';
 
 export interface MergedMediaSearchResult {
   items: MediaItemDto[];
@@ -42,7 +42,7 @@ export async function searchMergedMediaCatalog({
 
   const wantsSongs = !filterType || filterType === 'SONG' || filterType === 'AUDIO';
   const wantsYoutube =
-    Boolean(rawQuery && youtubeApiKey) &&
+    Boolean(youtubeApiKey) &&
     (!filterType || filterType === 'YOUTUBE' || filterType === 'VIDEO');
 
   const [liveSongs, liveYoutube] = await Promise.all([
@@ -52,13 +52,14 @@ export async function searchMergedMediaCatalog({
         : musicProvider.getTrendingSongs()
       : Promise.resolve<MediaItemDto[]>([]),
     wantsYoutube
-      ? searchYoutubeVideos(rawQuery, youtubeApiKey)
+      ? rawQuery
+        ? searchYoutubeVideos(rawQuery, youtubeApiKey)
+        : getTrendingYoutubeVideos(youtubeApiKey)
       : Promise.resolve<MediaItemDto[]>([]),
   ]);
 
   const songs = liveSongs.length > 0 ? liveSongs : localSongs;
-  const seenYoutubeIds = new Set(liveYoutube.map((item) => item.id));
-  const youtube = [...liveYoutube, ...localYoutube.filter((item) => !seenYoutubeIds.has(item.id))];
+  const youtube = liveYoutube.length > 0 ? liveYoutube : localYoutube;
 
   return {
     items: [...songs, ...youtube],

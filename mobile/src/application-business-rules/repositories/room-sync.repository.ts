@@ -28,10 +28,19 @@ export interface ShareInviteCodePayload {
   message: string;
 }
 
+export type TrackChangeDirection = "NEXT" | "PREV";
+
+export interface TrackChangeInput {
+  groupId: string;
+  direction: TrackChangeDirection;
+  expectedMediaId?: string;
+}
+
 export interface IRoomSyncRepository {
   createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession>;
   joinRoomByInviteCode(inviteCode: string): Promise<RoomSession>;
   emitPlaybackControl(input: PlaybackControlInput): Promise<void>;
+  changeTrack?(input: TrackChangeInput): Promise<void>;
   measureClockOffsetMs(): Promise<number>;
   requestRoomSync(groupId: string, inviteCode?: string): Promise<RoomPlaybackStateEvent | null>;
   subscribePlaybackState(

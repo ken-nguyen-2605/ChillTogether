@@ -19,6 +19,7 @@ import {
   HandleRoomModeSwitchUseCase,
   HandleRoomPresenceUseCase,
   HandleSyncPingUseCase,
+  HandleTrackChangeUseCase,
   JoinRoomByCodeUseCase,
   PostChatMessageUseCase,
   SearchMediaUseCase,
@@ -137,6 +138,7 @@ export function createServerContainer(options: ServerContainerOptions = {}): Ser
       new HandleChatSendUseCase(roomRepo, broadcaster),
       new HandleRoomModeSwitchUseCase(roomRepo, broadcaster),
       new HandleSyncPingUseCase(),
+      new HandleTrackChangeUseCase(roomRepo, mediaRepo, broadcaster),
     );
 
   return {

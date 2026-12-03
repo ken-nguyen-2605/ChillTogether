@@ -1,11 +1,22 @@
-import React, { useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import React, { useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Keyboard,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { INVITE_CODE_PATTERN, type RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
+import { MediaDiscoverySkeleton } from "../components/MediaDiscoverySkeleton";
 import { SearchBar } from "../components/SearchBar";
+import { SearchSuggestionsPanel } from "../components/SearchSuggestionsPanel";
 import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
+import { useSearchSuggestions } from "../hooks/useSearchSuggestions";
 
 /**
  * Layer 4 (Frameworks & Drivers): Feed screen supporting unified media discovery
@@ -34,7 +45,9 @@ export function HomeScreen({
   onEnteredRoom,
   onSubmitSearch,
 }: HomeScreenProps): React.JSX.Element {
+  const searchInputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const [searchInput, setSearchInput] = useState("");
+  const [isSuggesting, setIsSuggesting] = useState(false);
   const [inviteCode, setInviteCode] = useState("");
   const [isJoining, setIsJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -47,13 +60,31 @@ export function HomeScreen({
     selectMediaAndStartRoom,
   } = useMediaDiscovery(controller, onEnteredRoom);
 
-  function handleSearchSubmit(): void {
-    const trimmed = searchInput.trim();
+  const { matchingRecents, liveSuggestions, refreshRecentSearches } = useSearchSuggestions(
+    controller,
+    searchInput,
+    isSuggesting,
+  );
+
+  function submitSearchQuery(rawQuery: string): void {
+    const trimmed = rawQuery.trim();
     if (!trimmed) {
       return;
     }
     setSearchInput("");
+    setIsSuggesting(false);
+    Keyboard.dismiss();
     onSubmitSearch(trimmed);
+  }
+
+  function handleSearchSubmit(): void {
+    submitSearchQuery(searchInput);
+  }
+
+  function handleFillSuggestion(term: string): void {
+    setSearchInput(term);
+    setIsSuggesting(true);
+    searchInputRef.current?.focus();
   }
 
   function handleInviteCodeChange(text: string): void {
@@ -121,13 +152,43 @@ export function HomeScreen({
         </Text>
       </View>
 
-      {/* Search Input (navigates to Search tab on Enter/Submit) */}
-      <SearchBar
-        value={searchInput}
-        onChangeText={setSearchInput}
-        onSubmit={handleSearchSubmit}
-        onClear={() => setSearchInput("")}
-      />
+      {/* Search Input with unified live & recent suggestions (submits to Search tab) */}
+      <View className="gap-2.5">
+        <SearchBar
+          inputRef={searchInputRef}
+          value={searchInput}
+          showClear={isSuggesting}
+          onChangeText={(text) => {
+            setSearchInput(text);
+            setIsSuggesting(true);
+          }}
+          onFocus={() => {
+            setIsSuggesting(true);
+            void refreshRecentSearches();
+          }}
+          onSubmit={handleSearchSubmit}
+          onClear={() => {
+            if (searchInput.length > 0) {
+              setSearchInput("");
+              setIsSuggesting(true);
+              searchInputRef.current?.focus();
+            } else {
+              setIsSuggesting(false);
+              Keyboard.dismiss();
+            }
+          }}
+        />
+
+        {isSuggesting ? (
+          <SearchSuggestionsPanel
+            query={searchInput}
+            matchingRecents={matchingRecents}
+            liveSuggestions={liveSuggestions}
+            onSelectSuggestion={(term) => submitSearchQuery(term)}
+            onFillSuggestion={handleFillSuggestion}
+          />
+        ) : null}
+      </View>
 
       {/* Join With Invite Code Card */}
       <View className="bg-[#161624] border border-[#242436] rounded-2xl p-4 gap-3">
@@ -143,7 +204,9 @@ export function HomeScreen({
         <View className="flex-row items-center gap-2.5">
           <TextInput
             testID="invite-code-input"
-            className="flex-1 min-h-[46px] bg-[#0D0D15] border border-[#252538] text-white rounded-xl px-3.5 text-sm font-medium tracking-wider"
+            className="flex-1 h-[46px] py-0 bg-[#0D0D15] border border-[#252538] text-white rounded-xl px-3.5 text-sm font-medium tracking-wider"
+            style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
+            textAlignVertical="center"
             placeholder="e.g. CHILL1"
             placeholderTextColor="#66667D"
             autoCapitalize="characters"
@@ -154,6 +217,11 @@ export function HomeScreen({
             value={inviteCode}
             onChangeText={handleInviteCodeChange}
             onSubmitEditing={() => {
+              if (!inviteCode.trim()) {
+                setJoinError(null);
+                Keyboard.dismiss();
+                return;
+              }
               void handleJoinByCode();
             }}
           />
@@ -222,18 +290,16 @@ export function HomeScreen({
       ) : null}
 
       {isLoading ? (
-        <View className="py-2 items-center justify-center">
-          <ActivityIndicator size="small" color="#8B5CF6" />
-        </View>
-      ) : null}
-
-      <MediaDiscoverySections
-        catalog={catalog}
-        isSearchActive={submittedQuery.length > 0}
-        onSelectMedia={(media) => {
-          void selectMediaAndStartRoom(media);
-        }}
-      />
+        <MediaDiscoverySkeleton />
+      ) : (
+        <MediaDiscoverySections
+          catalog={catalog}
+          isSearchActive={submittedQuery.length > 0}
+          onSelectMedia={(media) => {
+            void selectMediaAndStartRoom(media);
+          }}
+        />
+      )}
     </ScrollView>
   );
 }

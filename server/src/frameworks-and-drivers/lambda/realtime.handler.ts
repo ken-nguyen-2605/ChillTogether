@@ -7,6 +7,7 @@ import type {
   RoomJoinPayload,
   RoomModeSwitchPayload,
   SyncPingPayload,
+  TrackChangePayload,
 } from '../../types/contracts.js';
 import { mapErrorToWsPayload } from '../../interface-adapters/presenters/response.presenter.js';
 import { DomainError } from '../../enterprise-business-rules/entities/index.js';
@@ -93,6 +94,11 @@ export async function handler(
         userId,
         payload as ControlActionPayload,
       );
+      return { statusCode: 200, body: JSON.stringify(result) };
+    }
+
+    if (action === 'session:change_track') {
+      const result = await controller.handleTrackChange(userId, payload as TrackChangePayload);
       return { statusCode: 200, body: JSON.stringify(result) };
     }
 

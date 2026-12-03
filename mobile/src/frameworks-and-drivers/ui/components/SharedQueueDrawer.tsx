@@ -16,6 +16,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import type { MediaItem, QueueItem } from "@enterprise/entities";
 import { DraggableQueueList } from "./DraggableQueueList";
 import { formatDuration } from "./MediaDiscoverySections";
+import { QueueSearchSkeleton } from "./MediaDiscoverySkeleton";
 
 /**
  * Layer 4 (Frameworks & Drivers): Music-mode-only "UP NEXT" shared queue drawer
@@ -249,10 +250,12 @@ export function SharedQueueDrawer({
             ) : (
               <View className="gap-3">
                 {/* Song Search Bar */}
-                <View className="flex-row items-center bg-[#181826] border border-[#28283D] rounded-xl px-3 gap-2">
+                <View className="flex-row items-center bg-[#181826] border border-[#28283D] rounded-xl px-3 h-[44px] gap-2">
                   <Ionicons name="search" size={16} color="#8E8EA8" />
                   <TextInput
-                    className="flex-1 min-h-[42px] text-sm text-white"
+                    className="flex-1 h-full py-0 text-sm text-white"
+                    style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
+                    textAlignVertical="center"
                     placeholder="Search songs to add to queue..."
                     placeholderTextColor="#6E6E85"
                     returnKeyType="search"
@@ -274,9 +277,7 @@ export function SharedQueueDrawer({
                   showsVerticalScrollIndicator={false}
                 >
                   {isSearching ? (
-                    <View className="py-8 items-center">
-                      <ActivityIndicator size="small" color="#8B5CF6" />
-                    </View>
+                    <QueueSearchSkeleton />
                   ) : results.length === 0 ? (
                     <View className="py-8 items-center gap-1">
                       <Text className="text-sm font-semibold text-white">No songs found</Text>

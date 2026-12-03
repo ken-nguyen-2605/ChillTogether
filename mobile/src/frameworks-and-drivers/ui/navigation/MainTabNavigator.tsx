@@ -1,7 +1,7 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
-import type { RoomSession } from "@enterprise/entities";
+import type { MediaItem, RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
@@ -20,6 +20,8 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 export interface MainTabNavigatorProps {
   controller: RoomController;
   displayName: string;
+  recentMedia: MediaItem[];
+  onClearRecentMedia: () => Promise<void>;
   onUpdateDisplayName: (nextName: string) => Promise<void>;
   onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
 }
@@ -40,6 +42,8 @@ const TAB_ICONS: Record<
 export function MainTabNavigator({
   controller,
   displayName,
+  recentMedia,
+  onClearRecentMedia,
   onUpdateDisplayName,
   onEnteredRoom,
 }: MainTabNavigatorProps): React.JSX.Element {
@@ -92,7 +96,15 @@ export function MainTabNavigator({
         )}
       </Tab.Screen>
       <Tab.Screen name="Library">
-        {({ navigation }) => <LibraryScreen onBrowseFeed={() => navigation.navigate("Feed")} />}
+        {({ navigation }) => (
+          <LibraryScreen
+            controller={controller}
+            recentMedia={recentMedia}
+            onEnteredRoom={onEnteredRoom}
+            onClearHistory={onClearRecentMedia}
+            onBrowseFeed={() => navigation.navigate("Feed")}
+          />
+        )}
       </Tab.Screen>
       <Tab.Screen name="Settings">
         {() => (

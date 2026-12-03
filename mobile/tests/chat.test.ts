@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { test } from "node:test";
 import { ChatMessage } from "../src/enterprise-business-rules/entities/chat-message.entity";
+import { MediaItem } from "../src/enterprise-business-rules/entities/media-item.entity";
 import { ChatWhilePlayingInteractor } from "../src/application-business-rules/interactors/chat-while-playing.interactor";
 import { ApiClient } from "../src/frameworks-and-drivers/network/api-client";
 import { SocketManager } from "../src/frameworks-and-drivers/network/socket-manager";
@@ -14,6 +15,10 @@ import {
   normalizeDisplayName,
   type DisplayNameStorage,
 } from "../src/frameworks-and-drivers/repositories/local/display-name.store";
+import {
+  MAX_RECENT_MEDIA,
+  RecentMediaStore,
+} from "../src/frameworks-and-drivers/repositories/local/recent-media.store";
 import {
   SqliteChatMessageStore,
   type SqliteAsyncDriver,
@@ -437,4 +442,56 @@ test("DisplayNameStore prompts on first launch, persists normalized name, allows
   const guestId2 = await reloadedStore.loadOrCreateGuestId();
   assert.match(guestId1, /^usr_guest_/);
   assert.equal(guestId2, guestId1);
+});
+
+test("RecentMediaStore keeps latest 10 unique played songs/videos in most-recent-first order", async () => {
+  const values = new Map<string, string>();
+  const storage: DisplayNameStorage = {
+    async getItemAsync(key) {
+      return values.get(key) ?? null;
+    },
+    async setItemAsync(key, value) {
+      values.set(key, value);
+    },
+    async deleteItemAsync(key) {
+      values.delete(key);
+    },
+  };
+
+  const store = new RecentMediaStore(storage);
+  assert.deepEqual(await store.loadRecentMedia(), []);
+
+  for (let i = 1; i <= 12; i += 1) {
+    await store.recordPlayedMedia(
+      new MediaItem({
+        id: `media_${i}`,
+        title: `Track ${i}`,
+        type: i % 2 === 0 ? "YOUTUBE" : "SONG",
+        streamUrl: `https://example.test/${i}`,
+        durationMs: i * 1000,
+        thumbnailUrl: null,
+      }),
+    );
+  }
+
+  // Replaying media_5 should move it to the top without duplicating
+  await store.recordPlayedMedia(
+    new MediaItem({
+      id: "media_5",
+      title: "Track 5",
+      type: "SONG",
+      streamUrl: "https://example.test/5",
+      durationMs: 5000,
+      thumbnailUrl: null,
+    }),
+  );
+
+  const loaded = await new RecentMediaStore(storage).loadRecentMedia();
+  assert.equal(loaded.length, MAX_RECENT_MEDIA);
+  assert.equal(loaded[0].id, "media_5");
+  assert.equal(loaded[1].id, "media_12");
+  assert.equal(loaded[9].id, "media_3");
+
+  await store.clearRecentMedia();
+  assert.deepEqual(await store.loadRecentMedia(), []);
 });

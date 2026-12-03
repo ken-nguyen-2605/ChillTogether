@@ -7,11 +7,12 @@ import type {
   RoomSession,
   YoutubeLandscapeChatOption,
 } from "@enterprise/entities";
-import type { MediaDiscoveryResult } from "@application/repositories";
+import type { MediaDiscoveryResult, TrackChangeDirection } from "@application/repositories";
 import type {
   AddSongToQueueUseCase,
   AutoCreateRoomUseCase,
   ChangeRoomTypeUseCase,
+  ChangeTrackUseCase,
   ChatWhilePlayingSubscription,
   ChatWhilePlayingUseCase,
   GetRecentSearchesUseCase,
@@ -48,6 +49,7 @@ export interface RoomControllerDeps {
   shareInviteCode: ShareInviteCodeUseCase;
   joinByCode: JoinRoomByCodeUseCase;
   syncPlayState: SyncPlayStateUseCase;
+  changeTrack?: ChangeTrackUseCase;
   resyncRoom: ResyncRoomUseCase;
   observeRoomSync: ObserveRoomSyncUseCase;
   addSongToQueue: AddSongToQueueUseCase;
@@ -110,6 +112,17 @@ export class RoomController {
       action: "SEEK",
       targetPositionMs,
     });
+  }
+
+  changeTrack(
+    groupId: string,
+    direction: TrackChangeDirection,
+    expectedMediaId?: string,
+  ): Promise<void> {
+    if (!this.deps.changeTrack) {
+      return Promise.resolve();
+    }
+    return this.deps.changeTrack.execute({ groupId, direction, expectedMediaId });
   }
 
   resyncRoom(groupId: string, inviteCode?: string): Promise<ResyncRoomOutput> {

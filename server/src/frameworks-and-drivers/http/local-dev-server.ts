@@ -12,6 +12,7 @@ import type {
   RoomModeSwitchPayload,
   StartSessionRequest,
   SyncPingPayload,
+  TrackChangePayload,
 } from '../../types/contracts.js';
 import type { IRealtimeBroadcaster } from '../../application-business-rules/services/index.js';
 import { resolveGuestId } from '../../interface-adapters/identity/guest-identity.js';
@@ -340,6 +341,13 @@ export function startLocalDevServer(): http.Server {
       'room:mode_switch',
       (payload: RoomModeSwitchPayload, ack?: (resp: unknown) => void) => {
         void runSocketAction(() => realtimeController.handleRoomModeSwitch(userId, payload), ack);
+      },
+    );
+
+    socket.on(
+      'session:change_track',
+      (payload: TrackChangePayload, ack?: (resp: unknown) => void) => {
+        void runSocketAction(() => realtimeController.handleTrackChange(userId, payload), ack);
       },
     );
   });

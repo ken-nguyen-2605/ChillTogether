@@ -112,6 +112,12 @@ export interface ControlActionPayload {
   client_sent_at_ms: number;
 }
 
+export interface TrackChangePayload {
+  group_id: string;
+  direction: 'NEXT' | 'PREV';
+  expected_media_id?: string;
+}
+
 export interface StateUpdatedPayload {
   group_id: string;
   triggered_by: string;

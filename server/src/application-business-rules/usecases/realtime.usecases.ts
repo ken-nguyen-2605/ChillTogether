@@ -12,6 +12,7 @@ import type {
   StateUpdatedPayload,
   SyncPingPayload,
   SyncPongResponse,
+  TrackChangePayload,
 } from '../../types/contracts.js';
 import {
   DomainError,
@@ -169,7 +170,6 @@ export class HandleQueueAddUseCase {
 
     const nowMs = Date.now();
     room.queue = queue;
-    room.updatedAtMs = nowMs;
     await this.roomRepo.saveRoom(room);
 
     const broadcastPayload: QueueUpdatedPayload = {
@@ -308,5 +308,110 @@ export class HandleRoomModeSwitchUseCase {
 
     await this.broadcaster.broadcastToRoom(room.groupId, 'room:mode_switched', event);
     return { ok: true, ...event };
+  }
+}
+
+/**
+ * Synchronized Music prev/next track switching + radio autoplay when the queue is empty.
+ */
+export class HandleTrackChangeUseCase {
+  constructor(
+    private readonly roomRepo: IRoomRepository,
+    private readonly mediaRepo: IMediaCatalogRepository,
+    private readonly broadcaster: IRealtimeBroadcaster,
+  ) {}
+
+  async execute(input: {
+    userId: string;
+    payload: TrackChangePayload;
+  }): Promise<{ ok: true; state: StateUpdatedPayload; queue: QueueItemDto[] }> {
+    const room = await this.roomRepo.findByGroupId(input.payload.group_id);
+    if (!room || !isRoomAlive(room)) {
+      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
+    }
+
+    if (input.payload.direction !== 'NEXT' && input.payload.direction !== 'PREV') {
+      throw new DomainError(400, 'INVALID_ACTION', 'Track direction must be NEXT or PREV.');
+    }
+
+    const nowMs = Date.now();
+    // Guard against duplicate auto-advance triggers when multiple devices finish a song together.
+    if (
+      input.payload.expected_media_id &&
+      room.currentMedia?.id &&
+      room.currentMedia.id !== input.payload.expected_media_id
+    ) {
+      return {
+        ok: true,
+        state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
+        queue: room.queue,
+      };
+    }
+
+    const history = [...(room.history ?? [])];
+    let queueChanged = false;
+
+    if (input.payload.direction === 'PREV') {
+      const previousMedia = history.pop();
+      if (previousMedia) {
+        room.currentMedia = previousMedia;
+      }
+      room.history = history;
+      room.playbackPositionMs = 0;
+      room.isPlaying = true;
+      room.updatedAtMs = nowMs;
+    } else {
+      if (room.currentMedia) {
+        history.push(room.currentMedia);
+        if (history.length > 20) {
+          history.splice(0, history.length - 20);
+        }
+      }
+
+      let nextMedia = null;
+      if (room.sessionType === 'MUSIC' && room.queue.length > 0) {
+        const remainingQueue = [...room.queue];
+        while (remainingQueue.length > 0 && !nextMedia) {
+          const nextItem = remainingQueue.shift()!;
+          nextMedia = await this.mediaRepo.findById(nextItem.media_id);
+        }
+        room.queue = remainingQueue.map((item, idx) => ({ ...item, position: idx }));
+        queueChanged = true;
+      }
+
+      if (!nextMedia) {
+        const candidates = (await this.mediaRepo.searchCatalog('', 'SONG')).filter(
+          (item) => item.type === 'SONG' || item.type === 'AUDIO',
+        );
+        const recentIds = new Set(history.slice(-6).map((m) => m.id));
+        const currentId = room.currentMedia?.id;
+        nextMedia =
+          candidates.find((c) => c.id !== currentId && !recentIds.has(c.id)) ??
+          candidates.find((c) => c.id !== currentId) ??
+          candidates[0] ??
+          room.currentMedia;
+      }
+
+      room.currentMedia = nextMedia;
+      room.history = history;
+      room.playbackPositionMs = 0;
+      room.isPlaying = Boolean(nextMedia);
+      room.updatedAtMs = nowMs;
+    }
+
+    await this.roomRepo.saveRoom(room);
+
+    if (queueChanged) {
+      const queuePayload: QueueUpdatedPayload = {
+        group_id: room.groupId,
+        queue: room.queue,
+        server_timestamp_ms: nowMs,
+      };
+      await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', queuePayload);
+    }
+
+    const stateUpdate = toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs);
+    await this.broadcaster.broadcastToRoom(room.groupId, 'session:state_updated', stateUpdate);
+    return { ok: true, state: stateUpdate, queue: room.queue };
   }
 }
