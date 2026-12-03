@@ -1,11 +1,45 @@
-import React, { useEffect, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import type { YoutubeLandscapeChatOption } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
+import {
+  MAX_DISPLAY_NAME_LENGTH,
+  normalizeDisplayName,
+} from "../../repositories/local/display-name.store";
 
-export function SettingsScreen({ controller }: { controller: RoomController }): React.JSX.Element {
+export interface SettingsScreenProps {
+  controller: RoomController;
+  displayName: string;
+  onUpdateDisplayName: (nextName: string) => Promise<void>;
+}
+
+export function SettingsScreen({
+  controller,
+  displayName,
+  onUpdateDisplayName,
+}: SettingsScreenProps): React.JSX.Element {
+  const [syncedDisplayName, setSyncedDisplayName] = useState(displayName);
+  const [draftName, setDraftName] = useState(displayName);
+  const [nameError, setNameError] = useState("");
+  const [isSavingName, setIsSavingName] = useState(false);
+  const [nameSaved, setNameSaved] = useState(false);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [youtubeChatOption, setYoutubeChatOption] =
     useState<YoutubeLandscapeChatOption>("OPTION_A_HIDE_VIDEO");
+
+  if (syncedDisplayName !== displayName) {
+    setSyncedDisplayName(displayName);
+    setDraftName(displayName);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) {
+        clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -25,6 +59,42 @@ export function SettingsScreen({ controller }: { controller: RoomController }): 
     await controller.setYoutubeChatOption(option).catch(() => {});
   }
 
+  async function handleSaveDisplayName(): Promise<void> {
+    if (isSavingName) return;
+    setNameError("");
+    setNameSaved(false);
+    let normalized: string;
+    try {
+      normalized = normalizeDisplayName(draftName);
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : "Please enter your display name.");
+      return;
+    }
+
+    setIsSavingName(true);
+    try {
+      await onUpdateDisplayName(normalized);
+      setDraftName(normalized);
+      setNameSaved(true);
+      if (savedTimerRef.current) {
+        clearTimeout(savedTimerRef.current);
+      }
+      savedTimerRef.current = setTimeout(() => {
+        setNameSaved(false);
+        savedTimerRef.current = null;
+      }, 2000);
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : "Could not save name. Please try again.");
+    } finally {
+      setIsSavingName(false);
+    }
+  }
+
+  const canSaveName =
+    !isSavingName &&
+    draftName.trim().length > 0 &&
+    draftName.trim().replace(/\s+/g, " ") !== displayName;
+
   return (
     <ScrollView
       className="flex-1 bg-[#0B0B12]"
@@ -34,8 +104,73 @@ export function SettingsScreen({ controller }: { controller: RoomController }): 
       <View className="gap-1">
         <Text className="text-2xl font-bold text-white">Settings</Text>
         <Text className="text-sm text-[#8E8EA8]">
-          Customize how YouTube watch parties behave on your phone.
+          Manage your display name and watch party preferences.
         </Text>
+      </View>
+
+      <View className="bg-[#161624] rounded-2xl p-4 gap-3">
+        <View className="flex-row items-center gap-3">
+          <View className="w-12 h-12 rounded-2xl bg-[#261C45] items-center justify-center">
+            <Text className="text-xl font-bold text-[#B7A4F5]">
+              {(displayName.trim() || "G").slice(0, 1).toUpperCase()}
+            </Text>
+          </View>
+          <View className="flex-1 gap-0.5">
+            <Text className="text-base font-semibold text-white" numberOfLines={1}>
+              {displayName}
+            </Text>
+            <Text className="text-xs text-[#9C9CB5]">Shown as your name in room chat</Text>
+          </View>
+        </View>
+
+        <View className="flex-row items-center gap-2">
+          <TextInput
+            testID="settings-display-name-input"
+            className="flex-1 min-h-[44px] px-3.5 rounded-xl bg-[#10101A] border border-[#2A2A40] text-white text-sm"
+            placeholder="Enter your display name"
+            placeholderTextColor="#6E6E85"
+            autoCapitalize="words"
+            autoCorrect={false}
+            maxLength={MAX_DISPLAY_NAME_LENGTH}
+            returnKeyType="done"
+            value={draftName}
+            onChangeText={(text) => {
+              setDraftName(text);
+              if (nameError) setNameError("");
+              if (nameSaved) setNameSaved(false);
+            }}
+            onSubmitEditing={() => {
+              void handleSaveDisplayName();
+            }}
+          />
+          <Pressable
+            testID="settings-display-name-save"
+            disabled={!canSaveName}
+            className={`min-h-[44px] px-4 rounded-xl items-center justify-center ${
+              canSaveName ? "bg-[#7C3AED]" : "bg-[#26203D]"
+            }`}
+            onPress={() => {
+              void handleSaveDisplayName();
+            }}
+          >
+            {isSavingName ? (
+              <ActivityIndicator size="small" color="#FFFFFF" />
+            ) : (
+              <Text className="text-sm font-bold text-white">Save</Text>
+            )}
+          </Pressable>
+        </View>
+
+        {nameError ? (
+          <Text className="text-xs text-[#FCA5A5]" accessibilityRole="alert">
+            {nameError}
+          </Text>
+        ) : nameSaved ? (
+          <View className="flex-row items-center gap-1.5">
+            <Ionicons name="checkmark-circle" size={14} color="#4ADE80" />
+            <Text className="text-xs font-semibold text-[#86EFAC]">Display name updated</Text>
+          </View>
+        ) : null}
       </View>
 
       <View className="bg-[#161624] rounded-2xl p-4 gap-3">

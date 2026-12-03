@@ -9,6 +9,12 @@ import { ApiClient } from "../src/frameworks-and-drivers/network/api-client";
 import { SocketManager } from "../src/frameworks-and-drivers/network/socket-manager";
 import { ApiChatRepository } from "../src/frameworks-and-drivers/repositories/api/chat.repository.api";
 import {
+  DisplayNameStore,
+  MAX_DISPLAY_NAME_LENGTH,
+  normalizeDisplayName,
+  type DisplayNameStorage,
+} from "../src/frameworks-and-drivers/repositories/local/display-name.store";
+import {
   SqliteChatMessageStore,
   type SqliteAsyncDriver,
 } from "../src/frameworks-and-drivers/repositories/local/chat-message.store.sqlite";
@@ -291,7 +297,7 @@ test("End-to-end: two mobile clients sync live room chat + reactions + offline c
 
   try {
     const apiA = new ApiClient(baseUrl, "guest_alice_e2e");
-    const apiB = new ApiClient(baseUrl, "guest_bob_e2e");
+    const apiB = new ApiClient(baseUrl, "guest_bob_e2e_01");
     const { driver: driverA } = createNodeSqliteDriver();
     const { driver: driverB } = createNodeSqliteDriver();
     const storeA = new SqliteChatMessageStore(async () => driverA);
@@ -312,7 +318,7 @@ test("End-to-end: two mobile clients sync live room chat + reactions + offline c
 
     await socketA.ensureConnected("guest_alice_e2e");
     await socketA.emitWithAck("room:join", { group_id: "grp_e2e_chat" });
-    await socketB.ensureConnected("guest_bob_e2e");
+    await socketB.ensureConnected("guest_bob_e2e_01");
     await socketB.emitWithAck("room:join", { group_id: "grp_e2e_chat" });
 
     const receivedByB: ChatMessage[] = [];
@@ -392,4 +398,43 @@ test("End-to-end: two mobile clients sync live room chat + reactions + offline c
     if (prevDdb === undefined) delete process.env.DYNAMODB_TABLE_NAME;
     else process.env.DYNAMODB_TABLE_NAME = prevDdb;
   }
+});
+
+test("DisplayNameStore prompts on first launch, persists normalized name, allows updates, and keeps stable guest id", async () => {
+  const values = new Map<string, string>();
+  const storage: DisplayNameStorage = {
+    async getItemAsync(key) {
+      return values.get(key) ?? null;
+    },
+    async setItemAsync(key, value) {
+      values.set(key, value);
+    },
+    async deleteItemAsync(key) {
+      values.delete(key);
+    },
+  };
+
+  const store = new DisplayNameStore(storage);
+  assert.equal(await store.loadDisplayName(), null);
+
+  assert.throws(() => normalizeDisplayName("   "), /enter your display name/i);
+  assert.throws(
+    () => normalizeDisplayName("a".repeat(MAX_DISPLAY_NAME_LENGTH + 1)),
+    /characters or fewer/i,
+  );
+
+  const saved = await store.saveDisplayName("  Ken   Nguyen  ");
+  assert.equal(saved, "Ken Nguyen");
+
+  const reloadedStore = new DisplayNameStore(storage);
+  assert.equal(await reloadedStore.loadDisplayName(), "Ken Nguyen");
+
+  const updated = await reloadedStore.saveDisplayName("Thang");
+  assert.equal(updated, "Thang");
+  assert.equal(await store.loadDisplayName(), "Thang");
+
+  const guestId1 = await store.loadOrCreateGuestId();
+  const guestId2 = await reloadedStore.loadOrCreateGuestId();
+  assert.match(guestId1, /^usr_guest_/);
+  assert.equal(guestId2, guestId1);
 });

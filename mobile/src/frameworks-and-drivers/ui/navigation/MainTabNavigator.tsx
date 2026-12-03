@@ -19,6 +19,8 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export interface MainTabNavigatorProps {
   controller: RoomController;
+  displayName: string;
+  onUpdateDisplayName: (nextName: string) => Promise<void>;
   onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
 }
 
@@ -37,6 +39,8 @@ const TAB_ICONS: Record<
 
 export function MainTabNavigator({
   controller,
+  displayName,
+  onUpdateDisplayName,
   onEnteredRoom,
 }: MainTabNavigatorProps): React.JSX.Element {
   return (
@@ -90,7 +94,15 @@ export function MainTabNavigator({
       <Tab.Screen name="Library">
         {({ navigation }) => <LibraryScreen onBrowseFeed={() => navigation.navigate("Feed")} />}
       </Tab.Screen>
-      <Tab.Screen name="Settings">{() => <SettingsScreen controller={controller} />}</Tab.Screen>
+      <Tab.Screen name="Settings">
+        {() => (
+          <SettingsScreen
+            controller={controller}
+            displayName={displayName}
+            onUpdateDisplayName={onUpdateDisplayName}
+          />
+        )}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }

@@ -48,12 +48,14 @@ import {
   ApiRoomSyncRepository,
   ApiSongQueueRepository,
 } from "./src/frameworks-and-drivers/repositories/api";
+import { DisplayNameStore } from "./src/frameworks-and-drivers/repositories/local/display-name.store";
 import { SqliteChatMessageStore } from "./src/frameworks-and-drivers/repositories/local/chat-message.store.sqlite";
 import { openExpoChatDatabase } from "./src/frameworks-and-drivers/repositories/local/expo-sqlite-chat.driver";
 import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
 import { DevicePreferencesRepository } from "./src/frameworks-and-drivers/repositories/local/device-preferences.repository";
 import { MainTabNavigator } from "./src/frameworks-and-drivers/ui/navigation/MainTabNavigator";
 import { RoomScreen } from "./src/frameworks-and-drivers/ui/screens/RoomScreen";
+import { WelcomeNameScreen } from "./src/frameworks-and-drivers/ui/screens/WelcomeNameScreen";
 import {
   MockChatRepository,
   MockMediaRepository,
@@ -84,7 +86,10 @@ const APP_THEME = {
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [guestId, setGuestId] = useState<string | null>(null);
+  const [displayName, setDisplayName] = useState<string | null>(null);
+  const [isInitializing, setIsInitializing] = useState(true);
   const preferencesRepo = useMemo(() => new DevicePreferencesRepository(SecureStore), []);
+  const displayNameStore = useMemo(() => new DisplayNameStore(SecureStore), []);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
@@ -152,13 +157,30 @@ export default function App(): React.JSX.Element {
 
   useEffect(() => {
     let active = true;
-    preferencesRepo.getGuestId().then((id) => {
-      if (active) setGuestId(id);
-    });
+    Promise.all([
+      preferencesRepo.getGuestId(),
+      displayNameStore.loadDisplayName().catch(() => null),
+    ])
+      .then(([id, savedName]) => {
+        if (!active) return;
+        setGuestId(id);
+        setDisplayName(savedName);
+      })
+      .finally(() => {
+        if (active) setIsInitializing(false);
+      });
     return () => {
       active = false;
     };
-  }, [preferencesRepo]);
+  }, [displayNameStore, preferencesRepo]);
+
+  const handleSaveDisplayName = useCallback(
+    async (nextName: string): Promise<void> => {
+      const saved = await displayNameStore.saveDisplayName(nextName);
+      setDisplayName(saved);
+    },
+    [displayNameStore],
+  );
 
   const activeGroupId = activeSession?.groupId ?? null;
   const activeInviteCode = activeSession?.inviteCode ?? undefined;
@@ -167,6 +189,7 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     activeGroupIdRef.current = activeGroupId;
   }, [activeGroupId]);
+  const effectiveUserName = displayName ?? "Guest";
 
   const reconcileRoomChat = useCallback(
     async (groupId: string) => {
@@ -429,7 +452,7 @@ export default function App(): React.JSX.Element {
       void controller
         .sendChatMessage(targetGroupId, content, msgType, {
           senderId: guestId,
-          senderName: "Guest",
+          senderName: effectiveUserName,
           onOptimistic: (pending) => {
             if (activeGroupIdRef.current === targetGroupId) {
               setRoomMessages((prev) => ChatMessage.merge(prev, [pending], 100));
@@ -443,7 +466,7 @@ export default function App(): React.JSX.Element {
         })
         .catch(() => {});
     },
-    [activeSession, controller, guestId],
+    [activeSession, controller, effectiveUserName, guestId],
   );
 
   const handleRetryRoomMessage = useCallback(
@@ -578,11 +601,13 @@ export default function App(): React.JSX.Element {
           edges={activeSession ? ["top", "right", "bottom", "left"] : ["top", "right", "left"]}
         >
           <StatusBar barStyle="light-content" />
-          {!guestId ? (
+          {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
               <ActivityIndicator color="#A78BFA" size="large" />
               <Text className="text-sm text-[#9C9CB5]">Opening ChillTogether...</Text>
             </View>
+          ) : !displayName ? (
+            <WelcomeNameScreen onSaveName={handleSaveDisplayName} />
           ) : activeSession ? (
             <RoomScreen
               viewModel={presenter.presentRoom(activeSession, connectionStatus)}
@@ -624,7 +649,12 @@ export default function App(): React.JSX.Element {
             />
           ) : (
             <NavigationContainer theme={APP_THEME}>
-              <MainTabNavigator controller={controller} onEnteredRoom={handleEnteredRoom} />
+              <MainTabNavigator
+                controller={controller}
+                displayName={displayName}
+                onUpdateDisplayName={handleSaveDisplayName}
+                onEnteredRoom={handleEnteredRoom}
+              />
             </NavigationContainer>
           )}
         </SafeAreaView>
