@@ -17,6 +17,8 @@ export interface IAuthRepository {
   verifyEmailOtp(email: string, otpCode: string): Promise<AuthSessionResult>;
   loginWithPassword(email: string, password: string): Promise<AuthSessionResult>;
   loginWithGoogleOAuth(idToken: string): Promise<AuthSessionResult>;
+  restoreSession(): Promise<AuthSessionResult | null>;
+  logout(): Promise<void>;
   getYoutubeChatPreference(): Promise<YoutubeLandscapeChatOption>;
   saveYoutubeChatPreference(option: YoutubeLandscapeChatOption): Promise<void>;
 }

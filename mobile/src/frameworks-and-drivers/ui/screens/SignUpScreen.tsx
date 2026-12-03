@@ -17,6 +17,7 @@ interface SignUpScreenProps {
   controller: AuthController;
   onVerified: (session: AuthSessionResult) => void;
   onCancel: () => void;
+  onSignIn: () => void;
 }
 
 const INPUT_CLASS =
@@ -26,6 +27,7 @@ export function SignUpScreen({
   controller,
   onVerified,
   onCancel,
+  onSignIn,
 }: SignUpScreenProps): React.JSX.Element {
   const [step, setStep] = useState<"DETAILS" | "OTP">("DETAILS");
   const [username, setUsername] = useState("");
@@ -270,6 +272,16 @@ export function SignUpScreen({
             </Pressable>
           )}
         </View>
+        {step === "DETAILS" ? (
+          <Pressable
+            className="min-h-[44px] flex-row items-center justify-center gap-1"
+            disabled={busy}
+            onPress={onSignIn}
+          >
+            <Text className="text-sm text-[#9C9CB5]">Already have an account?</Text>
+            <Text className="text-sm font-semibold text-[#B7A4F5]">Sign in</Text>
+          </Pressable>
+        ) : null}
       </ScrollView>
     </KeyboardAvoidingView>
   );
