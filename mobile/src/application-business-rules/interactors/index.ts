@@ -6,6 +6,7 @@ export * from "./auto-create-room.interactor";
 export * from "./share-invite-code.interactor";
 export * from "./join-room-by-code.interactor";
 export * from "./sync-play-state.interactor";
+export * from "./change-track.interactor";
 export * from "./resync-room.interactor";
 export * from "./observe-room-sync.interactor";
 export * from "./add-song-to-queue.interactor";

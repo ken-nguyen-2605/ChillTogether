@@ -16,6 +16,7 @@ import {
   AddSongToQueueInteractor,
   AutoCreateRoomInteractor,
   ChangeRoomTypeInteractor,
+  ChangeTrackInteractor,
   ChatWhilePlayingInteractor,
   GetRecentSearchesInteractor,
   GetSearchSuggestionsInteractor,
@@ -139,6 +140,7 @@ export default function App(): React.JSX.Element {
       shareInviteCode: new ShareInviteCodeInteractor(roomRepo),
       joinByCode: new JoinRoomByCodeInteractor(roomRepo),
       syncPlayState: new SyncPlayStateInteractor(roomRepo),
+      changeTrack: new ChangeTrackInteractor(roomRepo),
       resyncRoom: new ResyncRoomInteractor(roomRepo),
       observeRoomSync: new ObserveRoomSyncInteractor(roomRepo),
       addSongToQueue: new AddSongToQueueInteractor(queueRepo),
@@ -319,6 +321,12 @@ export default function App(): React.JSX.Element {
           setActiveSession((prev) =>
             prev && prev.groupId === event.groupId ? prev.withPlaybackState(event) : prev,
           );
+          if (event.currentMedia) {
+            void recentMediaStore
+              .recordPlayedMedia(event.currentMedia)
+              .then(setRecentMedia)
+              .catch(() => {});
+          }
         },
         onConnectionState: (nextState) => {
           const prevState = previousConnectionStatusRef.current;
@@ -350,7 +358,14 @@ export default function App(): React.JSX.Element {
       syncSubscriptionRef.current?.unsubscribe();
       syncSubscriptionRef.current = null;
     };
-  }, [activeGroupId, activeInviteCode, controller, performRoomResync, syncRoomFromServer]);
+  }, [
+    activeGroupId,
+    activeInviteCode,
+    controller,
+    performRoomResync,
+    recentMediaStore,
+    syncRoomFromServer,
+  ]);
 
   useEffect(() => {
     if (!activeGroupId || activeMode !== "MUSIC") {
@@ -579,6 +594,33 @@ export default function App(): React.JSX.Element {
     [activeSession, clockOffsetMs, controller],
   );
 
+  const handlePreviousTrack = useCallback((): void => {
+    if (!activeSession?.currentMedia) {
+      return;
+    }
+    void controller.changeTrack(activeSession.groupId, "PREV").catch(() => {
+      setConnectionStatus("CONNECTION_LOST");
+    });
+  }, [activeSession, controller]);
+
+  const handleNextTrack = useCallback((): void => {
+    if (!activeSession?.currentMedia) {
+      return;
+    }
+    void controller.changeTrack(activeSession.groupId, "NEXT").catch(() => {
+      setConnectionStatus("CONNECTION_LOST");
+    });
+  }, [activeSession, controller]);
+
+  const handleTrackEnded = useCallback((): void => {
+    if (!activeSession?.currentMedia) {
+      return;
+    }
+    void controller
+      .changeTrack(activeSession.groupId, "NEXT", activeSession.currentMedia.id)
+      .catch(() => {});
+  }, [activeSession, controller]);
+
   useEffect(() => {
     let active = true;
     controller
@@ -612,10 +654,7 @@ export default function App(): React.JSX.Element {
   return (
     <GestureHandlerRootView style={styles.root}>
       <SafeAreaProvider>
-        <SafeAreaView
-          style={styles.root}
-          edges={activeSession ? ["top", "right", "bottom", "left"] : ["top", "right", "left"]}
-        >
+        <SafeAreaView style={styles.root} edges={["top", "right", "left"]}>
           <StatusBar barStyle="light-content" />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
@@ -645,6 +684,9 @@ export default function App(): React.JSX.Element {
               onTogglePlayPause={handleTogglePlayPause}
               onSetPlayState={handleSetPlayState}
               onSeek={handleSeek}
+              onPreviousTrack={handlePreviousTrack}
+              onNextTrack={handleNextTrack}
+              onTrackEnded={handleTrackEnded}
               onSearchQueueSongs={handleSearchQueueSongs}
               onAddSongToQueue={handleAddSongToQueue}
               onReorderQueue={handleReorderSongQueue}

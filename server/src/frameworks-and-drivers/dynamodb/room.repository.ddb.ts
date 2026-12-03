@@ -78,7 +78,6 @@ export class DynamoRoomRepository implements IRoomRepository {
       return null;
     }
     existing.activeParticipantCount = activeParticipantCount;
-    existing.updatedAtMs = Date.now();
     await this.saveRoom(existing);
     return existing;
   }
@@ -99,7 +98,6 @@ export class DynamoRoomRepository implements IRoomRepository {
     }
     const reordered = reorderQueueItems(existing.queue, fromIndex, toIndex);
     existing.queue = reordered;
-    existing.updatedAtMs = Date.now();
     await this.saveRoom(existing);
     return reordered;
   }

@@ -3,7 +3,10 @@ import { mock, test } from 'node:test';
 import {
   HandleRoomJoinUseCase,
   HandleRoomModeSwitchUseCase,
+  HandleTrackChangeUseCase,
 } from '../src/application-business-rules/usecases/realtime.usecases.js';
+import type { IMediaCatalogRepository } from '../src/application-business-rules/repositories/index.js';
+import type { MediaItemDto } from '../src/types/contracts.js';
 import type { RoomRuntimeState } from '../src/enterprise-business-rules/entities/room.entity.js';
 import { MemoryRoomRepository } from '../src/frameworks-and-drivers/memory/room.repository.memory.js';
 import type { RoomModeSwitchPayload } from '../src/types/contracts.js';
@@ -242,4 +245,119 @@ test('mobile only clears its queue after a successful switch', async () => {
   });
   await assert.rejects(interactor.execute(input), /Connection lost/);
   assert.equal(clearCachedQueue.mock.callCount(), 1);
+});
+
+test('track change NEXT advances from shared queue, PREV goes back, and empty queue autoplays a fresh song', async () => {
+  const song1: MediaItemDto = {
+    id: 'song_1',
+    title: 'Song One',
+    type: 'SONG',
+    stream_url: 'https://example.com/song1.mp3',
+    duration_ms: 180_000,
+    thumbnail_url: null,
+  };
+  const song2: MediaItemDto = {
+    id: 'song_2',
+    title: 'Song Two',
+    type: 'SONG',
+    stream_url: 'https://example.com/song2.mp3',
+    duration_ms: 200_000,
+    thumbnail_url: null,
+  };
+  const song3: MediaItemDto = {
+    id: 'song_3',
+    title: 'Autoplay Song Three',
+    type: 'SONG',
+    stream_url: 'https://example.com/song3.mp3',
+    duration_ms: 210_000,
+    thumbnail_url: null,
+  };
+
+  const room = makeRoom();
+  room.currentMedia = song1;
+  room.queue = [
+    {
+      id: 'q_2',
+      media_id: song2.id,
+      title: song2.title,
+      requester_id: 'host_1',
+      position: 0,
+    },
+  ];
+  const repo = new MemoryRoomRepository();
+  await repo.saveRoom(room);
+
+  const catalogById = new Map<string, MediaItemDto>([
+    [song1.id, song1],
+    [song2.id, song2],
+    [song3.id, song3],
+  ]);
+  const mediaRepo: IMediaCatalogRepository = {
+    findById: async (id) => catalogById.get(id) ?? null,
+    searchCatalog: async () => [song1, song2, song3],
+  };
+
+  const broadcastToRoom = mock.fn(
+    async (_groupId: string, _event: string, _payload: unknown) => {},
+  );
+  const usecase = new HandleTrackChangeUseCase(repo, mediaRepo, { broadcastToRoom });
+
+  // 1. NEXT should pop song2 from queue and push song1 to history
+  const nextResult = await usecase.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, direction: 'NEXT', expected_media_id: song1.id },
+  });
+  assert.equal(nextResult.state.current_media?.id, song2.id);
+  assert.equal(nextResult.state.playback_position_ms, 0);
+  assert.equal(nextResult.state.is_playing, true);
+  const afterNext = await repo.findByGroupId(room.groupId);
+  assert.equal(afterNext?.queue.length, 0);
+  assert.equal(afterNext?.history?.length, 1);
+  assert.equal(afterNext?.history?.[0]?.id, song1.id);
+
+  // 2. Duplicate auto-advance with stale expected_media_id should be ignored
+  const callsBeforeDuplicate = broadcastToRoom.mock.callCount();
+  const duplicateResult = await usecase.execute({
+    userId: 'member_2',
+    payload: { group_id: room.groupId, direction: 'NEXT', expected_media_id: song1.id },
+  });
+  assert.equal(duplicateResult.state.current_media?.id, song2.id);
+  assert.equal(broadcastToRoom.mock.callCount(), callsBeforeDuplicate);
+
+  // 3. NEXT with empty queue should autoplay song3 (avoiding song1 & song2)
+  const autoplayResult = await usecase.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, direction: 'NEXT' },
+  });
+  assert.equal(autoplayResult.state.current_media?.id, song3.id);
+
+  // 4. PREV should pop song2 back from history
+  const prevResult = await usecase.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, direction: 'PREV' },
+  });
+  assert.equal(prevResult.state.current_media?.id, song2.id);
+  assert.equal(prevResult.state.playback_position_ms, 0);
+});
+
+test('updating participant count or reordering queue preserves live playback position for joiners', async () => {
+  const repo = new MemoryRoomRepository();
+  const startedAt = Date.now() - 40_000;
+  const room = makeRoom();
+  room.playbackPositionMs = 0;
+  room.updatedAtMs = startedAt;
+  room.isPlaying = true;
+  await repo.saveRoom(room);
+
+  await repo.updateParticipantCount(room.groupId, 2);
+
+  const joinerSnapshot = await new HandleRoomJoinUseCase(repo).execute({
+    userId: 'member_2',
+    payload: { group_id: room.groupId },
+  });
+  assert.ok(joinerSnapshot.sync_state);
+  assert.ok(
+    joinerSnapshot.sync_state.playback_position_ms >= 39_500,
+    `Expected live playback position >= 39500ms, got ${joinerSnapshot.sync_state.playback_position_ms}ms`,
+  );
 });

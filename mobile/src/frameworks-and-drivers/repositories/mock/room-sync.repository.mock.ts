@@ -6,6 +6,7 @@ import type {
   RealtimeConnectionState,
   RoomPlaybackStateEvent,
   ShareInviteCodePayload,
+  TrackChangeInput,
 } from "@application/repositories";
 import {
   copyTextToNativeClipboard,
@@ -135,6 +136,31 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
 
   async measureClockOffsetMs(): Promise<number> {
     return 0;
+  }
+
+  async changeTrack(input: TrackChangeInput): Promise<void> {
+    const existing = this.sessionsByGroupId.get(input.groupId);
+    if (!existing) {
+      return;
+    }
+    const nowMs = Date.now();
+    const event: RoomPlaybackStateEvent = {
+      groupId: input.groupId,
+      triggeredBy: existing.hostUserId,
+      action: "PLAY",
+      isPlaying: true,
+      playbackPositionMs: 0,
+      serverTimestampMs: nowMs,
+      activeParticipantCount: existing.activeParticipantCount,
+      mode: existing.mode,
+      currentMedia: existing.currentMedia,
+    };
+    const updated = existing.withPlaybackState(event);
+    this.sessionsByGroupId.set(input.groupId, updated);
+    this.sessionsByCode.set(updated.inviteCode, updated);
+    for (const listener of this.playbackListeners.get(input.groupId) ?? []) {
+      listener(event);
+    }
   }
 
   async requestRoomSync(groupId: string): Promise<RoomPlaybackStateEvent | null> {

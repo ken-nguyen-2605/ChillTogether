@@ -6,6 +6,7 @@ import type {
   RealtimeConnectionState,
   RoomPlaybackStateEvent,
   ShareInviteCodePayload,
+  TrackChangeInput,
 } from "@application/repositories";
 import {
   mapMediaDtoToEntity,
@@ -147,6 +148,14 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
       action: input.action,
       target_position_ms: input.targetPositionMs,
       client_sent_at_ms: Date.now(),
+    });
+  }
+
+  async changeTrack(input: TrackChangeInput): Promise<void> {
+    await this.socket.emitWithAck("session:change_track", {
+      group_id: input.groupId,
+      direction: input.direction,
+      ...(input.expectedMediaId ? { expected_media_id: input.expectedMediaId } : {}),
     });
   }
 

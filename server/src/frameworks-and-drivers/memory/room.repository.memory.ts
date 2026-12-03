@@ -46,7 +46,6 @@ export class MemoryRoomRepository implements IRoomRepository {
       return null;
     }
     existing.activeParticipantCount = activeParticipantCount;
-    existing.updatedAtMs = Date.now();
     this.roomsByGroupId.set(groupId, existing);
     return existing;
   }
@@ -66,7 +65,6 @@ export class MemoryRoomRepository implements IRoomRepository {
     }
     const reordered = reorderQueueItems(existing.queue, fromIndex, toIndex);
     existing.queue = reordered;
-    existing.updatedAtMs = Date.now();
     this.roomsByGroupId.set(groupId, existing);
     return reordered;
   }

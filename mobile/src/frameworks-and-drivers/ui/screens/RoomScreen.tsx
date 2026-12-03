@@ -50,6 +50,9 @@ export interface RoomScreenProps {
   onTogglePlayPause: (currentPositionMs: number) => void;
   onSetPlayState?: (isPlaying: boolean, currentPositionMs: number) => void;
   onSeek: (targetPositionMs: number) => void;
+  onPreviousTrack?: () => void;
+  onNextTrack?: () => void;
+  onTrackEnded?: () => void;
   onSearchQueueSongs?: (query: string) => Promise<MediaItem[]>;
   onAddSongToQueue?: (media: MediaItem) => Promise<void>;
   onReorderQueue?: (fromIndex: number, toIndex: number) => Promise<void>;
@@ -64,10 +67,6 @@ export interface RoomScreenProps {
 
 const QUICK_REACTIONS = ["🔥", "😂", "😮", "💜"] as const;
 
-const AVATAR_COLORS = ["#E57373", "#64B5F6", "#FFD54F", "#81C784"] as const;
-
-const SKIP_STEP_MS = 10_000;
-
 export function RoomScreen({
   viewModel,
   messages,
@@ -79,6 +78,9 @@ export function RoomScreen({
   onTogglePlayPause,
   onSetPlayState,
   onSeek,
+  onPreviousTrack,
+  onNextTrack,
+  onTrackEnded,
   onSearchQueueSongs,
   onAddSongToQueue,
   onReorderQueue,
@@ -190,6 +192,10 @@ export function RoomScreen({
     [youtubeVideoId],
   );
 
+  const handleSoloAudioStartFromBeginning = useCallback(() => {
+    onSeek(0);
+  }, [onSeek]);
+
   const audioPlayer = useAudioSyncPlayer({
     enabled: viewModel.mode === "MUSIC" && !viewModel.isEmptyRoom,
     streamUrl: viewModel.streamUrl,
@@ -198,6 +204,9 @@ export function RoomScreen({
     serverTimestampMs: viewModel.serverTimestampMs,
     durationMs: viewModel.durationMs,
     clockOffsetMs,
+    participantCount: viewModel.participantCount,
+    onStartFromBeginning: handleSoloAudioStartFromBeginning,
+    onTrackEnded,
   });
 
   const activeDurationMs = audioPlayer.durationMs;
@@ -229,20 +238,6 @@ export function RoomScreen({
         : { width, height },
     );
   }, []);
-
-  const handleSeekByDelta = useCallback(
-    (deltaMs: number) => {
-      const next = Math.max(
-        0,
-        activeDurationMs > 0
-          ? Math.min(activeDurationMs, activePositionMs + deltaMs)
-          : activePositionMs + deltaMs,
-      );
-      setScrubPreviewMs(null);
-      onSeek(next);
-    },
-    [activeDurationMs, activePositionMs, onSeek],
-  );
 
   const handleSeekComplete = useCallback(
     (targetMs: number) => {
@@ -364,7 +359,7 @@ export function RoomScreen({
     <KeyboardAvoidingView
       className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-[#0B0B12]"}`}
       behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
+      keyboardVerticalOffset={0}
     >
       {!isYoutubeLandscape ? (
         <>
@@ -730,48 +725,11 @@ export function RoomScreen({
             </View>
           ) : null}
 
-          {!isYoutubeLandscape ? (
-            <View className="px-4 pt-2.5">
-              <View className="bg-[#161326] rounded-2xl px-3.5 py-2.5 border border-[#262040] flex-row items-center justify-between gap-2">
-                <View className="flex-1 gap-0.5">
-                  <View className="flex-row items-center gap-1.5">
-                    <View
-                      className="w-1.5 h-1.5 rounded-full"
-                      style={{ backgroundColor: syncDotColor }}
-                    />
-                    <Text className="text-[10px] font-bold tracking-wider text-[#A78BFA] uppercase">
-                      {viewModel.syncBadgeLabel} · WATCH PARTY
-                    </Text>
-                  </View>
-                  <Text className="text-sm font-bold text-white" numberOfLines={1}>
-                    {youtubeError ? `Playback error (${youtubeError})` : viewModel.playerTitle}
-                  </Text>
-                </View>
-
-                <View className="flex-row items-center gap-1.5">
-                  <Pressable
-                    testID="enter-landscape-button"
-                    accessibilityRole="button"
-                    accessibilityLabel="Enter Landscape"
-                    className="min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#221D3A] flex-row items-center justify-center gap-1"
-                    onPress={handleEnterLandscape}
-                  >
-                    <Ionicons name="expand-outline" size={14} color="#DDD6FE" />
-                  </Pressable>
-                  <Pressable
-                    className="min-h-[36px] flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#221D3A]"
-                    disabled={!canSwitchMode}
-                    onPress={() => {
-                      void handleSwitchMode();
-                    }}
-                  >
-                    <Ionicons name="musical-notes-outline" size={14} color="#DDD6FE" />
-                    <Text className="text-xs font-semibold text-[#DDD6FE]">
-                      {isSwitchingMode ? "Switching..." : "Switch"}
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
+          {!isYoutubeLandscape && youtubeError ? (
+            <View className="px-4 pt-2">
+              <Text className="text-xs text-[#FCA5A5]" numberOfLines={1}>
+                Playback error ({youtubeError})
+              </Text>
             </View>
           ) : null}
         </View>
@@ -806,17 +764,22 @@ export function RoomScreen({
                 <Text className="text-[11px] text-[#9E9EB8]">
                   {formatDuration(displayElapsedMs)}
                   {activeDurationMs > 0 ? ` / ${formatDuration(activeDurationMs)}` : ""}
-                  {audioPlayer.isBuffering ? " · Buffering..." : ""}
+                  {audioPlayer.isLoading ? " · Loading..." : ""}
                 </Text>
               </View>
               <View className="flex-row items-center gap-1.5">
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous track"
                   className="w-8 h-8 rounded-full bg-[#221D3A] items-center justify-center"
                   hitSlop={6}
                   disabled={viewModel.isEmptyRoom}
-                  onPress={() => handleSeekByDelta(-SKIP_STEP_MS)}
+                  onPress={() => {
+                    setScrubPreviewMs(null);
+                    onPreviousTrack?.();
+                  }}
                 >
-                  <Ionicons name="play-back" size={14} color="#DDD6FE" />
+                  <Ionicons name="play-skip-back" size={14} color="#DDD6FE" />
                 </Pressable>
                 <Pressable
                   className="w-10 h-10 rounded-full bg-[#7C3AED] items-center justify-center"
@@ -830,39 +793,30 @@ export function RoomScreen({
                   />
                 </Pressable>
                 <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Next track"
                   className="w-8 h-8 rounded-full bg-[#221D3A] items-center justify-center"
                   hitSlop={6}
                   disabled={viewModel.isEmptyRoom}
-                  onPress={() => handleSeekByDelta(SKIP_STEP_MS)}
+                  onPress={() => {
+                    setScrubPreviewMs(null);
+                    onNextTrack?.();
+                  }}
                 >
-                  <Ionicons name="play-forward" size={14} color="#DDD6FE" />
+                  <Ionicons name="play-skip-forward" size={14} color="#DDD6FE" />
                 </Pressable>
               </View>
             </View>
 
-            <View className="flex-row items-center gap-3">
-              <View className="flex-1">
-                <SyncSeekBar
-                  positionMs={activePositionMs}
-                  durationMs={activeDurationMs}
-                  disabled={viewModel.isEmptyRoom}
-                  trackBgClassName="bg-[#2A2642]"
-                  onScrubPreview={setScrubPreviewMs}
-                  onSeekComplete={handleSeekComplete}
-                />
-              </View>
-              <Pressable
-                className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#221D3A]"
-                disabled={!canSwitchMode}
-                onPress={() => {
-                  void handleSwitchMode();
-                }}
-              >
-                <Ionicons name="logo-youtube" size={12} color="#DDD6FE" />
-                <Text className="text-[11px] font-semibold text-[#DDD6FE]">
-                  {isSwitchingMode ? "Switching..." : "Switch"}
-                </Text>
-              </Pressable>
+            <View className="pt-0.5">
+              <SyncSeekBar
+                positionMs={activePositionMs}
+                durationMs={activeDurationMs}
+                disabled={viewModel.isEmptyRoom}
+                trackBgClassName="bg-[#2A2642]"
+                onScrubPreview={setScrubPreviewMs}
+                onSeekComplete={handleSeekComplete}
+              />
             </View>
           </View>
 
@@ -929,33 +883,11 @@ export function RoomScreen({
       )}
 
       {!isYoutubeLandscape ? (
-        <View className="flex-1 px-4 pt-3.5 pb-2">
-          <View className="flex-row items-center justify-between pb-2.5 border-b border-[#1D1D2C]">
-            <View className="gap-0.5">
-              <Text className="text-base font-bold text-white">Room chat</Text>
-              <View className="flex-row items-center gap-1.5">
-                <View className="w-2 h-2 rounded-full bg-[#22C55E]" />
-                <Text className="text-xs text-[#8E8EA8]">{viewModel.participantCount} here</Text>
-              </View>
-            </View>
-
-            <View className="flex-row items-center">
-              {["Y", "M", "J"].slice(0, Math.max(1, viewModel.participantCount)).map((ltr, idx) => (
-                <View
-                  key={`${ltr}_${idx}`}
-                  className="w-7 h-7 rounded-full items-center justify-center border-2 border-[#0B0B12]"
-                  style={{
-                    backgroundColor: AVATAR_COLORS[idx % AVATAR_COLORS.length],
-                    marginLeft: idx === 0 ? 0 : -6,
-                  }}
-                >
-                  <Text className="text-[11px] font-bold text-[#111827]">{ltr}</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-
-          <View className="flex-row items-center justify-between py-2.5 border-b border-[#1D1D2C]">
+        <View
+          className="flex-1 px-4 pt-1"
+          style={{ paddingBottom: isKeyboardVisible ? 6 : Math.max(insets.bottom, 8) }}
+        >
+          <View className="flex-row items-center justify-between py-2 border-b border-[#1D1D2C]">
             <View className="flex-row items-center gap-2">
               {QUICK_REACTIONS.map((emoji) => (
                 <Pressable
@@ -967,7 +899,19 @@ export function RoomScreen({
                 </Pressable>
               ))}
             </View>
-            <Text className="text-xs text-[#7B7B94]">React together</Text>
+            {viewModel.mode === "YOUTUBE" ? (
+              <Pressable
+                testID="enter-landscape-button"
+                accessibilityRole="button"
+                accessibilityLabel="Enter Landscape"
+                className="w-9 h-9 rounded-full bg-[#221D3A] border border-[#342B5A] items-center justify-center"
+                onPress={handleEnterLandscape}
+              >
+                <Ionicons name="expand-outline" size={16} color="#DDD6FE" />
+              </Pressable>
+            ) : (
+              <Text className="text-xs text-[#7B7B94]">React together</Text>
+            )}
           </View>
 
           <RoomChatList

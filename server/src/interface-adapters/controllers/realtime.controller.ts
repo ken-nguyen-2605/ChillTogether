@@ -6,6 +6,7 @@ import type {
   RoomJoinPayload,
   RoomModeSwitchPayload,
   SyncPingPayload,
+  TrackChangePayload,
 } from '../../types/contracts.js';
 import type {
   HandleChatSendUseCase,
@@ -16,6 +17,7 @@ import type {
   HandleRoomModeSwitchUseCase,
   HandleRoomPresenceUseCase,
   HandleSyncPingUseCase,
+  HandleTrackChangeUseCase,
 } from '../../application-business-rules/usecases/index.js';
 
 /**
@@ -31,6 +33,7 @@ export class RealtimeController {
     private readonly handleChatSendUseCase: HandleChatSendUseCase,
     private readonly handleRoomModeSwitchUseCase: HandleRoomModeSwitchUseCase,
     private readonly handleSyncPingUseCase: HandleSyncPingUseCase,
+    private readonly handleTrackChangeUseCase?: HandleTrackChangeUseCase,
   ) {}
 
   handleSyncPing(payload: SyncPingPayload) {
@@ -63,5 +66,12 @@ export class RealtimeController {
 
   handleRoomModeSwitch(userId: string, payload: RoomModeSwitchPayload) {
     return this.handleRoomModeSwitchUseCase.execute({ userId, payload });
+  }
+
+  handleTrackChange(userId: string, payload: TrackChangePayload) {
+    if (!this.handleTrackChangeUseCase) {
+      throw new Error('Track change handler is not configured.');
+    }
+    return this.handleTrackChangeUseCase.execute({ userId, payload });
   }
 }

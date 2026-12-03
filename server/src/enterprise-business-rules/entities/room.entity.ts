@@ -20,6 +20,7 @@ export interface RoomRuntimeState {
   updatedAtMs: number;
   activeParticipantCount: number;
   queue: QueueItemDto[];
+  history?: MediaItemDto[];
 }
 
 export function isRoomAlive(room: RoomRuntimeState): boolean {

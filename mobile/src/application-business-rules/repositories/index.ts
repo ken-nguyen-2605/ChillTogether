@@ -8,6 +8,8 @@ export type {
   RealtimeConnectionState,
   RoomPlaybackStateEvent,
   ShareInviteCodePayload,
+  TrackChangeDirection,
+  TrackChangeInput,
 } from "./room-sync.repository";
 export type { ISearchHistoryRepository } from "./search-history.repository";
 export type { ISongQueueRepository } from "./song-queue.repository";
