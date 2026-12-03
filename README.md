@@ -87,7 +87,7 @@ pnpm build
 cp server/.env.example server/.env
 # Edit server/.env with your PostgreSQL DATABASE_URL and JWT_SECRET
 psql "$DATABASE_URL" -f server/src/db/schema.sql
-pnpm server
+pnpm --filter @chilltogether/server run dev
 ```
 
 The server starts on `http://localhost:4000` (health check at `GET /health`) with both REST routes (`/api/v1/*`) and the Socket.IO WebSocket gateway attached.
@@ -112,10 +112,77 @@ All design deviations between the Assignment 01 specification and the Assignment
 | 2026-11-16 | Monorepo & Tooling | Assignment 01 Ch. 4 | Adopted **PNPM Workspaces + Turborepo** (`node-linker=hoisted`) and Expo (`expo-sqlite`, `expo-secure-store`, `expo-screen-orientation`) for fast cached monorepo tasks and unified cross-platform builds. |
 | 2026-12-02 | Synchronized Media Playback (UC-06) | Assignment 01 Ch. 4 & FR-04 | Integrated `react-native-youtube-iframe` (`react-native-webview`) for Watch Party playback and `expo-audio` (official Expo SDK 58 audio module) for Music playback so synchronized playback and `<= 500 ms` drift correction run natively inside Expo Go without requiring custom native prebuilds. |
 | 2026-12-02 | Watch Party Native UI & Sync Tolerance (UC-06 / NFR-P05) | Assignment 01 Ch. 2, Ch. 3, Ch. 6 & App. A | Adopted YouTube's unobstructed native embed controls (`controls: true`, `contentScale: 0.9`) with a slim `LIVE SYNC · WATCH PARTY` title and `Switch` strip below the 16:9 frame to comply with YouTube IFrame API overlay policies. Tuned YouTube Watch Party drift trigger from `300 ms` (`<= 500 ms` spec) to `600 ms` with `450 ms` initial adaptive buffer-lag lead compensation (capped at `1200 ms`), `4 s` settle cooldown, `600 ms` pause debounce, and max `1` follow-up seek (preserving `300 ms` for Music mode) to eliminate redundant iOS reload loops during live two-phone Expo Go testing. |
+| 2026-12-03 | Room Mode Switching (UC-10) | Assignment 01 FR-07 | Connected `room:mode_switched` to mobile room state, resetting media and queue while preserving the room, chat, and participants. Playback snapshots now include `session_type` and `current_media` so reconnecting clients recover the current mode. |
 
-## Start project locally
+## UC-10 Verification
 
-1. Make sure same version 
-2. Install Expo Go
-2. pnpm dlx expo login
-3. Ins
+Run the regression tests with `pnpm --filter @chilltogether/server run test:room-mode`.
+
+For device testing, set `EXPO_PUBLIC_USE_MOCKS=false` and connect two clients to the same backend:
+
+1. Start a Music room, add songs, send a chat message, and join from the second device.
+2. Tap Switch. Both devices should show YouTube mode within one second, stop the old media, and clear the queue. The invite code, participant count, and chat history should stay the same.
+3. Switch back to Music from the second device and check that the old queue does not return.
+4. Disconnect one device, switch modes on the other, then reconnect. The returning device should show the current room mode with no old media playing.
+5. Try switching while offline or while a switch is pending. No extra switch should be sent; a failed request should show an error and leave the current room intact.
+
+## Windows Local Development (PowerShell)
+
+Run the following commands from the repository root. If the pnpm 12 launcher fails
+on Windows, use the installed pnpm 10 by setting this variable in each new terminal:
+
+```powershell
+$env:npm_config_manage_package_manager_versions = "false"
+pnpm install --frozen-lockfile
+```
+
+Create the environment files without overwriting existing settings:
+
+```powershell
+if (-not (Test-Path server/.env)) { Copy-Item server/.env.example server/.env }
+if (-not (Test-Path mobile/.env)) { Copy-Item mobile/.env.example mobile/.env }
+```
+
+For a local test without PostgreSQL or AWS, set these values in `server/.env`:
+
+```dotenv
+DATABASE_URL=
+DYNAMODB_TABLE_NAME=
+ALLOW_DEV_GUEST_AUTH=true
+YOUTUBE_API_KEY=your_youtube_api_key
+```
+
+Replace `your_youtube_api_key` with your key. In `mobile/.env`, set:
+
+```dotenv
+EXPO_PUBLIC_USE_MOCKS=false
+EXPO_PUBLIC_API_URL=http://localhost:4000
+```
+
+Start the backend in the first terminal:
+
+```powershell
+$env:npm_config_manage_package_manager_versions = "false"
+pnpm --filter @chilltogether/server run dev
+```
+
+Wait for `ChillTogether unified server listening on http://localhost:4000`.
+Use the workspace command above directly; `pnpm server` invokes pnpm's built-in
+store command, and the root `pnpm run server` script starts a nested pnpm process
+that can select the broken launcher on Windows.
+
+Open a second PowerShell terminal at the repository root and start Expo:
+
+For a physical iPhone, install Expo Go from the App Store and sign in with the
+same Expo account as the CLI. If the CLI is not signed in yet, run
+`pnpm --filter @chilltogether/mobile exec expo login` before starting Expo.
+
+```powershell
+$env:npm_config_manage_package_manager_versions = "false"
+pnpm --filter @chilltogether/mobile start --lan --clear
+```
+
+Keep both terminals running. Connect the phone and computer to the same Wi-Fi,
+then open the QR code with Expo Go. The mobile client resolves `localhost` to
+Metro's LAN address on physical devices. Local in-memory data is lost when the
+backend restarts.

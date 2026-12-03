@@ -7,7 +7,12 @@ import type {
   RoomPlaybackStateEvent,
   ShareInviteCodePayload,
 } from "@application/repositories";
-import { mapSessionDtoToEntity, type RawSessionDto } from "@interface/mappers/dto-mappers";
+import {
+  mapMediaDtoToEntity,
+  mapSessionDtoToEntity,
+  type RawMediaDto,
+  type RawSessionDto,
+} from "@interface/mappers/dto-mappers";
 import { ApiClient, ApiHttpError } from "../../network/api-client";
 import { SocketManager } from "../../network/socket-manager";
 import {
@@ -23,6 +28,15 @@ interface RawStateUpdatedPayload {
   playback_position_ms: number;
   server_timestamp_ms: number;
   active_participant_count?: number;
+  session_type?: string;
+  current_media?: RawMediaDto | null;
+}
+
+interface RawModeSwitchedPayload {
+  group_id: string;
+  session_type: RoomMode;
+  triggered_by: string;
+  server_timestamp_ms: number;
 }
 
 interface RawRoomJoinAck {
@@ -45,6 +59,13 @@ function mapRawStateUpdate(raw: RawStateUpdatedPayload): RoomPlaybackStateEvent 
     playbackPositionMs: raw.playback_position_ms,
     serverTimestampMs: raw.server_timestamp_ms,
     activeParticipantCount: raw.active_participant_count,
+    mode: raw.session_type ? (raw.session_type === "MUSIC" ? "MUSIC" : "YOUTUBE") : undefined,
+    currentMedia:
+      raw.current_media === undefined
+        ? undefined
+        : raw.current_media
+          ? mapMediaDtoToEntity(raw.current_media)
+          : null,
   };
 }
 
@@ -150,11 +171,29 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
     groupId: string,
     listener: (event: RoomPlaybackStateEvent) => void,
   ): () => void {
-    return this.socket.on<RawStateUpdatedPayload>("session:state_updated", (raw) => {
+    const offPlayback = this.socket.on<RawStateUpdatedPayload>("session:state_updated", (raw) => {
       if (raw.group_id === groupId) {
         listener(mapRawStateUpdate(raw));
       }
     });
+    const offMode = this.socket.on<RawModeSwitchedPayload>("room:mode_switched", (raw) => {
+      if (raw.group_id === groupId) {
+        listener({
+          groupId,
+          mode: raw.session_type,
+          currentMedia: null,
+          triggeredBy: raw.triggered_by,
+          action: "PAUSE",
+          isPlaying: false,
+          playbackPositionMs: 0,
+          serverTimestampMs: raw.server_timestamp_ms,
+        });
+      }
+    });
+    return () => {
+      offPlayback();
+      offMode();
+    };
   }
 
   subscribeConnectionState(listener: (state: RealtimeConnectionState) => void): () => void {
@@ -174,6 +213,9 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
   }
 
   async switchRoomMode(groupId: string, targetMode: RoomMode): Promise<void> {
+    if (this.socket.getConnectionState() !== "CONNECTED") {
+      throw new Error("Reconnect to the room before switching modes.");
+    }
     await this.socket.emitWithAck("room:mode_switch", {
       group_id: groupId,
       target_mode: targetMode,
