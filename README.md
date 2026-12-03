@@ -127,7 +127,17 @@ Run `pnpm --filter @chilltogether/server run test:signup` for the regression tes
 
 For UI-only testing, set `EXPO_PUBLIC_USE_MOCKS=true` and use the mock code `123456`. For real SMTP, use `EXPO_PUBLIC_USE_MOCKS=false`. After verification, access and refresh tokens are saved with SecureStore.
 
-For AWS, set Pulumi config `smtpHost`, `smtpPort`, `smtpSecure`, `smtpUser`, `smtpFrom`, and `smtpPass` (using `pulumi config set --secret smtpPass`). The auth Lambda receives these settings. Google OAuth and the sign-in screen remain in UC-02.
+For AWS, set Pulumi config `smtpHost`, `smtpPort`, `smtpSecure`, `smtpUser`, `smtpFrom`, and `smtpPass` (using `pulumi config set --secret smtpPass`). The auth Lambda receives these settings. Google OAuth remains in UC-02b.
+
+## Email and Password Sign-In (UC-02a)
+
+Open **Profile → Sign in** and use an account verified through UC-01. Sign-in and sign-up link to each other and use the same dark theme, purple controls, and inline errors. Successful sign-in returns to Feed; Profile shows the signed-in account and a **Sign out** button.
+
+The app stores the user and tokens together in SecureStore and restores the session before loading Feed. Expired access tokens are refreshed through the existing `/api/v1/auth/token` endpoint, and simultaneous expired requests share one refresh. An invalid refresh token ends the session; a network failure keeps the saved session for reconnection. Sign-out clears auth data and the previous socket connection while preserving YouTube preferences.
+
+To test, register and verify an account, sign out, then sign in with the same email and password. Check a wrong password, reload Expo to check session restoration, and sign out again. In-memory backend accounts are lost when the backend restarts; configure PostgreSQL for persistent accounts. Mock accounts are also held in memory and must be registered again after reloading the mock app.
+
+Run `pnpm --filter @chilltogether/mobile run test:auth` for auth validation, session/refresh regression tests, and an HTTP integration test using local SMTP capture. No real email is sent by these tests.
 
 ## Change Log Against Assignment 01 Spec
 
@@ -135,6 +145,7 @@ All design deviations between the Assignment 01 specification and the Assignment
 
 | Date | Area | Spec Reference | Change & Rationale |
 | :--- | :--- | :--- | :--- |
+| 2026-12-03 | Email and Password Sign-In (UC-02a) | Assignment 01 FR-01 | Added the sign-in screen, restored SecureStore sessions, shared token refresh, and sign-out with the existing auth API. |
 | 2026-12-03 | Email OTP Sign-Up (UC-01) | Assignment 01 FR-01 | Added sign-up/verification UI, SMTP delivery and resend, PostgreSQL auth persistence, one-time OTP consumption, and salted password hashing. Existing sign-in tokens and SHA-256 accounts remain compatible. |
 | 2026-11-16 | Project Scaffold | Assignment 01 Ch. 4 & Ch. 5 | Initial repository scaffold aligning `mobile/` 4-layer Clean Architecture and `server/` unified Express + Socket.IO + PostgreSQL contracts. |
 | 2026-11-16 | Monorepo & Tooling | Assignment 01 Ch. 4 | Adopted **PNPM Workspaces + Turborepo** (`node-linker=hoisted`) and Expo (`expo-sqlite`, `expo-secure-store`, `expo-screen-orientation`) for fast cached monorepo tasks and unified cross-platform builds. |

@@ -23,7 +23,8 @@ export interface MainTabNavigatorProps {
   controller: RoomController;
   authController: AuthController;
   currentUser: User | null;
-  onSignedUp: (session: AuthSessionResult) => void;
+  onAuthenticated: (session: AuthSessionResult) => void;
+  onLoggedOut: () => void;
   onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
 }
 
@@ -44,7 +45,8 @@ export function MainTabNavigator({
   controller,
   authController,
   currentUser,
-  onSignedUp,
+  onAuthenticated,
+  onLoggedOut,
   onEnteredRoom,
 }: MainTabNavigatorProps): React.JSX.Element {
   return (
@@ -104,7 +106,8 @@ export function MainTabNavigator({
             controller={controller}
             authController={authController}
             currentUser={currentUser}
-            onSignedUp={onSignedUp}
+            onAuthenticated={onAuthenticated}
+            onLoggedOut={onLoggedOut}
           />
         )}
       </Tab.Screen>

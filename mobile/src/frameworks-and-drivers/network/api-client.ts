@@ -1,5 +1,3 @@
-import { NativeModules, Platform, TurboModuleRegistry } from "react-native";
-
 /**
  * Layer 4 (Frameworks & Drivers): HTTP/REST client talking to the unified Node.js server.
  */
@@ -23,63 +21,9 @@ export class ApiHttpError extends Error {
   }
 }
 
-interface SourceCodeSpec {
-  getConstants?: () => { scriptURL?: string };
-  scriptURL?: string;
-}
-
-function getMetroHost(): string | null {
-  try {
-    const turboSourceCode = TurboModuleRegistry.get("SourceCode") as SourceCodeSpec | null;
-    const legacySourceCode = (NativeModules as { SourceCode?: SourceCodeSpec })?.SourceCode;
-    const scriptUrl =
-      turboSourceCode?.getConstants?.()?.scriptURL ??
-      turboSourceCode?.scriptURL ??
-      legacySourceCode?.getConstants?.()?.scriptURL ??
-      legacySourceCode?.scriptURL;
-
-    if (!scriptUrl) {
-      return null;
-    }
-
-    const match = /^[a-z][a-z0-9+.-]*:\/\/([^/:?#]+)/i.exec(scriptUrl);
-    const host = match?.[1] ?? null;
-    if (!host || host === "localhost" || host === "127.0.0.1") {
-      return null;
-    }
-    return host;
-  } catch {
-    return null;
-  }
-}
-
-/**
- * On physical devices running Expo Go, `localhost` points to the phone itself.
- * When `configuredUrl` uses localhost/127.0.0.1, automatically replace its host
- * with Metro's LAN IP (from SourceCode.scriptURL) or 10.0.2.2 on Android emulator.
- */
-export function resolveApiBaseUrl(configuredUrl: string): string {
-  const trimmed = configuredUrl.trim().replace(/\/$/, "");
-  const match = /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?(\/.*)?$/i.exec(trimmed);
-  if (!match) {
-    return trimmed;
-  }
-
-  const [, protocol, , port = "", path = ""] = match;
-  const metroHost = getMetroHost();
-  if (metroHost) {
-    return `${protocol}${metroHost}${port}${path}`;
-  }
-
-  if (Platform.OS === "android") {
-    return `${protocol}10.0.2.2${port}${path}`;
-  }
-
-  return trimmed;
-}
-
 export class ApiClient {
   private accessToken: string | null = null;
+  private refreshToken: (() => Promise<void>) | null = null;
 
   constructor(private readonly baseUrl: string = "http://localhost:4000") {}
 
@@ -87,29 +31,60 @@ export class ApiClient {
     this.accessToken = token;
   }
 
+  setTokenRefresher(refresh: () => Promise<void>): void {
+    this.refreshToken = refresh;
+  }
+
   async request<T>(path: string, init: RequestInit = {}): Promise<T> {
+    return this.send<T>(path, init, true);
+  }
+
+  private async send<T>(path: string, init: RequestInit, canRetry: boolean): Promise<T> {
+    const token = this.accessToken;
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
       ...(init.headers as Record<string, string> | undefined),
     };
-    if (this.accessToken) {
-      headers.Authorization = `Bearer ${this.accessToken}`;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
     }
 
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), 10000);
     let response: Response;
+    let text: string;
     try {
-      response = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
+      response = await fetch(`${this.baseUrl}${path}`, {
+        ...init,
+        headers,
+        signal: init.signal ?? abort.signal,
+      });
+      text = await response.text();
     } catch {
       throw new Error(
-        `Unable to connect to server (${this.baseUrl}). Ensure the backend is running and reachable on your Wi-Fi.`,
+        abort.signal.aborted
+          ? "The server took too long to respond. Please try again."
+          : `Unable to connect to server (${this.baseUrl}). Ensure the backend is running and reachable on your Wi-Fi.`,
       );
+    } finally {
+      clearTimeout(timer);
     }
 
-    const text = await response.text();
     const parsed = text ? (JSON.parse(text) as unknown) : {};
 
     if (!response.ok) {
       const apiErr = parsed as Partial<ApiErrorPayload>;
+      if (
+        response.status === 401 &&
+        apiErr.error?.code === "TOKEN_EXPIRED" &&
+        canRetry &&
+        token &&
+        this.refreshToken &&
+        !path.startsWith("/api/v1/auth/")
+      ) {
+        if (this.accessToken === token) await this.refreshToken();
+        if (this.accessToken) return this.send<T>(path, init, false);
+      }
       throw new ApiHttpError(
         response.status,
         apiErr.error?.message ?? `Request failed (${response.status})`,
