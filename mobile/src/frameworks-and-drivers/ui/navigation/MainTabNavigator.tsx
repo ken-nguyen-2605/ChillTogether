@@ -1,7 +1,9 @@
 import React from "react";
 import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { Ionicons } from "@expo/vector-icons";
-import type { RoomSession } from "@enterprise/entities";
+import type { RoomSession, User } from "@enterprise/entities";
+import type { AuthSessionResult } from "@application/repositories";
+import type { AuthController } from "@interface/controllers/auth.controller";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
@@ -19,6 +21,9 @@ const Tab = createBottomTabNavigator<MainTabParamList>();
 
 export interface MainTabNavigatorProps {
   controller: RoomController;
+  authController: AuthController;
+  currentUser: User | null;
+  onSignedUp: (session: AuthSessionResult) => void;
   onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
 }
 
@@ -37,6 +42,9 @@ const TAB_ICONS: Record<
 
 export function MainTabNavigator({
   controller,
+  authController,
+  currentUser,
+  onSignedUp,
   onEnteredRoom,
 }: MainTabNavigatorProps): React.JSX.Element {
   return (
@@ -90,7 +98,16 @@ export function MainTabNavigator({
       <Tab.Screen name="Library">
         {({ navigation }) => <LibraryScreen onBrowseFeed={() => navigation.navigate("Feed")} />}
       </Tab.Screen>
-      <Tab.Screen name="Profile">{() => <ProfileScreen controller={controller} />}</Tab.Screen>
+      <Tab.Screen name="Profile">
+        {() => (
+          <ProfileScreen
+            controller={controller}
+            authController={authController}
+            currentUser={currentUser}
+            onSignedUp={onSignedUp}
+          />
+        )}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }

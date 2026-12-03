@@ -40,6 +40,13 @@ export class ApiAuthRepository implements IAuthRepository {
     return this.persistTokensAndMap(dto);
   }
 
+  async resendEmailOtp(email: string): Promise<void> {
+    await this.api.request("/api/v1/auth/resend-otp", {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+  }
+
   async loginWithPassword(email: string, password: string): Promise<AuthSessionResult> {
     const dto = await this.api.request<AuthTokenResponseDto>("/api/v1/auth/token", {
       method: "POST",

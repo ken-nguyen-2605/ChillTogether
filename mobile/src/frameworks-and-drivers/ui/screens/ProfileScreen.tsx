@@ -1,13 +1,25 @@
 import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import type { YoutubeLandscapeChatOption } from "@enterprise/entities";
+import type { User, YoutubeLandscapeChatOption } from "@enterprise/entities";
+import type { AuthSessionResult } from "@application/repositories";
+import type { AuthController } from "@interface/controllers/auth.controller";
 import type { RoomController } from "@interface/controllers/room.controller";
+import { SignUpScreen } from "./SignUpScreen";
 
 export interface ProfileScreenProps {
   controller: RoomController;
+  authController: AuthController;
+  currentUser: User | null;
+  onSignedUp: (session: AuthSessionResult) => void;
 }
 
-export function ProfileScreen({ controller }: ProfileScreenProps): React.JSX.Element {
+export function ProfileScreen({
+  controller,
+  authController,
+  currentUser,
+  onSignedUp,
+}: ProfileScreenProps): React.JSX.Element {
+  const [showSignUp, setShowSignUp] = useState(false);
   const [youtubeChatOption, setYoutubeChatOption] =
     useState<YoutubeLandscapeChatOption>("OPTION_A_HIDE_VIDEO");
 
@@ -37,6 +49,19 @@ export function ProfileScreen({ controller }: ProfileScreenProps): React.JSX.Ele
     }
   }
 
+  if (showSignUp) {
+    return (
+      <SignUpScreen
+        controller={authController}
+        onCancel={() => setShowSignUp(false)}
+        onVerified={(session) => {
+          setShowSignUp(false);
+          onSignedUp(session);
+        }}
+      />
+    );
+  }
+
   return (
     <ScrollView
       className="flex-1 bg-[#0B0B12]"
@@ -48,6 +73,25 @@ export function ProfileScreen({ controller }: ProfileScreenProps): React.JSX.Ele
         <Text className="text-sm text-[#8E8EA8]">
           Customize how YouTube watch parties behave on your phone.
         </Text>
+      </View>
+
+      <View className="bg-[#161624] rounded-2xl p-4 gap-3">
+        <Text className="text-lg font-semibold text-white">
+          {currentUser ? currentUser.username : "Join ChillTogether"}
+        </Text>
+        {currentUser ? (
+          <Text className="text-sm text-[#9C9CB5]">{currentUser.email} · Verified</Text>
+        ) : (
+          <>
+            <Text className="text-sm text-[#9C9CB5]">Create an account with your email.</Text>
+            <Pressable
+              className="min-h-[44px] rounded-xl bg-[#7C3AED] items-center justify-center"
+              onPress={() => setShowSignUp(true)}
+            >
+              <Text className="text-sm font-bold text-white">Create account</Text>
+            </Pressable>
+          </>
+        )}
       </View>
 
       <View className="bg-[#161624] rounded-2xl p-4 gap-3">

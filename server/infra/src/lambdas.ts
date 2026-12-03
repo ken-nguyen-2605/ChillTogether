@@ -9,6 +9,7 @@ export interface ServerLambdasInput {
   youtubeApiKey: pulumi.Output<string>;
   allowDevGuestAuth: string;
   wsManagementEndpoint: pulumi.Output<string>;
+  smtpEnvironment: Record<string, pulumi.Input<string>>;
 }
 
 export interface ServerLambdasOutput {
@@ -98,7 +99,7 @@ export function createServerLambdas(args: ServerLambdasInput): ServerLambdasOutp
 
   return {
     role,
-    authFn: createFn('auth'),
+    authFn: createFn('auth', args.smtpEnvironment),
     mediaFn: createFn('media'),
     roomsFn: createFn('rooms'),
     realtimeFn: createFn('realtime', {

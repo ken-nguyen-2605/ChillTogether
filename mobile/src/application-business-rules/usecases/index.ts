@@ -1,6 +1,7 @@
 export * from "./usecase";
 export * from "./request-sign-up-otp.usecase";
 export * from "./verify-sign-up-otp.usecase";
+export * from "./resend-sign-up-otp.usecase";
 export * from "./login-with-password.usecase";
 export * from "./login-with-google.usecase";
 export * from "./search-media.usecase";

@@ -10,4 +10,6 @@ export interface IUserRepository {
   saveOtp(otp: OtpRecord): Promise<void>;
   getOtp(email: string): Promise<OtpRecord | null>;
   deleteOtp(email: string): Promise<void>;
+  consumeOtp(email: string, code: string, nowMs: number): Promise<boolean>;
+  recordFailedOtpAttempt(email: string, code: string): Promise<void>;
 }

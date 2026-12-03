@@ -20,6 +20,14 @@ const lambdas = createServerLambdas({
   youtubeApiKey,
   allowDevGuestAuth,
   wsManagementEndpoint: ws.managementEndpoint,
+  smtpEnvironment: {
+    SMTP_HOST: config.get('smtpHost') ?? '',
+    SMTP_PORT: config.get('smtpPort') ?? '587',
+    SMTP_SECURE: config.get('smtpSecure') ?? 'false',
+    SMTP_USER: config.get('smtpUser') ?? '',
+    SMTP_PASS: config.getSecret('smtpPass') ?? pulumi.output(''),
+    SMTP_FROM: config.get('smtpFrom') ?? '',
+  },
 });
 
 ws.attachLambda(lambdas.realtimeFn);

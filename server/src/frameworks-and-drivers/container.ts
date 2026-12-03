@@ -24,6 +24,7 @@ import {
   IssueAuthTokenUseCase,
   JoinRoomByCodeUseCase,
   PostChatMessageUseCase,
+  ResendSignUpOtpUseCase,
   SearchMediaUseCase,
   SignUpUseCase,
   StartRoomSessionUseCase,
@@ -49,7 +50,8 @@ import {
   MemoryUserRepository,
 } from './memory/index.js';
 import { AudiusMusicProvider, NoopMusicProvider } from './external/audius-music.provider.js';
-import { PostgresRoomRepository } from './postgres/index.js';
+import { PostgresRoomRepository, PostgresUserRepository } from './postgres/index.js';
+import { SmtpOtpEmailSender } from './external/smtp-otp-email.service.js';
 import { JwtTokenService } from './security/jwt-token.service.js';
 
 export interface ServerContainer {
@@ -104,13 +106,18 @@ export function createServerContainer(): ServerContainer {
   const docClient = isDynamo ? createDynamoDocumentClient() : null;
   const pgPool =
     !isDynamo && databaseUrl
-      ? new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 10000 })
+      ? new Pool({
+          connectionString: databaseUrl,
+          connectionTimeoutMillis: 10000,
+        })
       : null;
 
   const userRepo: IUserRepository =
     isDynamo && docClient
       ? new DynamoUserRepository(docClient, dynamoTableName)
-      : new MemoryUserRepository();
+      : pgPool
+        ? new PostgresUserRepository(pgPool)
+        : new MemoryUserRepository();
 
   const mediaRepo: IMediaCatalogRepository =
     isDynamo && docClient
@@ -129,10 +136,20 @@ export function createServerContainer(): ServerContainer {
       ? new DynamoConnectionRepository(docClient, dynamoTableName)
       : new MemoryConnectionRepository();
 
+  const smtpPort = Number(process.env.SMTP_PORT || 587);
+  const emailSender = new SmtpOtpEmailSender({
+    host: process.env.SMTP_HOST?.trim() ?? '',
+    port: smtpPort,
+    secure: process.env.SMTP_SECURE === 'true' || smtpPort === 465,
+    user: process.env.SMTP_USER?.trim() ?? '',
+    pass: process.env.SMTP_PASS ?? '',
+    from: process.env.SMTP_FROM?.trim() || process.env.SMTP_USER?.trim() || '',
+  });
   const authController = new AuthController(
-    new SignUpUseCase(userRepo),
+    new SignUpUseCase(userRepo, emailSender),
     new VerifyOtpUseCase(userRepo, tokenService),
     new IssueAuthTokenUseCase(userRepo, tokenService),
+    new ResendSignUpOtpUseCase(userRepo, emailSender),
   );
 
   const mediaController = new MediaController(
