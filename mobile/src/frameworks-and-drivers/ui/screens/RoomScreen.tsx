@@ -368,37 +368,30 @@ export function RoomScreen({
     >
       {!isYoutubeLandscape ? (
         <>
-          <View className="px-4 pt-2 pb-3 gap-2">
-            <View className="flex-row items-center justify-between">
-              <Pressable
-                className="min-w-[44px] min-h-[44px] rounded-full items-center justify-center"
-                onPress={onLeaveRoom}
-              >
-                <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
-              </Pressable>
+          <View className="px-3 pt-1 pb-2 flex-row items-center justify-between gap-2">
+            <Pressable
+              className="w-10 h-10 rounded-full items-center justify-center"
+              onPress={onLeaveRoom}
+            >
+              <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+            </Pressable>
 
-              <View className="flex-1 items-center px-2">
-                <Text className="text-[17px] font-bold text-white" numberOfLines={1}>
-                  {viewModel.roomTitle}
+            <View className="flex-1 items-start">
+              <Text className="text-[16px] font-bold text-white" numberOfLines={1}>
+                {viewModel.roomTitle}
+              </Text>
+              <View className="flex-row items-center gap-1.5">
+                <View
+                  className="w-1.5 h-1.5 rounded-full"
+                  style={{ backgroundColor: syncDotColor }}
+                />
+                <Text className="text-[11px] text-[#9E9EB8]" numberOfLines={1}>
+                  {headerSyncText}
                 </Text>
-                <View className="flex-row items-center gap-1.5 mt-0.5">
-                  <View
-                    className="w-2 h-2 rounded-full"
-                    style={{ backgroundColor: syncDotColor }}
-                  />
-                  <Text className="text-xs text-[#9E9EB8]">{headerSyncText}</Text>
-                </View>
               </View>
-
-              <Pressable
-                className="min-w-[44px] min-h-[44px] rounded-full items-center justify-center"
-                onPress={() => setShowMenu((prev) => !prev)}
-              >
-                <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
-              </Pressable>
             </View>
 
-            <View className="items-center">
+            <View className="flex-row items-center gap-1.5">
               <Pressable
                 testID="share-invite-code-button"
                 accessibilityRole="button"
@@ -409,7 +402,7 @@ export function RoomScreen({
                 }
                 accessibilityState={{ disabled: !canShareInviteCode || isSharing }}
                 disabled={!canShareInviteCode || isSharing}
-                className={`min-w-[44px] min-h-[44px] px-4 rounded-full border flex-row items-center justify-center gap-2 ${
+                className={`h-9 px-2.5 rounded-full border flex-row items-center justify-center gap-1.5 ${
                   copiedNotice
                     ? "bg-[#143326] border-[#22C55E]"
                     : canShareInviteCode
@@ -422,62 +415,92 @@ export function RoomScreen({
               >
                 <Ionicons
                   name={copiedNotice ? "checkmark-circle" : "share-outline"}
-                  size={16}
+                  size={14}
                   color={copiedNotice ? "#4ADE80" : "#C4B5FD"}
                 />
                 <Text
-                  className={`text-xs font-bold ${
+                  className={`text-[11px] font-extrabold tracking-wider ${
                     copiedNotice ? "text-[#86EFAC]" : "text-[#E9D5FF]"
                   }`}
                 >
-                  {copiedNotice ? "Copied!" : "Share Invite Code"}
+                  {copiedNotice ? "Copied!" : viewModel.inviteCode}
                 </Text>
-                <View className="px-2 py-0.5 rounded-full bg-[#110E1F] border border-[#2D264B]">
-                  <Text className="text-[11px] font-extrabold tracking-wider text-[#C4B5FD]">
-                    {viewModel.inviteCode}
-                  </Text>
-                </View>
+              </Pressable>
+
+              <Pressable
+                className="w-10 h-10 rounded-full items-center justify-center"
+                onPress={() => setShowMenu((prev) => !prev)}
+              >
+                <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
               </Pressable>
             </View>
           </View>
 
           {showMenu ? (
-            <View className="mx-4 mb-2.5 p-2 rounded-2xl bg-[#161624] border border-[#26263A] flex-row items-center justify-between gap-2">
+            <View
+              pointerEvents="box-none"
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                zIndex: 50,
+                elevation: 20,
+              }}
+            >
               <Pressable
-                className="flex-1 min-w-[44px] min-h-[44px] py-2 px-3 rounded-xl bg-[#211B38] items-center justify-center"
-                disabled={!canShareInviteCode || isSharing}
-                onPress={() => {
-                  setShowMenu(false);
-                  void handleSharePress();
-                }}
+                style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+                onPress={() => setShowMenu(false)}
+              />
+              <View
+                style={{ position: "absolute", top: 50, right: 14, width: 188 }}
+                className="p-1.5 rounded-2xl bg-[#181828] border border-[#2C2C42] gap-1"
               >
-                <Text className="text-xs font-semibold text-[#DDD6FE]">Share Code</Text>
-              </Pressable>
-              <Pressable
-                className="flex-1 min-w-[44px] min-h-[44px] py-2 px-3 rounded-xl bg-[#1F1F30] items-center justify-center"
-                disabled={!canSwitchMode}
-                onPress={() => {
-                  setShowMenu(false);
-                  void handleSwitchMode();
-                }}
-              >
-                <Text className="text-xs font-semibold text-white">
-                  {isSwitchingMode
-                    ? "Switching..."
-                    : viewModel.mode === "MUSIC"
-                      ? "YouTube Mode"
-                      : "Music Mode"}
-                </Text>
-              </Pressable>
-              <Pressable
-                className="min-w-[44px] min-h-[44px] py-2 px-3 rounded-xl bg-[#311722] items-center justify-center"
-                onPress={() => {
-                  setShowMenu(false);
-                  onLeaveRoom();
-                }}
-              >
-                <Text className="text-xs font-semibold text-[#FCA5A5]">Leave</Text>
-              </Pressable>
+                <Pressable
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#24203C]"
+                  disabled={!canShareInviteCode || isSharing}
+                  onPress={() => {
+                    setShowMenu(false);
+                    void handleSharePress();
+                  }}
+                >
+                  <Ionicons name="share-outline" size={16} color="#C4B5FD" />
+                  <Text className="text-xs font-semibold text-[#E9D5FF]">Share Code</Text>
+                </Pressable>
+                <Pressable
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#232336]"
+                  disabled={!canSwitchMode}
+                  onPress={() => {
+                    setShowMenu(false);
+                    void handleSwitchMode();
+                  }}
+                >
+                  <Ionicons
+                    name={viewModel.mode === "MUSIC" ? "logo-youtube" : "musical-notes-outline"}
+                    size={16}
+                    color="#FFFFFF"
+                  />
+                  <Text className="text-xs font-semibold text-white">
+                    {isSwitchingMode
+                      ? "Switching..."
+                      : viewModel.mode === "MUSIC"
+                        ? "YouTube Mode"
+                        : "Music Mode"}
+                  </Text>
+                </Pressable>
+                <View className="h-[1px] bg-[#26263A] mx-2" />
+                <Pressable
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#311722]"
+                  onPress={() => {
+                    setShowMenu(false);
+                    onLeaveRoom();
+                  }}
+                >
+                  <Ionicons name="exit-outline" size={16} color="#FCA5A5" />
+                  <Text className="text-xs font-semibold text-[#FCA5A5]">Leave Room</Text>
+                </Pressable>
+              </View>
             </View>
           ) : null}
 
@@ -683,7 +706,9 @@ export function RoomScreen({
                   <TextInput
                     ref={landscapeChatInputRef}
                     testID="landscape-chat-input"
-                    className="flex-1 min-h-[36px] text-white text-sm"
+                    className="flex-1 h-[38px] py-0 text-white text-sm"
+                    style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
+                    textAlignVertical="center"
                     placeholder="Message the watch party..."
                     placeholderTextColor="#6E6E85"
                     maxLength={MAX_CHAT_MESSAGE_LENGTH}
@@ -961,7 +986,9 @@ export function RoomScreen({
               <TextInput
                 ref={portraitChatInputRef}
                 testID="room-chat-input"
-                className="flex-1 min-h-[36px] text-white text-sm"
+                className="flex-1 h-[38px] py-0 text-white text-sm"
+                style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
+                textAlignVertical="center"
                 placeholder="Message the room..."
                 placeholderTextColor="#6E6E85"
                 maxLength={MAX_CHAT_MESSAGE_LENGTH}

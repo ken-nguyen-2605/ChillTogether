@@ -76,8 +76,72 @@ interface YoutubeSearchApiResponse {
 interface YoutubeVideosApiResponse {
   items?: Array<{
     id?: string;
+    snippet?: {
+      title?: string;
+      thumbnails?: {
+        high?: { url?: string };
+        medium?: { url?: string };
+        default?: { url?: string };
+      };
+    };
     contentDetails?: { duration?: string };
   }>;
+}
+
+/**
+ * Fetches trending YouTube Music videos for the Home discovery feed in a single call
+ * (videos.list?chart=mostPopular). Uses a 5-minute TTL cache and returns [] on failure.
+ */
+export async function getTrendingYoutubeVideos(
+  apiKey: string,
+  maxResults = 10,
+): Promise<MediaItemDto[]> {
+  if (!apiKey) {
+    return [];
+  }
+
+  const cacheKey = `__trending__:${maxResults}`;
+  const cached = getCached(searchCache, cacheKey);
+  if (cached) {
+    return cached;
+  }
+
+  try {
+    const params = new URLSearchParams({
+      part: 'snippet,contentDetails',
+      chart: 'mostPopular',
+      videoCategoryId: '10',
+      maxResults: String(maxResults),
+      key: apiKey,
+    });
+    const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?${params.toString()}`, {
+      signal: AbortSignal.timeout(4000),
+    });
+    if (!res.ok) {
+      return [];
+    }
+
+    const data = (await res.json()) as YoutubeVideosApiResponse;
+    const mapped: MediaItemDto[] = (data.items ?? [])
+      .filter((item) => Boolean(item.id))
+      .map((item) => {
+        const videoId = item.id!;
+        const thumbs = item.snippet?.thumbnails;
+        return {
+          id: `yt_${videoId}`,
+          title: decodeHtmlEntities(item.snippet?.title ?? 'YouTube Video'),
+          type: 'YOUTUBE',
+          stream_url: `https://www.youtube.com/watch?v=${videoId}`,
+          duration_ms: parseIso8601DurationToMs(item.contentDetails?.duration),
+          thumbnail_url: thumbs?.high?.url ?? thumbs?.medium?.url ?? thumbs?.default?.url ?? null,
+        };
+      });
+
+    setCached(searchCache, cacheKey, mapped, 100);
+    return mapped;
+  } catch {
+    return [];
+  }
 }
 
 /**

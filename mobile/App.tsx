@@ -49,6 +49,7 @@ import {
   ApiSongQueueRepository,
 } from "./src/frameworks-and-drivers/repositories/api";
 import { DisplayNameStore } from "./src/frameworks-and-drivers/repositories/local/display-name.store";
+import { RecentMediaStore } from "./src/frameworks-and-drivers/repositories/local/recent-media.store";
 import { SqliteChatMessageStore } from "./src/frameworks-and-drivers/repositories/local/chat-message.store.sqlite";
 import { openExpoChatDatabase } from "./src/frameworks-and-drivers/repositories/local/expo-sqlite-chat.driver";
 import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
@@ -87,9 +88,11 @@ export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [guestId, setGuestId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
+  const [recentMedia, setRecentMedia] = useState<MediaItem[]>([]);
   const [isInitializing, setIsInitializing] = useState(true);
   const preferencesRepo = useMemo(() => new DevicePreferencesRepository(SecureStore), []);
   const displayNameStore = useMemo(() => new DisplayNameStore(SecureStore), []);
+  const recentMediaStore = useMemo(() => new RecentMediaStore(SecureStore), []);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
@@ -160,11 +163,13 @@ export default function App(): React.JSX.Element {
     Promise.all([
       preferencesRepo.getGuestId(),
       displayNameStore.loadDisplayName().catch(() => null),
+      recentMediaStore.loadRecentMedia().catch(() => []),
     ])
-      .then(([id, savedName]) => {
+      .then(([id, savedName, savedRecentMedia]) => {
         if (!active) return;
         setGuestId(id);
         setDisplayName(savedName);
+        setRecentMedia(savedRecentMedia);
       })
       .finally(() => {
         if (active) setIsInitializing(false);
@@ -172,7 +177,7 @@ export default function App(): React.JSX.Element {
     return () => {
       active = false;
     };
-  }, [displayNameStore, preferencesRepo]);
+  }, [displayNameStore, preferencesRepo, recentMediaStore]);
 
   const handleSaveDisplayName = useCallback(
     async (nextName: string): Promise<void> => {
@@ -181,6 +186,11 @@ export default function App(): React.JSX.Element {
     },
     [displayNameStore],
   );
+
+  const handleClearRecentMedia = useCallback(async (): Promise<void> => {
+    await recentMediaStore.clearRecentMedia();
+    setRecentMedia([]);
+  }, [recentMediaStore]);
 
   const activeGroupId = activeSession?.groupId ?? null;
   const activeInviteCode = activeSession?.inviteCode ?? undefined;
@@ -386,6 +396,12 @@ export default function App(): React.JSX.Element {
     setConnectionStatus("SYNCING");
     previousConnectionStatusRef.current = "SYNCING";
     setActiveSession(session);
+    if (session.currentMedia) {
+      void recentMediaStore
+        .recordPlayedMedia(session.currentMedia)
+        .then(setRecentMedia)
+        .catch(() => {});
+    }
   }
 
   const handleSearchQueueSongs = useCallback(
@@ -607,7 +623,14 @@ export default function App(): React.JSX.Element {
               <Text className="text-sm text-[#9C9CB5]">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (
-            <WelcomeNameScreen onSaveName={handleSaveDisplayName} />
+            <WelcomeNameScreen
+              initialYoutubeChatOption={youtubeChatOption}
+              onSelectYoutubeChatOption={async (option) => {
+                setYoutubeChatOption(option);
+                await controller.setYoutubeChatOption(option).catch(() => {});
+              }}
+              onSaveName={handleSaveDisplayName}
+            />
           ) : activeSession ? (
             <RoomScreen
               viewModel={presenter.presentRoom(activeSession, connectionStatus)}
@@ -652,6 +675,8 @@ export default function App(): React.JSX.Element {
               <MainTabNavigator
                 controller={controller}
                 displayName={displayName}
+                recentMedia={recentMedia}
+                onClearRecentMedia={handleClearRecentMedia}
                 onUpdateDisplayName={handleSaveDisplayName}
                 onEnteredRoom={handleEnteredRoom}
               />
