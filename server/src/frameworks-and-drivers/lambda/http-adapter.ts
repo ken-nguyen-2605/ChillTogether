@@ -9,7 +9,7 @@ const CORS_HEADERS = {
   'content-type': 'application/json',
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET,POST,OPTIONS',
-  'access-control-allow-headers': 'Content-Type,Authorization',
+  'access-control-allow-headers': 'Content-Type,X-Guest-Id',
 };
 
 export function toApiGatewayResponse(res: HttpResponse): APIGatewayProxyStructuredResultV2 {
@@ -34,10 +34,7 @@ export function parseJsonBody<T>(event: APIGatewayProxyEventV2): T {
   }
 }
 
-export function getHeader(
-  event: APIGatewayProxyEventV2,
-  headerName: string,
-): string | undefined {
+export function getHeader(event: APIGatewayProxyEventV2, headerName: string): string | undefined {
   const target = headerName.toLowerCase();
   for (const [key, value] of Object.entries(event.headers ?? {})) {
     if (key.toLowerCase() === target) {

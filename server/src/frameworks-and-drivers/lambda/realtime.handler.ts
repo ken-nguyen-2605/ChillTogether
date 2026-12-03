@@ -1,7 +1,4 @@
-import type {
-  APIGatewayProxyResultV2,
-  APIGatewayProxyWebsocketEventV2,
-} from 'aws-lambda';
+import type { APIGatewayProxyResultV2, APIGatewayProxyWebsocketEventV2 } from 'aws-lambda';
 import type {
   ChatSendPayload,
   ControlActionPayload,
@@ -12,6 +9,8 @@ import type {
   SyncPingPayload,
 } from '../../types/contracts.js';
 import { mapErrorToWsPayload } from '../../interface-adapters/presenters/response.presenter.js';
+import { DomainError } from '../../enterprise-business-rules/entities/index.js';
+import { resolveGuestId } from '../../interface-adapters/identity/guest-identity.js';
 import { createServerContainer } from '../container.js';
 import { ApiGatewayWsBroadcaster } from './ws-broadcaster.js';
 
@@ -34,9 +33,20 @@ export async function handler(
   const connectionId = event.requestContext.connectionId;
 
   if (routeKey === '$connect') {
+    const query = (
+      event as APIGatewayProxyWebsocketEventV2 & {
+        queryStringParameters?: Record<string, string | undefined>;
+      }
+    ).queryStringParameters;
+    let guestId: string;
+    try {
+      guestId = resolveGuestId(query?.guest_id);
+    } catch (err) {
+      return { statusCode: 400, body: JSON.stringify(mapErrorToWsPayload(err)) };
+    }
     await container.connectionRepo.saveConnection({
       connectionId,
-      userId: 'usr_ws_guest',
+      userId: guestId,
       groupId: null,
       connectedAtMs: Date.now(),
     });
@@ -50,7 +60,10 @@ export async function handler(
 
   try {
     const existingConn = await container.connectionRepo.getConnection(connectionId);
-    const userId = existingConn?.userId ?? 'usr_ws_guest';
+    if (!existingConn) {
+      throw new DomainError(400, 'INVALID_REQUEST', 'Connection not found. Please reconnect.');
+    }
+    const userId = existingConn.userId;
     const parsed = event.body
       ? (JSON.parse(event.body) as { action?: string; payload?: unknown })
       : {};
@@ -76,7 +89,10 @@ export async function handler(
     }
 
     if (action === 'session:control_action') {
-      const result = await controller.handlePlaybackControl(userId, payload as ControlActionPayload);
+      const result = await controller.handlePlaybackControl(
+        userId,
+        payload as ControlActionPayload,
+      );
       return { statusCode: 200, body: JSON.stringify(result) };
     }
 
@@ -96,13 +112,18 @@ export async function handler(
     }
 
     if (action === 'room:mode_switch') {
-      const result = await controller.handleRoomModeSwitch(userId, payload as RoomModeSwitchPayload);
+      const result = await controller.handleRoomModeSwitch(
+        userId,
+        payload as RoomModeSwitchPayload,
+      );
       return { statusCode: 200, body: JSON.stringify(result) };
     }
 
     return {
       statusCode: 400,
-      body: JSON.stringify({ error: { code: 'INVALID_ACTION', message: `Unknown action: ${action}` } }),
+      body: JSON.stringify({
+        error: { code: 'INVALID_ACTION', message: `Unknown action: ${action}` },
+      }),
     };
   } catch (err) {
     return {

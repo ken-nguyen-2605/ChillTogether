@@ -1,7 +1,7 @@
 import type { APIGatewayProxyEventV2, APIGatewayProxyStructuredResultV2 } from 'aws-lambda';
 import type { PostMessageRequest, StartSessionRequest } from '../../types/contracts.js';
 import { DomainError } from '../../enterprise-business-rules/entities/index.js';
-import { resolveAuthenticatedUserId } from '../../interface-adapters/auth/bearer-auth.js';
+import { resolveGuestId } from '../../interface-adapters/identity/guest-identity.js';
 import { createServerContainer } from '../container.js';
 import { getHeader, parseJsonBody, runHttpLambda } from './http-adapter.js';
 
@@ -28,11 +28,7 @@ export async function handler(
       );
     }
 
-    const userId = resolveAuthenticatedUserId(
-      getHeader(event, 'authorization'),
-      container.tokenService,
-      container.allowDevGuestAuth,
-    );
+    const userId = resolveGuestId(getHeader(event, 'x-guest-id'));
 
     const startMatch = /^\/api\/v1\/groups\/([^/]+)\/session\/start$/.exec(path);
     if (method === 'POST' && startMatch) {

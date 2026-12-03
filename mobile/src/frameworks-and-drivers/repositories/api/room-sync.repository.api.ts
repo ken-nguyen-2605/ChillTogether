@@ -70,11 +70,10 @@ function mapRawStateUpdate(raw: RawStateUpdatedPayload): RoomPlaybackStateEvent 
 }
 
 export class ApiRoomSyncRepository implements IRoomSyncRepository {
-  private readonly localUserId = `usr_client_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-
   constructor(
     private readonly api: ApiClient,
     private readonly socket: SocketManager,
+    private readonly guestId: string,
   ) {}
 
   async createRoomWithMedia(groupId: string, media: MediaItem): Promise<RoomSession> {
@@ -89,7 +88,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
     });
     let session = mapSessionDtoToEntity(dto);
     try {
-      await this.socket.ensureConnected(session.hostUserId);
+      await this.socket.ensureConnected(this.guestId);
       const joinAck = await this.socket.emitWithAck<RawRoomJoinAck>("room:join", {
         group_id: session.groupId,
       });
@@ -121,7 +120,7 @@ export class ApiRoomSyncRepository implements IRoomSyncRepository {
 
     let session = mapSessionDtoToEntity(dto);
     try {
-      await this.socket.ensureConnected(this.localUserId, 1200);
+      await this.socket.ensureConnected(this.guestId, 1200);
       const joinAck = await this.socket.emitWithAck<RawRoomJoinAck>(
         "room:join",
         {

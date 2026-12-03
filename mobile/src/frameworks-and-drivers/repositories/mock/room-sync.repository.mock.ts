@@ -31,12 +31,12 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
   private readonly connectionListeners = new Set<(state: RealtimeConnectionState) => void>();
   private connectionState: RealtimeConnectionState = "CONNECTED";
 
-  constructor() {
+  constructor(private readonly guestId = "guest_mock_local") {
     const demoSession = new RoomSession({
       sessionId: "sess_demo_chill1",
       groupId: "grp_demo_chill1",
       inviteCode: "CHILL1",
-      hostUserId: "user_mock_host",
+      hostUserId: "guest_mock_host",
       mode: "MUSIC",
       currentMedia: new MediaItem({
         id: "song_mock_joined",
@@ -64,7 +64,7 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
       sessionId: `sess_${Date.now()}`,
       groupId,
       inviteCode,
-      hostUserId: "user_mock_1",
+      hostUserId: this.guestId,
       mode: media.type === "YOUTUBE" ? "YOUTUBE" : "MUSIC",
       currentMedia: media,
       isPlaying: true,

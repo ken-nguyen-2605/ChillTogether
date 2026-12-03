@@ -1,7 +1,7 @@
 import * as aws from '@pulumi/aws';
 
 /**
- * Provisions the single-table DynamoDB store (PK, SK, GSI1, TTL) for Users, OTPs,
+ * Provisions the single-table DynamoDB store (PK, SK, GSI1, TTL) for
  * cached Media items, Rooms, Chat messages, and WebSocket connections.
  */
 export function createMainTable(stage: string): aws.dynamodb.Table {

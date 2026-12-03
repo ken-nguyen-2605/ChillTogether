@@ -48,7 +48,7 @@ ChillTogether/
 ## Architecture Overview
 
 1. **Mobile Client (`mobile/` / `@chilltogether/mobile`)** — React Native (Expo + TypeScript) organized strictly into four concentric Clean Architecture layers (`enterprise-business-rules` ← `application-business-rules` ← `interface-adapters` ← `frameworks-and-drivers`), supporting:
-   - Email OTP sign-up (`UC-01`) & Email/Password / Google OAuth login (`UC-02`)
+   - Guest access with a locally stored device identity and invite-code room membership
    - Unified media discovery with Top Result Hero Card + horizontal Songs & YouTube carousels and automatic room creation (`UC-03`, `UC-04`)
    - 6-character invite code sharing & Home-screen join (`UC-04`, `UC-05`)
    - Synchronized playback state (`<= 500 ms` drift) across Music & YouTube (`UC-06`)
@@ -85,7 +85,7 @@ pnpm build
 
 ```bash
 cp server/.env.example server/.env
-# Edit server/.env with your PostgreSQL DATABASE_URL and JWT_SECRET
+# Edit server/.env with your optional PostgreSQL DATABASE_URL and YouTube API key
 psql "$DATABASE_URL" -f server/src/db/schema.sql
 pnpm --filter @chilltogether/server run dev
 ```
@@ -102,42 +102,17 @@ Press `a` to open on an Android emulator, `i` for iOS simulator, or scan the QR 
 
 ---
 
-## Email OTP Sign-Up (UC-01)
+## Guest Access
 
-Open **Profile → Create account** to register. Enter an email, password (6–128 characters), and an optional username. Enter the six-digit code from your email to activate the account and return to Feed. Invalid or expired codes show an inline error; a new code can be requested after 60 seconds.
+The app opens directly on Feed. Start a song or YouTube video to create a room, then share its six-character code. Other devices enter the code on Feed to join the same room. The current scope uses guests instead of account registration or sign-in.
 
-Configure the sending mailbox in `server/.env` before trying real email delivery:
+Each device keeps its own guest ID locally. The same ID is sent in the HTTP `X-Guest-Id` header and the Socket.IO guest handshake, keeping room hosts, chat senders and queue requesters consistent. It identifies a guest device and is not a login token. Media discovery and health checks do not require an identity header.
 
-```dotenv
-SMTP_HOST=smtp.example.com
-SMTP_PORT=587
-SMTP_SECURE=false
-SMTP_USER=your-smtp-user
-SMTP_PASS=your-smtp-password
-SMTP_FROM=ChillTogether <no-reply@example.com>
-```
+Open **Settings** to change YouTube landscape chat behavior. This preference and recent searches are stored on the device. Guest IDs do not provide cross-device account synchronization.
 
-Use the host, credentials, and sender supplied by your mail provider. Set `SMTP_SECURE=true` for port 465; port 587 uses STARTTLS. Restart the backend after editing these values. Without SMTP configuration, registration reports a delivery error rather than returning a usable code.
+The active account-oriented UC-01/UC-02 code, endpoints and configuration have been consolidated into this guest flow by team decision. The historical change log below records the earlier implementation and this scope revision.
 
-With `DATABASE_URL` set, users and OTPs are stored in PostgreSQL; the auth repository creates its tables and adds `failed_attempts` for older schemas. With no database configured, local users live in memory and disappear when the backend restarts. DynamoDB storage is also supported.
-
-The auth API includes `POST /api/v1/auth/signup`, `POST /api/v1/auth/resend-otp`, and `POST /api/v1/auth/verify-otp`. Codes expire after ten minutes, are limited to five incorrect attempts, and are consumed once. Verified accounts cannot be overwritten by a new sign-up. New passwords use salted scrypt hashes; existing SHA-256 accounts remain compatible.
-
-Run `pnpm --filter @chilltogether/server run test:signup` for the regression tests. Set `TEST_DATABASE_URL` to a dedicated PostgreSQL test database to include database integration tests; CI provisions one automatically. Tests capture SMTP messages locally without sending real email.
-
-For UI-only testing, set `EXPO_PUBLIC_USE_MOCKS=true` and use the mock code `123456`. For real SMTP, use `EXPO_PUBLIC_USE_MOCKS=false`. After verification, access and refresh tokens are saved with SecureStore.
-
-For AWS, set Pulumi config `smtpHost`, `smtpPort`, `smtpSecure`, `smtpUser`, `smtpFrom`, and `smtpPass` (using `pulumi config set --secret smtpPass`). The auth Lambda receives these settings. Google OAuth remains in UC-02b.
-
-## Email and Password Sign-In (UC-02a)
-
-Open **Profile → Sign in** and use an account verified through UC-01. Sign-in and sign-up link to each other and use the same dark theme, purple controls, and inline errors. Successful sign-in returns to Feed; Profile shows the signed-in account and a **Sign out** button.
-
-The app stores the user and tokens together in SecureStore and restores the session before loading Feed. Expired access tokens are refreshed through the existing `/api/v1/auth/token` endpoint, and simultaneous expired requests share one refresh. An invalid refresh token ends the session; a network failure keeps the saved session for reconnection. Sign-out clears auth data and the previous socket connection while preserving YouTube preferences.
-
-To test, register and verify an account, sign out, then sign in with the same email and password. Check a wrong password, reload Expo to check session restoration, and sign out again. In-memory backend accounts are lost when the backend restarts; configure PostgreSQL for persistent accounts. Mock accounts are also held in memory and must be registered again after reloading the mock app.
-
-Run `pnpm --filter @chilltogether/mobile run test:auth` for auth validation, session/refresh regression tests, and an HTTP integration test using local SMTP capture. No real email is sent by these tests.
+Run `pnpm --filter @chilltogether/mobile run test:guest` and `pnpm --filter @chilltogether/server run test:guest` for guest identity, settings, HTTP and WebSocket regression checks. Set `TEST_DATABASE_URL` to a dedicated PostgreSQL test database to include persistence checks; CI provisions one automatically.
 
 ## Room Chat While Playing + SQLite Cache (UC-09)
 
@@ -154,6 +129,7 @@ All design deviations between the Assignment 01 specification and the Assignment
 | Date | Area | Spec Reference | Change & Rationale |
 | :--- | :--- | :--- | :--- |
 | 2026-12-03 | Room Chat + SQLite Cache (UC-09) | Assignment 01 FR-06 | Wired `ChatWhilePlayingInteractor` with `expo-sqlite` (100-message per-group cap, offline `PENDING` queue + `FAILED` retry), idempotent REST persistence + Socket.IO `chat:message` broadcast, and virtualized `FlatList` split-view chat with smooth keyboard handling. |
+| 2026-12-03 | Guest Room Flow Refactor | Revised scope: UC-01 / UC-02 | Consolidated account flows into guest access by team decision. Devices retain a local identity for room ownership, chat and queue attribution; settings remain local. |
 | 2026-12-03 | Email and Password Sign-In (UC-02a) | Assignment 01 FR-01 | Added the sign-in screen, restored SecureStore sessions, shared token refresh, and sign-out with the existing auth API. |
 | 2026-12-03 | Email OTP Sign-Up (UC-01) | Assignment 01 FR-01 | Added sign-up/verification UI, SMTP delivery and resend, PostgreSQL auth persistence, one-time OTP consumption, and salted password hashing. Existing sign-in tokens and SHA-256 accounts remain compatible. |
 | 2026-11-16 | Project Scaffold | Assignment 01 Ch. 4 & Ch. 5 | Initial repository scaffold aligning `mobile/` 4-layer Clean Architecture and `server/` unified Express + Socket.IO + PostgreSQL contracts. |
@@ -196,7 +172,6 @@ For a local test without PostgreSQL or AWS, set these values in `server/.env`:
 ```dotenv
 DATABASE_URL=
 DYNAMODB_TABLE_NAME=
-ALLOW_DEV_GUEST_AUTH=true
 YOUTUBE_API_KEY=your_youtube_api_key
 ```
 

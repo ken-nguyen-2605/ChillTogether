@@ -7,7 +7,6 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const serverRoot = resolve(__dirname, '..');
 
 const LAMBDA_HANDLERS = [
-  { name: 'auth', entry: 'src/frameworks-and-drivers/lambda/auth.handler.ts' },
   { name: 'media', entry: 'src/frameworks-and-drivers/lambda/media.handler.ts' },
   { name: 'rooms', entry: 'src/frameworks-and-drivers/lambda/rooms.handler.ts' },
   { name: 'realtime', entry: 'src/frameworks-and-drivers/lambda/realtime.handler.ts' },

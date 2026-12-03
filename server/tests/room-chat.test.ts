@@ -9,7 +9,6 @@ import {
 } from '../src/application-business-rules/usecases/room.usecases.js';
 import { HandleChatSendUseCase } from '../src/application-business-rules/usecases/realtime.usecases.js';
 import { MemoryRoomRepository } from '../src/frameworks-and-drivers/memory/room.repository.memory.js';
-import { MemoryUserRepository } from '../src/frameworks-and-drivers/memory/user.repository.memory.js';
 import { PostgresRoomRepository } from '../src/frameworks-and-drivers/postgres/room.repository.pg.js';
 import { startLocalDevServer } from '../src/frameworks-and-drivers/http/local-dev-server.js';
 import type { ChatMessageDto, MessageType } from '../src/types/contracts.js';
@@ -21,34 +20,25 @@ function createBroadcaster() {
   return { broadcastToRoom };
 }
 
-test('PostChatMessageUseCase persists new messages, resolves sender_name, and broadcasts chat:message once', async () => {
+test('PostChatMessageUseCase persists new messages, preserves sender_name, and broadcasts chat:message once', async () => {
   const roomRepo = new MemoryRoomRepository();
-  const userRepo = new MemoryUserRepository();
-  await userRepo.saveUser({
-    id: 'usr_alice',
-    username: 'Alice',
-    email: 'alice@example.test',
-    passwordHash: 'hash',
-    avatarUrl: null,
-    isVerified: true,
-    createdAtIso: new Date().toISOString(),
-  });
   const broadcaster = createBroadcaster();
-  const usecase = new PostChatMessageUseCase(roomRepo, broadcaster, userRepo);
+  const usecase = new PostChatMessageUseCase(roomRepo, broadcaster);
 
   const first = await usecase.execute({
     groupId: 'grp_chat_1',
-    senderId: 'usr_alice',
+    senderId: 'guest_alice_1234',
     body: {
       client_message_id: 'cm_101',
       content: '  Hello room!  ',
       msg_type: 'TEXT',
+      sender_name: 'Alice',
     },
   });
 
   assert.equal(first.client_message_id, 'cm_101');
   assert.equal(first.content, 'Hello room!');
-  assert.equal(first.sender_id, 'usr_alice');
+  assert.equal(first.sender_id, 'guest_alice_1234');
   assert.equal(first.sender_name, 'Alice');
   assert.equal(first.msg_type, 'TEXT');
   assert.equal(broadcaster.broadcastToRoom.mock.callCount(), 1);
@@ -61,43 +51,18 @@ test('PostChatMessageUseCase persists new messages, resolves sender_name, and br
   // Retry with the exact same client_message_id is idempotent and does NOT re-broadcast
   const retry = await usecase.execute({
     groupId: 'grp_chat_1',
-    senderId: 'usr_alice',
+    senderId: 'guest_alice_1234',
     body: {
       client_message_id: 'cm_101',
       content: 'Hello room!',
       msg_type: 'TEXT',
+      sender_name: 'Alice',
     },
   });
 
   assert.deepEqual(retry, first);
   assert.equal(broadcaster.broadcastToRoom.mock.callCount(), 1);
   assert.equal((await roomRepo.listMessages('grp_chat_1')).length, 1);
-});
-
-test('PostChatMessageUseCase succeeds even if userRepo.findById fails (e.g. unreachable Postgres or non-UUID guest id)', async () => {
-  const roomRepo = new MemoryRoomRepository();
-  const brokenUserRepo = new MemoryUserRepository();
-  mock.method(brokenUserRepo, 'findById', async () => {
-    throw new Error('PostgreSQL connection refused');
-  });
-  const broadcaster = createBroadcaster();
-  const usecase = new PostChatMessageUseCase(roomRepo, broadcaster, brokenUserRepo);
-
-  const msg = await usecase.execute({
-    groupId: 'grp_guest_chat',
-    senderId: 'usr_dev_guest',
-    body: {
-      client_message_id: 'cm_guest_1',
-      content: 'Hello from guest!',
-      msg_type: 'TEXT',
-      sender_name: 'Guest',
-    },
-  });
-
-  assert.equal(msg.sender_id, 'usr_dev_guest');
-  assert.equal(msg.sender_name, 'Guest');
-  assert.equal(msg.content, 'Hello from guest!');
-  assert.equal(broadcaster.broadcastToRoom.mock.callCount(), 1);
 });
 
 test('PostChatMessageUseCase handles concurrent duplicate client_message_id without duplicate storage or broadcast', async () => {
@@ -282,7 +247,7 @@ test('HTTP POST /api/v1/groups/:id/messages persists idempotently and broadcasts
   ws.addEventListener('message', (event) => {
     const text = String(event.data);
     if (text.startsWith('0')) {
-      ws.send('40{"userId":"usr_listener_b"}');
+      ws.send('40{"guestId":"guest_listener_b"}');
       return;
     }
     if (text.startsWith('40')) {
@@ -307,10 +272,15 @@ test('HTTP POST /api/v1/groups/:id/messages persists idempotently and broadcasts
   try {
     await connectedPromise;
 
+    const guestHeaders = {
+      'Content-Type': 'application/json',
+      'X-Guest-Id': 'guest_host_alice',
+    };
+
     // Start a room so socketB can join via room:join
     const startRes = await fetch(`${baseUrl}/api/v1/groups/grp_live_chat/session/start`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: guestHeaders,
       body: JSON.stringify({
         media_id: 'm_987654321',
         session_type: 'MUSIC',
@@ -325,7 +295,7 @@ test('HTTP POST /api/v1/groups/:id/messages persists idempotently and broadcasts
 
     const postText = await fetch(`${baseUrl}/api/v1/groups/grp_live_chat/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: guestHeaders,
       body: JSON.stringify({
         client_message_id: 'cm_live_1',
         content: 'Streaming sounds great!',
@@ -340,7 +310,7 @@ test('HTTP POST /api/v1/groups/:id/messages persists idempotently and broadcasts
     // Retry the exact same client_message_id: must NOT trigger a second broadcast
     const retryText = await fetch(`${baseUrl}/api/v1/groups/grp_live_chat/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: guestHeaders,
       body: JSON.stringify({
         client_message_id: 'cm_live_1',
         content: 'Streaming sounds great!',
@@ -355,7 +325,7 @@ test('HTTP POST /api/v1/groups/:id/messages persists idempotently and broadcasts
     // Send a reaction
     const postReaction = await fetch(`${baseUrl}/api/v1/groups/grp_live_chat/messages`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: guestHeaders,
       body: JSON.stringify({
         client_message_id: 'cm_live_2',
         content: '🔥',
@@ -372,7 +342,9 @@ test('HTTP POST /api/v1/groups/:id/messages persists idempotently and broadcasts
     assert.equal(received[1].client_message_id, 'cm_live_2');
     assert.equal(received[1].msg_type, 'REACTION');
 
-    const historyRes = await fetch(`${baseUrl}/api/v1/groups/grp_live_chat/messages?limit=100`);
+    const historyRes = await fetch(`${baseUrl}/api/v1/groups/grp_live_chat/messages?limit=100`, {
+      headers: guestHeaders,
+    });
     assert.equal(historyRes.status, 200);
     const historyBody = (await historyRes.json()) as { messages: ChatMessageDto[] };
     assert.equal(historyBody.messages.length, 2);

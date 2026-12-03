@@ -1,4 +1,4 @@
-import type { IAuthRepository } from "../repositories";
+import type { IPreferencesRepository } from "../repositories";
 import {
   SetYoutubeChatOptionUseCase,
   type SetYoutubeChatOptionInput,
@@ -6,10 +6,9 @@ import {
 
 /** UC-11 Interactor: Persists Option A (hide video) or Option B (auto-rotate portrait). */
 export class SetYoutubeChatOptionInteractor implements SetYoutubeChatOptionUseCase {
-  constructor(private readonly authRepo: IAuthRepository) {}
+  constructor(private readonly preferencesRepo: IPreferencesRepository) {}
 
   async execute(input: SetYoutubeChatOptionInput): Promise<void> {
-    // TODO(UC-11): Persist option locally and notify active Watch Party presenter immediately.
-    await this.authRepo.saveYoutubeChatPreference(input.option);
+    await this.preferencesRepo.saveYoutubeChatPreference(input.option);
   }
 }

@@ -6,18 +6,11 @@
 export type ErrorCode =
   | 'INVALID_REQUEST'
   | 'INVALID_MEDIA_ID'
-  | 'TOKEN_EXPIRED'
-  | 'AUTH_ERROR'
   | 'FORBIDDEN'
   | 'NOT_GROUP_MEMBER'
   | 'ROOM_NOT_FOUND'
   | 'SESSION_ALREADY_ACTIVE'
-  | 'INVALID_ACTION'
-  | 'INVALID_OTP'
-  | 'EMAIL_ALREADY_EXISTS'
-  | 'ACCOUNT_UNVERIFIED'
-  | 'OTP_RATE_LIMITED'
-  | 'EMAIL_DELIVERY_FAILED';
+  | 'INVALID_ACTION';
 
 export interface ErrorEnvelope {
   error: {
@@ -32,13 +25,6 @@ export type PermissionMode = 'HOST_ONLY' | 'ALL_MEMBERS';
 export type PlaybackAction = 'PLAY' | 'PAUSE' | 'SEEK';
 export type MessageType = 'TEXT' | 'SYSTEM' | 'REACTION';
 export type MediaItemType = 'AUDIO' | 'VIDEO' | 'SONG' | 'YOUTUBE';
-
-export interface UserSummary {
-  id: string;
-  username: string;
-  email: string;
-  avatar_url?: string | null;
-}
 
 export interface MediaItemDto {
   id: string;
@@ -62,21 +48,6 @@ export interface QueueItemDto {
   title: string;
   requester_id: string;
   position: number;
-}
-
-export interface AuthTokenRequest {
-  grant_type: 'password' | 'refresh_token' | 'google_oauth';
-  email?: string;
-  password?: string;
-  refresh_token?: string;
-  id_token?: string;
-}
-
-export interface AuthTokenResponse {
-  access_token: string;
-  refresh_token: string;
-  expires_in: number;
-  user: UserSummary;
 }
 
 export interface MediaSearchResponse {

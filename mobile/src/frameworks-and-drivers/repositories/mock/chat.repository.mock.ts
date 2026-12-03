@@ -9,6 +9,8 @@ export class MockChatRepository implements IChatRepository {
   private readonly messagesByGroup = new Map<string, ChatMessage[]>();
   private readonly listeners = new Map<string, Set<(message: ChatMessage) => void>>();
 
+  constructor(private readonly guestId = "guest_mock_local") {}
+
   async sendMessage(
     groupId: string,
     content: string,
@@ -28,7 +30,7 @@ export class MockChatRepository implements IChatRepository {
       id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
       clientMessageId,
       groupId,
-      senderId: options.senderId ?? "user_mock_1",
+      senderId: options.senderId ?? this.guestId,
       senderName: options.senderName ?? "You",
       content,
       msgType,

@@ -3,7 +3,6 @@ import {
   MediaItem,
   QueueItem,
   RoomSession,
-  User,
   type ChatMessageType,
   type MediaType,
   type RoomMode,
@@ -13,14 +12,6 @@ import {
  * Layer 3 (Interface Adapters): DTO and SQLite persistence mappers converting
  * raw transport/storage shapes into Layer 1 Enterprise Entities.
  */
-
-export interface RawUserDto {
-  id: string;
-  username: string;
-  email: string;
-  avatar_url?: string | null;
-  is_verified?: boolean;
-}
 
 export interface RawMediaDto {
   id: string;
@@ -72,16 +63,6 @@ function normalizeMediaType(rawType: string): MediaType {
 
 function normalizeRoomMode(rawMode: string): RoomMode {
   return rawMode === "YOUTUBE" || rawMode === "WATCH_PARTY" ? "YOUTUBE" : "MUSIC";
-}
-
-export function mapUserDtoToEntity(dto: RawUserDto): User {
-  return new User({
-    id: dto.id,
-    username: dto.username,
-    email: dto.email,
-    avatarUrl: dto.avatar_url ?? null,
-    isVerified: dto.is_verified ?? true,
-  });
 }
 
 export function mapMediaDtoToEntity(dto: RawMediaDto): MediaItem {

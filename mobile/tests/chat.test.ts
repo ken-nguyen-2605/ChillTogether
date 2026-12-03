@@ -290,8 +290,8 @@ test("End-to-end: two mobile clients sync live room chat + reactions + offline c
   const socketB = new SocketManager(baseUrl);
 
   try {
-    const apiA = new ApiClient(baseUrl);
-    const apiB = new ApiClient(baseUrl);
+    const apiA = new ApiClient(baseUrl, "guest_alice_e2e");
+    const apiB = new ApiClient(baseUrl, "guest_bob_e2e");
     const { driver: driverA } = createNodeSqliteDriver();
     const { driver: driverB } = createNodeSqliteDriver();
     const storeA = new SqliteChatMessageStore(async () => driverA);
@@ -310,9 +310,9 @@ test("End-to-end: two mobile clients sync live room chat + reactions + offline c
       }),
     });
 
-    await socketA.ensureConnected("usr_alice");
+    await socketA.ensureConnected("guest_alice_e2e");
     await socketA.emitWithAck("room:join", { group_id: "grp_e2e_chat" });
-    await socketB.ensureConnected("usr_bob");
+    await socketB.ensureConnected("guest_bob_e2e");
     await socketB.emitWithAck("room:join", { group_id: "grp_e2e_chat" });
 
     const receivedByB: ChatMessage[] = [];
@@ -370,7 +370,7 @@ test("End-to-end: two mobile clients sync live room chat + reactions + offline c
     const { driver: driverC } = createNodeSqliteDriver();
     const chatC = new ChatWhilePlayingInteractor(
       new ApiChatRepository(
-        new ApiClient(baseUrl),
+        new ApiClient(baseUrl, "guest_charlie_e2e"),
         new SocketManager(baseUrl),
         new SqliteChatMessageStore(async () => driverC),
       ),

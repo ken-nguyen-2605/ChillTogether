@@ -3,7 +3,6 @@ import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { Server as SocketIOServer, type Socket } from 'socket.io';
 import type {
-  AuthTokenRequest,
   ChatSendPayload,
   ControlActionPayload,
   PostMessageRequest,
@@ -15,7 +14,7 @@ import type {
   SyncPingPayload,
 } from '../../types/contracts.js';
 import type { IRealtimeBroadcaster } from '../../application-business-rules/services/index.js';
-import { resolveAuthenticatedUserId } from '../../interface-adapters/auth/bearer-auth.js';
+import { resolveGuestId } from '../../interface-adapters/identity/guest-identity.js';
 import {
   mapErrorToHttpResponse,
   mapErrorToWsPayload,
@@ -23,7 +22,7 @@ import {
 } from '../../interface-adapters/presenters/response.presenter.js';
 import { createServerContainer } from '../container.js';
 
-interface AuthenticatedRequest extends Request {
+interface GuestRequest extends Request {
   userId?: string;
 }
 
@@ -74,15 +73,9 @@ export function startLocalDevServer(): http.Server {
   app.use(cors());
   app.use(express.json({ limit: '256kb' }));
 
-  const requireAuth = (req: AuthenticatedRequest, res: Response, next: NextFunction): void => {
+  const requireGuestIdentity = (req: GuestRequest, res: Response, next: NextFunction): void => {
     try {
-      const devGuestHeader = req.headers['x-dev-guest-id'];
-      req.userId = resolveAuthenticatedUserId(
-        req.headers.authorization,
-        container.tokenService,
-        container.allowDevGuestAuth,
-        Array.isArray(devGuestHeader) ? devGuestHeader[0] : devGuestHeader,
-      );
+      req.userId = resolveGuestId(req.headers['x-guest-id']);
       next();
     } catch (err) {
       sendHttpResponse(res, mapErrorToHttpResponse(err));
@@ -90,8 +83,8 @@ export function startLocalDevServer(): http.Server {
   };
 
   const handleAsync =
-    (fn: (req: AuthenticatedRequest) => Promise<HttpResponse>) =>
-    async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+    (fn: (req: GuestRequest) => Promise<HttpResponse>) =>
+    async (req: GuestRequest, res: Response): Promise<void> => {
       try {
         const result = await fn(req);
         sendHttpResponse(res, result);
@@ -120,35 +113,8 @@ export function startLocalDevServer(): http.Server {
     ),
   );
 
-  app.post(
-    '/api/v1/auth/signup',
-    handleAsync((req) =>
-      container.authController.signUp(
-        req.body as { email?: string; username?: string; password?: string },
-      ),
-    ),
-  );
-
-  app.post(
-    '/api/v1/auth/verify-otp',
-    handleAsync((req) =>
-      container.authController.verifyOtp(req.body as { email?: string; otp_code?: string }),
-    ),
-  );
-
-  app.post(
-    '/api/v1/auth/token',
-    handleAsync((req) => container.authController.issueToken(req.body as AuthTokenRequest)),
-  );
-
-  app.post(
-    '/api/v1/auth/resend-otp',
-    handleAsync((req) => container.authController.resendOtp(req.body as { email?: string })),
-  );
-
   app.get(
     '/api/v1/media',
-    requireAuth,
     handleAsync((req) =>
       container.mediaController.search({
         query: String(req.query.query ?? ''),
@@ -159,7 +125,6 @@ export function startLocalDevServer(): http.Server {
 
   app.get(
     '/api/v1/media/suggestions',
-    requireAuth,
     handleAsync((req) =>
       container.mediaController.suggestions({
         query: String(req.query.query ?? ''),
@@ -169,7 +134,7 @@ export function startLocalDevServer(): http.Server {
 
   app.post(
     '/api/v1/groups/:id/session/start',
-    requireAuth,
+    requireGuestIdentity,
     handleAsync((req) =>
       container.roomController.startSession({
         groupId: String(req.params.id),
@@ -181,7 +146,7 @@ export function startLocalDevServer(): http.Server {
 
   app.post(
     '/api/v1/rooms/join',
-    requireAuth,
+    requireGuestIdentity,
     handleAsync(async (req) => {
       const response = await container.roomController.joinByCode({
         inviteCode: (req.body as { invite_code?: string }).invite_code,
@@ -196,7 +161,7 @@ export function startLocalDevServer(): http.Server {
 
   app.post(
     '/api/v1/groups/:id/messages',
-    requireAuth,
+    requireGuestIdentity,
     handleAsync((req) =>
       container.roomController.postMessage({
         groupId: String(req.params.id),
@@ -208,7 +173,7 @@ export function startLocalDevServer(): http.Server {
 
   app.get(
     '/api/v1/groups/:id/messages',
-    requireAuth,
+    requireGuestIdentity,
     handleAsync((req) =>
       container.roomController.listMessages({
         groupId: String(req.params.id),
@@ -226,8 +191,17 @@ export function startLocalDevServer(): http.Server {
   roomBroadcaster.setTarget(socketBroadcaster);
   const realtimeController = container.createRealtimeController(socketBroadcaster);
 
+  io.use((socket, next) => {
+    try {
+      socket.data.guestId = resolveGuestId(socket.handshake.auth?.guestId);
+      next();
+    } catch {
+      next(new Error('A valid guest identity is required.'));
+    }
+  });
+
   io.on('connection', (socket: Socket) => {
-    const userId = String(socket.handshake.auth?.userId ?? 'usr_anonymous');
+    const userId = socket.data.guestId as string;
 
     const runSocketAction = async (
       action: () => Promise<unknown>,

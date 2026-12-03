@@ -10,7 +10,6 @@ import {
   QueueItem,
   type RoomSession,
   type MediaItem,
-  type User,
   type YoutubeLandscapeChatOption,
 } from "./src/enterprise-business-rules/entities";
 import {
@@ -23,17 +22,11 @@ import {
   GetYoutubeChatOptionInteractor,
   JoinRoomByCodeInteractor,
   LoadCachedChatHistoryInteractor,
-  LoginWithPasswordInteractor,
-  LogoutInteractor,
   ObserveRoomSyncInteractor,
   ObserveSongQueueInteractor,
   RemoveRecentSearchInteractor,
   ReorderSongQueueInteractor,
   ResyncRoomInteractor,
-  RequestSignUpOtpInteractor,
-  ResendSignUpOtpInteractor,
-  RestoreAuthSessionInteractor,
-  VerifySignUpOtpInteractor,
   SearchMediaInteractor,
   SendChatMessageInteractor,
   SetYoutubeChatOptionInteractor,
@@ -42,7 +35,6 @@ import {
 } from "./src/application-business-rules/interactors";
 import type { RoomSyncSubscription } from "./src/application-business-rules/usecases";
 import { RoomController } from "./src/interface-adapters/controllers/room.controller";
-import { AuthController } from "./src/interface-adapters/controllers/auth.controller";
 import {
   RoomPresenter,
   type RoomConnectionStatus,
@@ -51,7 +43,6 @@ import { ApiClient } from "./src/frameworks-and-drivers/network/api-client";
 import { resolveApiBaseUrl } from "./src/frameworks-and-drivers/network/api-base-url";
 import { SocketManager } from "./src/frameworks-and-drivers/network/socket-manager";
 import {
-  ApiAuthRepository,
   ApiChatRepository,
   ApiMediaRepository,
   ApiRoomSyncRepository,
@@ -60,10 +51,10 @@ import {
 import { SqliteChatMessageStore } from "./src/frameworks-and-drivers/repositories/local/chat-message.store.sqlite";
 import { openExpoChatDatabase } from "./src/frameworks-and-drivers/repositories/local/expo-sqlite-chat.driver";
 import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
+import { DevicePreferencesRepository } from "./src/frameworks-and-drivers/repositories/local/device-preferences.repository";
 import { MainTabNavigator } from "./src/frameworks-and-drivers/ui/navigation/MainTabNavigator";
 import { RoomScreen } from "./src/frameworks-and-drivers/ui/screens/RoomScreen";
 import {
-  MockAuthRepository,
   MockChatRepository,
   MockMediaRepository,
   MockRoomSyncRepository,
@@ -72,7 +63,6 @@ import {
 
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
 const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000");
-const DEV_GUEST_CLIENT_ID = `usr_guest_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
 
 function logRoomSync(event: string, data: Record<string, unknown>): void {
   if (__DEV__) {
@@ -93,8 +83,8 @@ const APP_THEME = {
 
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
-  const [isRestoringSession, setIsRestoringSession] = useState(true);
+  const [guestId, setGuestId] = useState<string | null>(null);
+  const preferencesRepo = useMemo(() => new DevicePreferencesRepository(SecureStore), []);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
@@ -109,35 +99,24 @@ export default function App(): React.JSX.Element {
     clockOffsetMsRef.current = clockOffsetMs;
   }, [clockOffsetMs]);
 
-  const { controller, presenter, authController, disconnectSocket } = useMemo(() => {
-    const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo, disconnectSocket } = (() => {
+  const { controller, presenter } = useMemo(() => {
+    const { mediaRepo, roomRepo, queueRepo, chatRepo } = (() => {
       if (USE_MOCK_REPOSITORIES) {
         return {
-          authRepo: new MockAuthRepository(SecureStore),
           mediaRepo: new MockMediaRepository(),
-          roomRepo: new MockRoomSyncRepository(),
+          roomRepo: new MockRoomSyncRepository(guestId ?? "guest_mock_local"),
           queueRepo: new MockSongQueueRepository(),
-          chatRepo: new MockChatRepository(),
-          disconnectSocket: () => {},
+          chatRepo: new MockChatRepository(guestId ?? "guest_mock_local"),
         };
       }
-      const api = new ApiClient(API_BASE_URL);
-      api.setDevGuestId(DEV_GUEST_CLIENT_ID);
+      const api = new ApiClient(API_BASE_URL, guestId ?? undefined);
       const socket = new SocketManager(API_BASE_URL);
       const chatStore = new SqliteChatMessageStore(openExpoChatDatabase);
       return {
-        authRepo: new ApiAuthRepository(api, SecureStore, () => {
-          socket.disconnect();
-          setCurrentUser(null);
-          setActiveSession(null);
-          setRoomMessages([]);
-          setRoomQueue([]);
-        }),
         mediaRepo: new ApiMediaRepository(api),
-        roomRepo: new ApiRoomSyncRepository(api, socket),
+        roomRepo: new ApiRoomSyncRepository(api, socket, guestId ?? ""),
         queueRepo: new ApiSongQueueRepository(socket),
         chatRepo: new ApiChatRepository(api, socket, chatStore),
-        disconnectSocket: () => socket.disconnect(),
       };
     })();
 
@@ -161,40 +140,25 @@ export default function App(): React.JSX.Element {
       loadChatHistory: new LoadCachedChatHistoryInteractor(chatRepo),
       chatWhilePlaying: new ChatWhilePlayingInteractor(chatRepo),
       changeRoomType: new ChangeRoomTypeInteractor(roomRepo, queueRepo),
-      getYoutubeChatOption: new GetYoutubeChatOptionInteractor(authRepo),
-      setYoutubeChatOption: new SetYoutubeChatOptionInteractor(authRepo),
+      getYoutubeChatOption: new GetYoutubeChatOptionInteractor(preferencesRepo),
+      setYoutubeChatOption: new SetYoutubeChatOptionInteractor(preferencesRepo),
     });
 
     return {
       controller: ctrl,
       presenter: new RoomPresenter(),
-      disconnectSocket,
-      authController: new AuthController(
-        new RequestSignUpOtpInteractor(authRepo),
-        new VerifySignUpOtpInteractor(authRepo),
-        new ResendSignUpOtpInteractor(authRepo),
-        new LoginWithPasswordInteractor(authRepo),
-        new RestoreAuthSessionInteractor(authRepo),
-        new LogoutInteractor(authRepo),
-      ),
     };
-  }, []);
+  }, [guestId, preferencesRepo]);
 
   useEffect(() => {
     let active = true;
-    authController
-      .restoreSession()
-      .then((session) => {
-        if (active) setCurrentUser(session?.user ?? null);
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (active) setIsRestoringSession(false);
-      });
+    preferencesRepo.getGuestId().then((id) => {
+      if (active) setGuestId(id);
+    });
     return () => {
       active = false;
     };
-  }, [authController]);
+  }, [preferencesRepo]);
 
   const activeGroupId = activeSession?.groupId ?? null;
   const activeInviteCode = activeSession?.inviteCode ?? undefined;
@@ -203,9 +167,6 @@ export default function App(): React.JSX.Element {
   useEffect(() => {
     activeGroupIdRef.current = activeGroupId;
   }, [activeGroupId]);
-  const effectiveUserId =
-    currentUser?.id ?? (USE_MOCK_REPOSITORIES ? "user_mock_1" : DEV_GUEST_CLIENT_ID);
-  const effectiveUserName = currentUser?.username ?? (USE_MOCK_REPOSITORIES ? "You" : "Guest");
 
   const reconcileRoomChat = useCallback(
     async (groupId: string) => {
@@ -414,7 +375,7 @@ export default function App(): React.JSX.Element {
 
   const handleAddSongToQueue = useCallback(
     async (media: MediaItem): Promise<void> => {
-      if (!activeSession) {
+      if (!activeSession || !guestId) {
         return;
       }
       if (!activeSession.supportsQueue() || !media.supportsQueue()) {
@@ -429,23 +390,19 @@ export default function App(): React.JSX.Element {
           groupId: activeSession.groupId,
           mediaId: media.id,
           title: media.title,
-          requesterId: activeSession.hostUserId,
+          requesterId: guestId,
         }),
       );
 
       try {
-        const authoritativeQueue = await controller.addSong(
-          activeSession,
-          media,
-          activeSession.hostUserId,
-        );
+        const authoritativeQueue = await controller.addSong(activeSession, media, guestId);
         setRoomQueue(authoritativeQueue);
       } catch (err) {
         setRoomQueue(previousQueue);
         throw err;
       }
     },
-    [activeSession, controller, roomQueue],
+    [activeSession, controller, guestId, roomQueue],
   );
 
   const handleReorderSongQueue = useCallback(
@@ -465,14 +422,14 @@ export default function App(): React.JSX.Element {
 
   const handleSendRoomMessage = useCallback(
     (content: string, msgType: "TEXT" | "REACTION" = "TEXT"): void => {
-      if (!activeSession) {
+      if (!activeSession || !guestId) {
         return;
       }
       const targetGroupId = activeSession.groupId;
       void controller
         .sendChatMessage(targetGroupId, content, msgType, {
-          senderId: effectiveUserId,
-          senderName: effectiveUserName,
+          senderId: guestId,
+          senderName: "Guest",
           onOptimistic: (pending) => {
             if (activeGroupIdRef.current === targetGroupId) {
               setRoomMessages((prev) => ChatMessage.merge(prev, [pending], 100));
@@ -486,7 +443,7 @@ export default function App(): React.JSX.Element {
         })
         .catch(() => {});
     },
-    [activeSession, controller, effectiveUserId, effectiveUserName],
+    [activeSession, controller, guestId],
   );
 
   const handleRetryRoomMessage = useCallback(
@@ -621,7 +578,7 @@ export default function App(): React.JSX.Element {
           edges={activeSession ? ["top", "right", "bottom", "left"] : ["top", "right", "left"]}
         >
           <StatusBar barStyle="light-content" />
-          {isRestoringSession ? (
+          {!guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
               <ActivityIndicator color="#A78BFA" size="large" />
               <Text className="text-sm text-[#9C9CB5]">Opening ChillTogether...</Text>
@@ -631,7 +588,7 @@ export default function App(): React.JSX.Element {
               viewModel={presenter.presentRoom(activeSession, connectionStatus)}
               messages={roomMessages}
               queue={roomQueue}
-              currentUserId={effectiveUserId}
+              currentUserId={guestId}
               clockOffsetMs={clockOffsetMs}
               youtubeChatOption={youtubeChatOption}
               onResolveLandscapeYoutubeChatTap={(isLandscape, preference) =>
@@ -666,21 +623,8 @@ export default function App(): React.JSX.Element {
               }}
             />
           ) : (
-            <NavigationContainer key={currentUser?.id ?? "guest"} theme={APP_THEME}>
-              <MainTabNavigator
-                controller={controller}
-                authController={authController}
-                currentUser={currentUser}
-                onAuthenticated={(session) => {
-                  disconnectSocket();
-                  setCurrentUser(session.user);
-                }}
-                onLoggedOut={() => {
-                  disconnectSocket();
-                  setCurrentUser(null);
-                }}
-                onEnteredRoom={handleEnteredRoom}
-              />
+            <NavigationContainer theme={APP_THEME}>
+              <MainTabNavigator controller={controller} onEnteredRoom={handleEnteredRoom} />
             </NavigationContainer>
           )}
         </SafeAreaView>

@@ -15,11 +15,7 @@ import {
   isRoomAlive,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
-import type {
-  IMediaCatalogRepository,
-  IRoomRepository,
-  IUserRepository,
-} from '../repositories/index.js';
+import type { IMediaCatalogRepository, IRoomRepository } from '../repositories/index.js';
 import type { IRealtimeBroadcaster } from '../services/index.js';
 
 /** UC-03/UC-04: Start a synchronized Music or Watch Party session and auto-provision invite code. */
@@ -140,7 +136,6 @@ export class PostChatMessageUseCase {
   constructor(
     private readonly roomRepo: IRoomRepository,
     private readonly broadcaster?: IRealtimeBroadcaster,
-    private readonly userRepo?: IUserRepository,
   ) {}
 
   async execute(input: {
@@ -181,22 +176,12 @@ export class PostChatMessageUseCase {
       });
     }
 
-    let senderUser = null;
-    if (this.userRepo) {
-      try {
-        senderUser = await this.userRepo.findById(input.senderId);
-      } catch {
-        senderUser = null;
-      }
-    }
-    const resolvedSenderName = senderUser?.username ?? validated.senderName;
-
     const message: ChatMessageDto = {
       id: `msg_${crypto.randomBytes(4).toString('hex')}`,
       client_message_id: validated.clientMessageId,
       group_id: input.groupId,
       sender_id: input.senderId,
-      ...(resolvedSenderName ? { sender_name: resolvedSenderName } : {}),
+      ...(validated.senderName ? { sender_name: validated.senderName } : {}),
       content: validated.content,
       msg_type: validated.msgType,
       created_at: new Date().toISOString(),

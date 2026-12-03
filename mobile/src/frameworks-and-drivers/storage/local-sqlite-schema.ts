@@ -23,12 +23,6 @@ export const LOCAL_SQLITE_DDL: readonly string[] = [
   );`,
   `CREATE INDEX IF NOT EXISTS idx_local_messages_group_created
     ON messages (group_id, created_at DESC);`,
-  `CREATE TABLE IF NOT EXISTS playlists (
-    playlist_id TEXT PRIMARY KEY NOT NULL,
-    user_id TEXT NOT NULL,
-    media_ids TEXT NOT NULL,
-    updated_at TEXT NOT NULL
-  );`,
   `CREATE TABLE IF NOT EXISTS media_cache_metadata (
     media_id TEXT NOT NULL,
     segment TEXT NOT NULL,
