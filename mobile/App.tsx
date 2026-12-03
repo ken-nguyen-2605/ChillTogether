@@ -1,6 +1,7 @@
 import "./global.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StatusBar, StyleSheet } from "react-native";
+import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from "react-native";
+import * as SecureStore from "expo-secure-store";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -21,6 +22,8 @@ import {
   GetYoutubeChatOptionInteractor,
   JoinRoomByCodeInteractor,
   LoadCachedChatHistoryInteractor,
+  LoginWithPasswordInteractor,
+  LogoutInteractor,
   ObserveRoomSyncInteractor,
   ObserveSongQueueInteractor,
   RemoveRecentSearchInteractor,
@@ -28,6 +31,7 @@ import {
   ResyncRoomInteractor,
   RequestSignUpOtpInteractor,
   ResendSignUpOtpInteractor,
+  RestoreAuthSessionInteractor,
   VerifySignUpOtpInteractor,
   SearchMediaInteractor,
   SendChatMessageInteractor,
@@ -42,7 +46,8 @@ import {
   RoomPresenter,
   type RoomConnectionStatus,
 } from "./src/interface-adapters/presenters/room.presenter";
-import { ApiClient, resolveApiBaseUrl } from "./src/frameworks-and-drivers/network/api-client";
+import { ApiClient } from "./src/frameworks-and-drivers/network/api-client";
+import { resolveApiBaseUrl } from "./src/frameworks-and-drivers/network/api-base-url";
 import { SocketManager } from "./src/frameworks-and-drivers/network/socket-manager";
 import {
   ApiAuthRepository,
@@ -85,6 +90,7 @@ const APP_THEME = {
 export default function App(): React.JSX.Element {
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [isRestoringSession, setIsRestoringSession] = useState(true);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
@@ -99,25 +105,33 @@ export default function App(): React.JSX.Element {
     clockOffsetMsRef.current = clockOffsetMs;
   }, [clockOffsetMs]);
 
-  const { controller, presenter, authController } = useMemo(() => {
-    const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo } = (() => {
+  const { controller, presenter, authController, disconnectSocket } = useMemo(() => {
+    const { authRepo, mediaRepo, roomRepo, queueRepo, chatRepo, disconnectSocket } = (() => {
       if (USE_MOCK_REPOSITORIES) {
         return {
-          authRepo: new MockAuthRepository(),
+          authRepo: new MockAuthRepository(SecureStore),
           mediaRepo: new MockMediaRepository(),
           roomRepo: new MockRoomSyncRepository(),
           queueRepo: new MockSongQueueRepository(),
           chatRepo: new MockChatRepository(),
+          disconnectSocket: () => {},
         };
       }
       const api = new ApiClient(API_BASE_URL);
       const socket = new SocketManager(API_BASE_URL);
       return {
-        authRepo: new ApiAuthRepository(api),
+        authRepo: new ApiAuthRepository(api, SecureStore, () => {
+          socket.disconnect();
+          setCurrentUser(null);
+          setActiveSession(null);
+          setRoomMessages([]);
+          setRoomQueue([]);
+        }),
         mediaRepo: new ApiMediaRepository(api),
         roomRepo: new ApiRoomSyncRepository(api, socket),
         queueRepo: new ApiSongQueueRepository(socket),
         chatRepo: new ApiChatRepository(api, socket),
+        disconnectSocket: () => socket.disconnect(),
       };
     })();
 
@@ -147,13 +161,33 @@ export default function App(): React.JSX.Element {
     return {
       controller: ctrl,
       presenter: new RoomPresenter(),
+      disconnectSocket,
       authController: new AuthController(
         new RequestSignUpOtpInteractor(authRepo),
         new VerifySignUpOtpInteractor(authRepo),
         new ResendSignUpOtpInteractor(authRepo),
+        new LoginWithPasswordInteractor(authRepo),
+        new RestoreAuthSessionInteractor(authRepo),
+        new LogoutInteractor(authRepo),
       ),
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    authController
+      .restoreSession()
+      .then((session) => {
+        if (active) setCurrentUser(session?.user ?? null);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setIsRestoringSession(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authController]);
 
   const activeGroupId = activeSession?.groupId ?? null;
   const activeInviteCode = activeSession?.inviteCode ?? undefined;
@@ -515,7 +549,12 @@ export default function App(): React.JSX.Element {
           edges={activeSession ? ["top", "right", "bottom", "left"] : ["top", "right", "left"]}
         >
           <StatusBar barStyle="light-content" />
-          {activeSession ? (
+          {isRestoringSession ? (
+            <View className="flex-1 items-center justify-center gap-3">
+              <ActivityIndicator color="#A78BFA" size="large" />
+              <Text className="text-sm text-[#9C9CB5]">Opening ChillTogether...</Text>
+            </View>
+          ) : activeSession ? (
             <RoomScreen
               viewModel={presenter.presentRoom(activeSession, connectionStatus)}
               messages={roomMessages}
@@ -559,7 +598,14 @@ export default function App(): React.JSX.Element {
                 controller={controller}
                 authController={authController}
                 currentUser={currentUser}
-                onSignedUp={(session) => setCurrentUser(session.user)}
+                onAuthenticated={(session) => {
+                  disconnectSocket();
+                  setCurrentUser(session.user);
+                }}
+                onLoggedOut={() => {
+                  disconnectSocket();
+                  setCurrentUser(null);
+                }}
                 onEnteredRoom={handleEnteredRoom}
               />
             </NavigationContainer>

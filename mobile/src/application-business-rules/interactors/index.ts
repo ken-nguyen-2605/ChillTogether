@@ -2,6 +2,7 @@ export * from "./request-sign-up-otp.interactor";
 export * from "./verify-sign-up-otp.interactor";
 export * from "./resend-sign-up-otp.interactor";
 export * from "./login-with-password.interactor";
+export * from "./auth-session.interactors";
 export * from "./login-with-google.interactor";
 export * from "./search-media.interactor";
 export * from "./get-search-suggestions.interactor";

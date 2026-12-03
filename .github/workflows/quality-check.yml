@@ -48,6 +48,9 @@ jobs:
       - name: Typecheck (mobile)
         run: pnpm --filter @chilltogether/mobile run typecheck
 
+      - name: Authentication tests (mobile)
+        run: pnpm --filter @chilltogether/mobile run test:auth
+
   server:
     name: Server Quality
     runs-on: ubuntu-latest
