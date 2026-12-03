@@ -7,7 +7,7 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
   ChatMessage,
   QueueItem,
-  RoomSession,
+  type RoomSession,
   type MediaItem,
   type YoutubeLandscapeChatOption,
 } from "./src/enterprise-business-rules/entities";
@@ -133,7 +133,7 @@ export default function App(): React.JSX.Element {
       reorderQueue: new ReorderSongQueueInteractor(queueRepo),
       sendChatMessage: new SendChatMessageInteractor(chatRepo),
       loadChatHistory: new LoadCachedChatHistoryInteractor(chatRepo),
-      changeRoomType: new ChangeRoomTypeInteractor(roomRepo),
+      changeRoomType: new ChangeRoomTypeInteractor(roomRepo, queueRepo),
       getYoutubeChatOption: new GetYoutubeChatOptionInteractor(authRepo),
       setYoutubeChatOption: new SetYoutubeChatOptionInteractor(authRepo),
     });
@@ -160,14 +160,7 @@ export default function App(): React.JSX.Element {
         if (resync.state) {
           const syncedState = resync.state;
           setActiveSession((prev) =>
-            prev && prev.groupId === groupId
-              ? prev.withPlaybackState({
-                  isPlaying: syncedState.isPlaying,
-                  playbackPositionMs: syncedState.playbackPositionMs,
-                  serverTimestampMs: syncedState.serverTimestampMs,
-                  activeParticipantCount: syncedState.activeParticipantCount,
-                })
-              : prev,
+            prev && prev.groupId === groupId ? prev.withPlaybackState(syncedState) : prev,
           );
         }
         setConnectionStatus("CONNECTED");
@@ -239,19 +232,14 @@ export default function App(): React.JSX.Element {
             estAgeMs: Date.now() + clockOffsetMsRef.current - event.serverTimestampMs,
           });
           setActiveSession((prev) =>
-            prev && prev.groupId === event.groupId
-              ? prev.withPlaybackState({
-                  isPlaying: event.isPlaying,
-                  playbackPositionMs: event.playbackPositionMs,
-                  serverTimestampMs: event.serverTimestampMs,
-                  activeParticipantCount: event.activeParticipantCount,
-                })
-              : prev,
+            prev && prev.groupId === event.groupId ? prev.withPlaybackState(event) : prev,
           );
         },
         onConnectionState: (nextState) => {
           const prevState = previousConnectionStatusRef.current;
-          previousConnectionStatusRef.current = nextState;
+          if (nextState !== "SYNCING") {
+            previousConnectionStatusRef.current = nextState;
+          }
           setConnectionStatus(nextState);
           if (nextState === "CONNECTED" && prevState === "CONNECTION_LOST") {
             void performRoomResync(activeGroupId, activeInviteCode);
@@ -406,7 +394,7 @@ export default function App(): React.JSX.Element {
 
   const handleSetPlayState = useCallback(
     (nextPlaying: boolean, currentPositionMs: number): void => {
-      if (!activeSession || activeSession.isPlaying === nextPlaying) {
+      if (!activeSession?.currentMedia || activeSession.isPlaying === nextPlaying) {
         return;
       }
       const safePositionMs = Math.max(0, Math.round(currentPositionMs));
@@ -448,7 +436,7 @@ export default function App(): React.JSX.Element {
 
   const handleSeek = useCallback(
     (targetPositionMs: number): void => {
-      if (!activeSession) {
+      if (!activeSession?.currentMedia) {
         return;
       }
       const safePositionMs = Math.max(0, Math.round(targetPositionMs));
@@ -530,24 +518,10 @@ export default function App(): React.JSX.Element {
               onSearchQueueSongs={handleSearchQueueSongs}
               onAddSongToQueue={handleAddSongToQueue}
               onReorderQueue={handleReorderSongQueue}
-              onSwitchMode={() => {
+              onSwitchMode={async () => {
                 const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
+                await controller.switchMode(activeSession.groupId, nextMode);
                 setRoomQueue([]);
-                setActiveSession(
-                  new RoomSession({
-                    sessionId: activeSession.sessionId,
-                    groupId: activeSession.groupId,
-                    inviteCode: activeSession.inviteCode,
-                    hostUserId: activeSession.hostUserId,
-                    mode: nextMode,
-                    currentMedia: activeSession.currentMedia,
-                    isPlaying: activeSession.isPlaying,
-                    playbackPositionMs: activeSession.playbackPositionMs,
-                    serverTimestampMs: Date.now() + clockOffsetMs,
-                    activeParticipantCount: activeSession.activeParticipantCount,
-                  }),
-                );
-                void controller.switchMode(activeSession.groupId, nextMode).catch(() => {});
               }}
               onShareInviteCode={handleShareInviteCode}
               onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}

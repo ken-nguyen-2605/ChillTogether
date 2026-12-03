@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -50,7 +51,7 @@ export interface RoomScreenProps {
   onSearchQueueSongs?: (query: string) => Promise<MediaItem[]>;
   onAddSongToQueue?: (media: MediaItem) => Promise<void>;
   onReorderQueue?: (fromIndex: number, toIndex: number) => Promise<void>;
-  onSwitchMode: () => void;
+  onSwitchMode: () => Promise<void>;
   onShareInviteCode: (onCopied?: () => void) => Promise<void> | void;
   onSendMessage: (content: string) => void;
   onSendReaction: (emoji: string) => void;
@@ -116,6 +117,7 @@ export function RoomScreen({
   const [showMenu, setShowMenu] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
+  const [isSwitchingMode, setIsSwitchingMode] = useState(false);
   const [landscapeChatOverlayOpen, setLandscapeChatOverlayOpen] = useState(false);
   const [stageLayout, setStageLayout] = useState({ width: 0, height: 0 });
   const [youtubeErrorState, setYoutubeErrorState] = useState<{
@@ -125,10 +127,26 @@ export function RoomScreen({
   const [scrubPreviewMs, setScrubPreviewMs] = useState<number | null>(null);
   const [isQueueDrawerOpen, setIsQueueDrawerOpen] = useState(false);
   const [queueDrawerTab, setQueueDrawerTab] = useState<QueueDrawerTab>("QUEUE");
+  const [previousMode, setPreviousMode] = useState(viewModel.mode);
+
+  if (previousMode !== viewModel.mode) {
+    setPreviousMode(viewModel.mode);
+    setIsQueueDrawerOpen(false);
+    setLandscapeChatOverlayOpen(false);
+    setScrubPreviewMs(null);
+    setYoutubeErrorState(null);
+  }
 
   const isYoutubeLandscape =
     isLandscape && viewModel.mode === "YOUTUBE" && !viewModel.isLoadingSync;
   const showLandscapeChatOverlay = landscapeChatOverlayOpen && isYoutubeLandscape;
+  const canSwitchMode = viewModel.connectionStatus === "CONNECTED" && !isSwitchingMode;
+
+  useEffect(() => {
+    if (viewModel.mode === "MUSIC") {
+      void ScreenOrientation.unlockAsync().catch(() => {});
+    }
+  }, [viewModel.mode]);
 
   useEffect(() => {
     return () => {
@@ -267,6 +285,23 @@ export function RoomScreen({
       setIsSharing(false);
     }
   }, [canShareInviteCode, isSharing, onShareInviteCode, triggerCopiedFeedback]);
+
+  async function handleSwitchMode(): Promise<void> {
+    if (!canSwitchMode) {
+      return;
+    }
+    setIsSwitchingMode(true);
+    try {
+      await onSwitchMode();
+    } catch (err) {
+      Alert.alert(
+        "Couldn't switch modes",
+        err instanceof Error ? err.message : "Please try again.",
+      );
+    } finally {
+      setIsSwitchingMode(false);
+    }
+  }
 
   function handleSendPress(): void {
     const trimmed = draftMessage.trim();
@@ -428,13 +463,18 @@ export function RoomScreen({
               </Pressable>
               <Pressable
                 className="flex-1 min-w-[44px] min-h-[44px] py-2 px-3 rounded-xl bg-[#1F1F30] items-center justify-center"
+                disabled={!canSwitchMode}
                 onPress={() => {
                   setShowMenu(false);
-                  onSwitchMode();
+                  void handleSwitchMode();
                 }}
               >
                 <Text className="text-xs font-semibold text-white">
-                  {viewModel.mode === "MUSIC" ? "YouTube Mode" : "Music Mode"}
+                  {isSwitchingMode
+                    ? "Switching..."
+                    : viewModel.mode === "MUSIC"
+                      ? "YouTube Mode"
+                      : "Music Mode"}
                 </Text>
               </Pressable>
               <Pressable
@@ -733,10 +773,15 @@ export function RoomScreen({
                   </Pressable>
                   <Pressable
                     className="min-h-[36px] flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#221D3A]"
-                    onPress={onSwitchMode}
+                    disabled={!canSwitchMode}
+                    onPress={() => {
+                      void handleSwitchMode();
+                    }}
                   >
                     <Ionicons name="musical-notes-outline" size={14} color="#DDD6FE" />
-                    <Text className="text-xs font-semibold text-[#DDD6FE]">Switch</Text>
+                    <Text className="text-xs font-semibold text-[#DDD6FE]">
+                      {isSwitchingMode ? "Switching..." : "Switch"}
+                    </Text>
                   </Pressable>
                 </View>
               </View>
@@ -781,12 +826,14 @@ export function RoomScreen({
                 <Pressable
                   className="w-8 h-8 rounded-full bg-[#221D3A] items-center justify-center"
                   hitSlop={6}
+                  disabled={viewModel.isEmptyRoom}
                   onPress={() => handleSeekByDelta(-SKIP_STEP_MS)}
                 >
                   <Ionicons name="play-back" size={14} color="#DDD6FE" />
                 </Pressable>
                 <Pressable
                   className="w-10 h-10 rounded-full bg-[#7C3AED] items-center justify-center"
+                  disabled={viewModel.isEmptyRoom}
                   onPress={() => onTogglePlayPause(displayElapsedMs)}
                 >
                   <Ionicons
@@ -798,6 +845,7 @@ export function RoomScreen({
                 <Pressable
                   className="w-8 h-8 rounded-full bg-[#221D3A] items-center justify-center"
                   hitSlop={6}
+                  disabled={viewModel.isEmptyRoom}
                   onPress={() => handleSeekByDelta(SKIP_STEP_MS)}
                 >
                   <Ionicons name="play-forward" size={14} color="#DDD6FE" />
@@ -818,10 +866,15 @@ export function RoomScreen({
               </View>
               <Pressable
                 className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#221D3A]"
-                onPress={onSwitchMode}
+                disabled={!canSwitchMode}
+                onPress={() => {
+                  void handleSwitchMode();
+                }}
               >
                 <Ionicons name="logo-youtube" size={12} color="#DDD6FE" />
-                <Text className="text-[11px] font-semibold text-[#DDD6FE]">Switch</Text>
+                <Text className="text-[11px] font-semibold text-[#DDD6FE]">
+                  {isSwitchingMode ? "Switching..." : "Switch"}
+                </Text>
               </Pressable>
             </View>
           </View>

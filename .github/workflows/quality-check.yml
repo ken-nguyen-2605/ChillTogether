@@ -73,3 +73,6 @@ jobs:
 
       - name: Build (server)
         run: pnpm --filter @chilltogether/server run build
+
+      - name: Room mode regression tests
+        run: pnpm --filter @chilltogether/server run test:room-mode

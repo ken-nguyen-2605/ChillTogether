@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict';
+import { mock, test } from 'node:test';
+import {
+  HandleRoomJoinUseCase,
+  HandleRoomModeSwitchUseCase,
+} from '../src/application-business-rules/usecases/realtime.usecases.js';
+import type { RoomRuntimeState } from '../src/enterprise-business-rules/entities/room.entity.js';
+import { MemoryRoomRepository } from '../src/frameworks-and-drivers/memory/room.repository.memory.js';
+import type { RoomModeSwitchPayload } from '../src/types/contracts.js';
+import { RoomSession } from '../../mobile/src/enterprise-business-rules/entities/room-session.entity.js';
+import { MediaItem } from '../../mobile/src/enterprise-business-rules/entities/media-item.entity.js';
+import { ChangeRoomTypeInteractor } from '../../mobile/src/application-business-rules/interactors/change-room-type.interactor.js';
+import type {
+  IRoomSyncRepository,
+  ISongQueueRepository,
+} from '../../mobile/src/application-business-rules/repositories/index.js';
+
+function makeRoom(): RoomRuntimeState {
+  return {
+    sessionId: 'session_1',
+    groupId: 'group_1',
+    inviteCode: 'CHILL1',
+    hostUserId: 'host_1',
+    sessionType: 'MUSIC',
+    currentMedia: {
+      id: 'song_1',
+      title: 'Test song',
+      type: 'SONG',
+      stream_url: 'https://example.com/song.mp3',
+      duration_ms: 180_000,
+      thumbnail_url: null,
+    },
+    isPlaying: true,
+    playbackPositionMs: 30_000,
+    updatedAtMs: Date.now(),
+    activeParticipantCount: 2,
+    queue: [
+      {
+        id: 'queue_1',
+        media_id: 'song_1',
+        title: 'Test song',
+        requester_id: 'host_1',
+        position: 0,
+      },
+    ],
+  };
+}
+
+async function setup(room = makeRoom()) {
+  const repo = new MemoryRoomRepository();
+  await repo.saveRoom(room);
+  const broadcastToRoom = mock.fn(
+    async (_groupId: string, _event: string, _payload: unknown) => {},
+  );
+  const usecase = new HandleRoomModeSwitchUseCase(repo, { broadcastToRoom });
+  return { room, repo, usecase, broadcastToRoom };
+}
+
+for (const targetMode of ['YOUTUBE', 'MUSIC'] as const) {
+  test(`switching to ${targetMode} resets playback and preserves the room and chat`, async () => {
+    const initial = makeRoom();
+    initial.sessionType = targetMode === 'MUSIC' ? 'YOUTUBE' : 'MUSIC';
+    if (initial.sessionType === 'YOUTUBE' && initial.currentMedia) {
+      initial.currentMedia.type = 'YOUTUBE';
+      initial.queue = [];
+    }
+    const { repo, usecase, broadcastToRoom } = await setup(initial);
+    const message = {
+      id: 'message_1',
+      client_message_id: 'client_1',
+      group_id: initial.groupId,
+      sender_id: 'member_1',
+      content: 'Still here',
+      msg_type: 'TEXT' as const,
+      created_at: new Date().toISOString(),
+    };
+    await repo.saveMessage(message);
+
+    const result = await usecase.execute({
+      userId: 'member_1',
+      payload: {
+        group_id: initial.groupId,
+        target_mode: targetMode,
+        triggered_by: 'forged_user',
+      },
+    });
+
+    const updated = await repo.findByInviteCode(initial.inviteCode);
+    assert.ok(updated);
+    assert.equal(updated.sessionType, targetMode);
+    assert.equal(updated.currentMedia, null);
+    assert.equal(updated.isPlaying, false);
+    assert.equal(updated.playbackPositionMs, 0);
+    assert.deepEqual(updated.queue, []);
+    assert.equal(updated.sessionId, initial.sessionId);
+    assert.equal(updated.hostUserId, initial.hostUserId);
+    assert.equal(updated.activeParticipantCount, 2);
+    assert.deepEqual(await repo.listMessages(initial.groupId), [message]);
+    assert.equal(result.triggered_by, 'member_1');
+    assert.equal(broadcastToRoom.mock.callCount(), 1);
+    assert.deepEqual(broadcastToRoom.mock.calls[0].arguments, [
+      initial.groupId,
+      'room:mode_switched',
+      {
+        group_id: initial.groupId,
+        session_type: targetMode,
+        triggered_by: 'member_1',
+        server_timestamp_ms: updated.updatedAtMs,
+      },
+    ]);
+
+    const snapshot = await new HandleRoomJoinUseCase(repo).execute({
+      userId: 'reconnecting_member',
+      payload: { group_id: initial.groupId },
+    });
+    assert.equal(snapshot.sync_state?.session_type, targetMode);
+    assert.equal(snapshot.sync_state?.current_media, null);
+    assert.equal(snapshot.sync_state?.is_playing, false);
+    assert.deepEqual(snapshot.queue, []);
+  });
+}
+
+test('repeating the current mode leaves media and queue untouched', async () => {
+  const { room, repo, usecase, broadcastToRoom } = await setup();
+  await usecase.execute({
+    userId: room.hostUserId,
+    payload: {
+      group_id: room.groupId,
+      target_mode: 'MUSIC',
+      triggered_by: room.hostUserId,
+    },
+  });
+  assert.deepEqual(await repo.findByGroupId(room.groupId), room);
+  assert.equal(broadcastToRoom.mock.callCount(), 0);
+});
+
+test('invalid modes and missing rooms are rejected without broadcasting', async () => {
+  const { room, usecase, broadcastToRoom } = await setup();
+  await assert.rejects(
+    usecase.execute({
+      userId: room.hostUserId,
+      payload: {
+        group_id: room.groupId,
+        target_mode: 'INVALID',
+      } as unknown as RoomModeSwitchPayload,
+    }),
+    { code: 'INVALID_REQUEST' },
+  );
+  await assert.rejects(
+    usecase.execute({
+      userId: room.hostUserId,
+      payload: {
+        group_id: 'missing',
+        target_mode: 'YOUTUBE',
+        triggered_by: room.hostUserId,
+      },
+    }),
+    { code: 'ROOM_NOT_FOUND' },
+  );
+  assert.equal(broadcastToRoom.mock.callCount(), 0);
+});
+
+test('a failed save does not change the room or broadcast a mode switch', async () => {
+  const { room, repo, usecase, broadcastToRoom } = await setup();
+  mock.method(repo, 'saveRoom', async () => {
+    throw new Error('Database unavailable');
+  });
+  await assert.rejects(
+    usecase.execute({
+      userId: room.hostUserId,
+      payload: {
+        group_id: room.groupId,
+        target_mode: 'YOUTUBE',
+        triggered_by: room.hostUserId,
+      },
+    }),
+    /Database unavailable/,
+  );
+  assert.deepEqual(await repo.findByGroupId(room.groupId), room);
+  assert.equal(broadcastToRoom.mock.callCount(), 0);
+});
+
+test('mobile applies mode changes without replacing the room identity', () => {
+  const session = new RoomSession({
+    sessionId: 'session_1',
+    groupId: 'group_1',
+    inviteCode: 'CHILL1',
+    hostUserId: 'host_1',
+    mode: 'MUSIC',
+    currentMedia: new MediaItem({
+      id: 'song_1',
+      title: 'Test song',
+      type: 'SONG',
+      streamUrl: 'https://example.com/song.mp3',
+      durationMs: 180_000,
+      thumbnailUrl: null,
+    }),
+    isPlaying: true,
+    playbackPositionMs: 30_000,
+    serverTimestampMs: 1000,
+    activeParticipantCount: 2,
+  });
+  const switched = session.withPlaybackState({
+    mode: 'YOUTUBE',
+    currentMedia: null,
+    isPlaying: false,
+    playbackPositionMs: 0,
+    serverTimestampMs: 2000,
+  });
+  assert.equal(switched.mode, 'YOUTUBE');
+  assert.equal(switched.currentMedia, null);
+  assert.equal(switched.isPlaying, false);
+  assert.equal(switched.playbackPositionMs, 0);
+  assert.equal(switched.sessionId, session.sessionId);
+  assert.equal(switched.inviteCode, session.inviteCode);
+  assert.equal(switched.activeParticipantCount, 2);
+  assert.equal(session.mode, 'MUSIC');
+  assert.ok(session.currentMedia);
+
+  const paused = session.withPlaybackState({
+    isPlaying: false,
+    playbackPositionMs: 35_000,
+    serverTimestampMs: 2000,
+  });
+  assert.equal(paused.mode, 'MUSIC');
+  assert.equal(paused.currentMedia, session.currentMedia);
+});
+
+test('mobile only clears its queue after a successful switch', async () => {
+  const switchRoomMode = mock.fn(async () => {});
+  const clearCachedQueue = mock.fn();
+  const interactor = new ChangeRoomTypeInteractor(
+    { switchRoomMode } as unknown as IRoomSyncRepository,
+    { clearCachedQueue } as unknown as ISongQueueRepository,
+  );
+  const input = { groupId: 'group_1', targetMode: 'YOUTUBE' as const };
+  await interactor.execute(input);
+  assert.deepEqual(clearCachedQueue.mock.calls[0].arguments, ['group_1']);
+
+  switchRoomMode.mock.mockImplementation(async () => {
+    throw new Error('Connection lost');
+  });
+  await assert.rejects(interactor.execute(input), /Connection lost/);
+  assert.equal(clearCachedQueue.mock.callCount(), 1);
+});

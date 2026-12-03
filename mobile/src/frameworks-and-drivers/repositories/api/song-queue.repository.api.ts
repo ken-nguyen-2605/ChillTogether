@@ -29,10 +29,6 @@ export class ApiSongQueueRepository implements ISongQueueRepository {
   constructor(private readonly socket: SocketManager) {}
 
   async getQueue(groupId: string): Promise<QueueItem[]> {
-    const cached = this.cacheByGroup.get(groupId);
-    if (cached) {
-      return cached;
-    }
     try {
       const ack = await this.socket.emitWithAck<RawRoomJoinQueueAck>(
         "room:join",
@@ -43,8 +39,12 @@ export class ApiSongQueueRepository implements ISongQueueRepository {
       this.cacheByGroup.set(groupId, mapped);
       return mapped;
     } catch {
-      return [];
+      return this.cacheByGroup.get(groupId) ?? [];
     }
+  }
+
+  clearCachedQueue(groupId: string): void {
+    this.cacheByGroup.delete(groupId);
   }
 
   async addSongToQueue(

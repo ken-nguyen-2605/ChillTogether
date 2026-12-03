@@ -143,6 +143,8 @@ export interface StateUpdatedPayload {
   playback_position_ms: number;
   server_timestamp_ms: number;
   active_participant_count?: number;
+  session_type: SessionType;
+  current_media: MediaItemDto | null;
 }
 
 export interface SyncPingPayload {

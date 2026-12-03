@@ -42,6 +42,8 @@ function toStateUpdate(
     is_playing: room.isPlaying,
     playback_position_ms: computeCurrentPlaybackPositionMs(room, nowMs),
     server_timestamp_ms: nowMs,
+    session_type: room.sessionType,
+    current_media: room.currentMedia,
   };
 }
 
@@ -277,25 +279,34 @@ export class HandleRoomModeSwitchUseCase {
     triggered_by: string;
     server_timestamp_ms: number;
   }> {
+    if (input.payload.target_mode !== 'MUSIC' && input.payload.target_mode !== 'YOUTUBE') {
+      throw new DomainError(400, 'INVALID_REQUEST', 'Room mode must be MUSIC or YOUTUBE.');
+    }
     const room = await this.roomRepo.findByGroupId(input.payload.group_id);
-    if (!room) {
+    if (!room || !isRoomAlive(room)) {
       throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
     }
-
-    room.sessionType = input.payload.target_mode;
-    room.currentMedia = null;
-    room.isPlaying = false;
-    room.playbackPositionMs = 0;
-    room.queue = [];
-    room.updatedAtMs = Date.now();
-    await this.roomRepo.saveRoom(room);
 
     const event = {
       group_id: room.groupId,
       session_type: input.payload.target_mode,
-      triggered_by: input.payload.triggered_by || input.userId,
+      triggered_by: input.userId,
       server_timestamp_ms: Date.now(),
     };
+    if (room.sessionType === input.payload.target_mode) {
+      return { ok: true, ...event };
+    }
+
+    await this.roomRepo.saveRoom({
+      ...room,
+      sessionType: input.payload.target_mode,
+      currentMedia: null,
+      isPlaying: false,
+      playbackPositionMs: 0,
+      queue: [],
+      updatedAtMs: event.server_timestamp_ms,
+    });
+
     await this.broadcaster.broadcastToRoom(room.groupId, 'room:mode_switched', event);
     return { ok: true, ...event };
   }

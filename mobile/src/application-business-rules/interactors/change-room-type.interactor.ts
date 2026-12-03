@@ -1,4 +1,4 @@
-import type { IRoomSyncRepository } from "../repositories";
+import type { IRoomSyncRepository, ISongQueueRepository } from "../repositories";
 import {
   ChangeRoomTypeUseCase,
   type ChangeRoomTypeInput,
@@ -6,10 +6,13 @@ import {
 
 /** UC-10 Interactor: Switches room mode (MUSIC <-> YOUTUBE) without disconnecting chat. */
 export class ChangeRoomTypeInteractor implements ChangeRoomTypeUseCase {
-  constructor(private readonly roomRepo: IRoomSyncRepository) {}
+  constructor(
+    private readonly roomRepo: IRoomSyncRepository,
+    private readonly queueRepo: ISongQueueRepository,
+  ) {}
 
   async execute(input: ChangeRoomTypeInput): Promise<void> {
-    // TODO(UC-10): Clear previous player state/song queue locally before switching layout (< 1.0 s).
     await this.roomRepo.switchRoomMode(input.groupId, input.targetMode);
+    this.queueRepo.clearCachedQueue(input.groupId);
   }
 }

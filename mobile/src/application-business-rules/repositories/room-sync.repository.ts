@@ -14,6 +14,8 @@ export interface RoomPlaybackStateEvent {
   playbackPositionMs: number;
   serverTimestampMs: number;
   activeParticipantCount?: number;
+  mode?: RoomMode;
+  currentMedia?: MediaItem | null;
 }
 
 export type RealtimeConnectionState = "SYNCING" | "CONNECTED" | "CONNECTION_LOST";

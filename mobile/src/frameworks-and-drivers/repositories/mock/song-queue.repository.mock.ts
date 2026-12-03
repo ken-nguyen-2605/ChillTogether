@@ -42,6 +42,11 @@ export class MockSongQueueRepository implements ISongQueueRepository {
     return this.queuesByGroup.get(groupId) ?? [];
   }
 
+  clearCachedQueue(groupId: string): void {
+    this.queuesByGroup.delete(groupId);
+    this.notify(groupId, []);
+  }
+
   async addSongToQueue(
     groupId: string,
     media: MediaItem,

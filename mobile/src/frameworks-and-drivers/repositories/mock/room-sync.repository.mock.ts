@@ -151,6 +151,8 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
       playbackPositionMs: existing.getExpectedPositionMs(nowMs),
       serverTimestampMs: nowMs,
       activeParticipantCount: existing.activeParticipantCount,
+      mode: existing.mode,
+      currentMedia: existing.currentMedia,
     };
   }
 
@@ -200,7 +202,31 @@ export class MockRoomSyncRepository implements IRoomSyncRepository {
     this.sessionsByCode.set(updated.inviteCode, updated);
   }
 
-  async switchRoomMode(_groupId: string, _targetMode: RoomMode): Promise<void> {}
+  async switchRoomMode(groupId: string, targetMode: RoomMode): Promise<void> {
+    const existing = this.sessionsByGroupId.get(groupId);
+    if (!existing) {
+      throw new Error("Room not found or session ended.");
+    }
+    if (existing.mode === targetMode) {
+      return;
+    }
+    const event: RoomPlaybackStateEvent = {
+      groupId,
+      mode: targetMode,
+      currentMedia: null,
+      triggeredBy: existing.hostUserId,
+      action: "PAUSE",
+      isPlaying: false,
+      playbackPositionMs: 0,
+      serverTimestampMs: Date.now(),
+    };
+    const updated = existing.withPlaybackState(event);
+    this.sessionsByGroupId.set(groupId, updated);
+    this.sessionsByCode.set(updated.inviteCode, updated);
+    for (const listener of this.playbackListeners.get(groupId) ?? []) {
+      listener(event);
+    }
+  }
 
   async copyInviteCodeToClipboard(inviteCode: string): Promise<boolean> {
     return copyTextToNativeClipboard(inviteCode);

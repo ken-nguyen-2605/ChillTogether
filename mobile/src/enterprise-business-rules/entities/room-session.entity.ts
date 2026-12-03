@@ -99,14 +99,16 @@ export class RoomSession {
     playbackPositionMs: number;
     serverTimestampMs: number;
     activeParticipantCount?: number;
+    mode?: RoomMode;
+    currentMedia?: MediaItem | null;
   }): RoomSession {
     return new RoomSession({
       sessionId: this.sessionId,
       groupId: this.groupId,
       inviteCode: this.inviteCode,
       hostUserId: this.hostUserId,
-      mode: this.mode,
-      currentMedia: this.currentMedia,
+      mode: update.mode ?? this.mode,
+      currentMedia: update.currentMedia === undefined ? this.currentMedia : update.currentMedia,
       isPlaying: update.isPlaying,
       playbackPositionMs: Math.max(0, Math.round(update.playbackPositionMs)),
       serverTimestampMs: update.serverTimestampMs,
