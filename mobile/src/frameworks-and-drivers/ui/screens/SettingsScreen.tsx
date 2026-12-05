@@ -199,9 +199,9 @@ export function SettingsScreen({
             color={youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "#FF6B4A" : "#525252"}
           />
           <View className="flex-1">
-            <Text className="text-sm font-semibold text-white">Stay in landscape overlay</Text>
+            <Text className="text-sm font-semibold text-white">Side-by-side chat</Text>
             <Text className="text-xs text-[#A3A3A3] mt-0.5">
-              Opens chat horizontally over the screen while typing.
+              Stays in landscape and opens chat next to the video.
             </Text>
           </View>
         </Pressable>
@@ -225,9 +225,7 @@ export function SettingsScreen({
             color={youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT" ? "#FF6B4A" : "#525252"}
           />
           <View className="flex-1">
-            <Text className="text-sm font-semibold text-white">
-              Auto-rotate to portrait split-view
-            </Text>
+            <Text className="text-sm font-semibold text-white">Rotate to portrait</Text>
             <Text className="text-xs text-[#A3A3A3] mt-0.5">
               Keeps the video visible at the top with the keyboard below.
             </Text>

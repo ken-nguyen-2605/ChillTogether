@@ -9,7 +9,8 @@ export type RoomConnectionStatus = "SYNCING" | "CONNECTED" | "CONNECTION_LOST";
 
 export interface YoutubeChatLayoutBehavior {
   shouldRotateToPortrait: boolean;
-  showHorizontalOverlayHidingVideo: boolean;
+  /** Landscape: show chat in a side panel next to the (still visible) video. */
+  showSideChatPanel: boolean;
   focusKeyboardImmediately: boolean;
 }
 
@@ -108,20 +109,24 @@ export class RoomPresenter {
     if (!isLandscape) {
       return {
         shouldRotateToPortrait: false,
-        showHorizontalOverlayHidingVideo: false,
+        showSideChatPanel: false,
         focusKeyboardImmediately: true,
       };
     }
     if (preference === "OPTION_B_AUTO_ROTATE_PORTRAIT") {
       return {
         shouldRotateToPortrait: true,
-        showHorizontalOverlayHidingVideo: false,
+        showSideChatPanel: false,
         focusKeyboardImmediately: true,
       };
     }
+    // OPTION_A: chat opens in a panel beside the still-visible video (YouTube API policy requires
+    // the player to stay visible, unobscured and >= 200x200 while it plays). Focus the input right
+    // away: people open chat to react to what just happened. The player is pinned to the top of
+    // the stage, so the keyboard covers empty space rather than the video.
     return {
       shouldRotateToPortrait: false,
-      showHorizontalOverlayHidingVideo: true,
+      showSideChatPanel: true,
       focusKeyboardImmediately: true,
     };
   }

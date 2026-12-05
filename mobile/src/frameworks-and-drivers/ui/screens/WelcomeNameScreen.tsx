@@ -196,14 +196,14 @@ export function WelcomeNameScreen({
                 }}
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-sm font-bold text-white">Stay in landscape overlay</Text>
+                  <Text className="text-sm font-bold text-white">Side-by-side chat</Text>
                   {youtubeOption === "OPTION_A_HIDE_VIDEO" ? (
                     <Ionicons name="checkmark-circle" size={18} color="#A78BFA" />
                   ) : null}
                 </View>
                 <Text className="text-xs text-[#9C9CB5] leading-4">
-                  Opens horizontal chat over the screen while typing, then returns right back to
-                  fullscreen video.
+                  Stays in landscape and opens chat next to the video, so you keep watching while
+                  you chat.
                 </Text>
               </Pressable>
 
@@ -218,9 +218,7 @@ export function WelcomeNameScreen({
                 }}
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-sm font-bold text-white">
-                    Auto-rotate to portrait split-view
-                  </Text>
+                  <Text className="text-sm font-bold text-white">Rotate to portrait</Text>
                   {youtubeOption === "OPTION_B_AUTO_ROTATE_PORTRAIT" ? (
                     <Ionicons name="checkmark-circle" size={18} color="#A78BFA" />
                   ) : null}

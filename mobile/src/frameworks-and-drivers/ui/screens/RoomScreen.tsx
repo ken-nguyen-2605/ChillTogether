@@ -28,6 +28,7 @@ import type {
   YoutubeChatLayoutBehavior,
 } from "@interface/presenters/room.presenter";
 import { extractYoutubeVideoId } from "../../media/media-url-utils";
+import { useFullscreenOrientation } from "../hooks/useFullscreenOrientation";
 import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
 import { YoutubeSyncPlayer } from "../../media/YoutubeSyncPlayer";
 import { formatDuration } from "../components/MediaDiscoverySections";
@@ -68,6 +69,9 @@ export interface RoomScreenProps {
 }
 
 const KEYBOARD_GAP = 12;
+const LANDSCAPE_RAIL_WIDTH = 64;
+const MIN_LANDSCAPE_VIDEO_WIDTH = 240;
+const MIN_YOUTUBE_PLAYER_SIZE = 200;
 
 export function RoomScreen({
   viewModel,
@@ -141,6 +145,8 @@ export function RoomScreen({
     isLandscape && viewModel.mode === "YOUTUBE" && !viewModel.isLoadingSync;
   const showLandscapeChatOverlay = landscapeChatOverlayOpen && isYoutubeLandscape;
   const canSwitchMode = viewModel.connectionStatus === "CONNECTED" && !isSwitchingMode;
+  // Zoom in/out buttons + respect for the phone's own rotation lock (see hook docs).
+  const fullscreenOrientation = useFullscreenOrientation(viewModel.mode === "YOUTUBE", isLandscape);
 
   useEffect(() => {
     if (viewModel.mode === "MUSIC") {
@@ -356,72 +362,122 @@ export function RoomScreen({
     onSendMessage(trimmed);
   }
 
+  const handleExitLandscape = useCallback(async (): Promise<void> => {
+    Keyboard.dismiss();
+    setLandscapeChatOverlayOpen(false);
+    fullscreenOrientation.exitLandscape();
+  }, [fullscreenOrientation]);
+
   const handleEnterLandscape = useCallback((): void => {
     Keyboard.dismiss();
-    void ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.LANDSCAPE).catch(() => {});
-  }, []);
-
-  const handleExitLandscape = useCallback(async (): Promise<void> => {
-    setLandscapeChatOverlayOpen(false);
-    await ScreenOrientation.lockAsync(ScreenOrientation.OrientationLock.PORTRAIT_UP).catch(
-      () => {},
-    );
-    if (focusTimerRef.current) {
-      clearTimeout(focusTimerRef.current);
-    }
-    focusTimerRef.current = setTimeout(() => {
-      void ScreenOrientation.unlockAsync().catch(() => {});
-      focusTimerRef.current = null;
-    }, 400);
-  }, []);
+    fullscreenOrientation.enterLandscape();
+  }, [fullscreenOrientation]);
 
   const handleLandscapeChatTap = useCallback(async (): Promise<void> => {
-    const effectiveOption: YoutubeLandscapeChatOption = isLandscape
-      ? "OPTION_A_HIDE_VIDEO"
-      : youtubeChatOption;
+    // Tapping Chat again closes the side panel.
+    if (landscapeChatOverlayOpen) {
+      Keyboard.dismiss();
+      setLandscapeChatOverlayOpen(false);
+      return;
+    }
+
     const behavior: YoutubeChatLayoutBehavior = onResolveLandscapeYoutubeChatTap
-      ? onResolveLandscapeYoutubeChatTap(isLandscape, effectiveOption)
+      ? onResolveLandscapeYoutubeChatTap(isLandscape, youtubeChatOption)
       : {
           shouldRotateToPortrait: false,
-          showHorizontalOverlayHidingVideo: isLandscape,
-          focusKeyboardImmediately: true,
+          showSideChatPanel: isLandscape,
+          focusKeyboardImmediately: !isLandscape,
         };
 
-    if (behavior.showHorizontalOverlayHidingVideo) {
-      setLandscapeChatOverlayOpen(true);
-      if (focusTimerRef.current) {
-        clearTimeout(focusTimerRef.current);
+    if (behavior.shouldRotateToPortrait) {
+      await handleExitLandscape();
+      if (behavior.focusKeyboardImmediately) {
+        if (focusTimerRef.current) {
+          clearTimeout(focusTimerRef.current);
+        }
+        focusTimerRef.current = setTimeout(() => {
+          portraitChatInputRef.current?.focus();
+          focusTimerRef.current = null;
+        }, 450);
       }
-      focusTimerRef.current = setTimeout(() => {
-        landscapeChatInputRef.current?.focus();
-        focusTimerRef.current = null;
-      }, 120);
+      return;
+    }
+
+    if (behavior.showSideChatPanel) {
+      setLandscapeChatOverlayOpen(true);
+      if (behavior.focusKeyboardImmediately) {
+        if (focusTimerRef.current) {
+          clearTimeout(focusTimerRef.current);
+        }
+        focusTimerRef.current = setTimeout(() => {
+          landscapeChatInputRef.current?.focus();
+          focusTimerRef.current = null;
+        }, 120);
+      }
       return;
     }
 
     if (behavior.focusKeyboardImmediately) {
       portraitChatInputRef.current?.focus();
     }
-  }, [isLandscape, onResolveLandscapeYoutubeChatTap, youtubeChatOption]);
+  }, [
+    handleExitLandscape,
+    isLandscape,
+    landscapeChatOverlayOpen,
+    onResolveLandscapeYoutubeChatTap,
+    youtubeChatOption,
+  ]);
 
-  const playerWidth = stageLayout.width > 0 ? stageLayout.width : windowWidth;
+  const stageWidth = stageLayout.width > 0 ? stageLayout.width : windowWidth;
+  const stageHeight =
+    stageLayout.height > 0
+      ? stageLayout.height
+      : isYoutubeLandscape
+        ? windowHeight
+        : Math.round((stageWidth * 9) / 16);
+  // Landscape: size the player to the video's 16:9 box and pin it to the top of the stage, so
+  // opening chat / the keyboard doesn't leave black bars above the video or cover it. Keep the
+  // player viewport >= 200px tall (YouTube minimum).
+  const fittedLandscapeHeight = Math.round((stageWidth * 9) / 16);
+  const playerWidth =
+    isYoutubeLandscape && fittedLandscapeHeight > stageHeight
+      ? Math.round((stageHeight * 16) / 9)
+      : stageWidth;
   const playerHeight = isYoutubeLandscape
-    ? stageLayout.height > 0
-      ? stageLayout.height
-      : windowHeight
-    : stageLayout.height > 0
-      ? stageLayout.height
-      : Math.round((playerWidth * 9) / 16);
+    ? Math.min(stageHeight, Math.max(MIN_YOUTUBE_PLAYER_SIZE, fittedLandscapeHeight))
+    : stageHeight;
+
+  // Landscape split view: rail | video | chat panel. Keep the video stage at least
+  // MIN_LANDSCAPE_VIDEO_WIDTH wide (YouTube requires a >= 200x200 player viewport).
+  const landscapeContentWidth = windowWidth - insets.left - insets.right - LANDSCAPE_RAIL_WIDTH;
+  const landscapeChatPanelWidth = Math.max(
+    0,
+    Math.min(
+      Math.round(Math.min(360, Math.max(260, windowWidth * 0.38))),
+      landscapeContentWidth - MIN_LANDSCAPE_VIDEO_WIDTH,
+    ),
+  );
+  // In landscape only the chat panel moves above the keyboard; shrinking the whole room would
+  // squeeze the video below the minimum player height.
+  const landscapeChatKeyboardPadding =
+    isYoutubeLandscape && keyboardHeight > 0
+      ? (Platform.OS === "ios" ? keyboardHeight : androidKeyboardPadding) + KEYBOARD_GAP
+      : 0;
 
   return (
     <KeyboardAvoidingView
       className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-[#0A0A0A]"}`}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
+      enabled={!isYoutubeLandscape}
       // The KAV frame already starts below the SafeAreaView's top padding (frame.y = insets.top),
       // so an extra insets.top offset double-counts the notch and leaves a gap above the keyboard.
       keyboardVerticalOffset={0}
       onLayout={handleRootLayout}
-      style={androidKeyboardPadding > 0 ? { paddingBottom: androidKeyboardPadding } : undefined}
+      style={
+        androidKeyboardPadding > 0 && !isYoutubeLandscape
+          ? { paddingBottom: androidKeyboardPadding }
+          : undefined
+      }
     >
       {!isYoutubeLandscape ? (
         <>
@@ -571,17 +627,12 @@ export function RoomScreen({
           <ActivityIndicator size="small" color="#FF6B4A" />
         </View>
       ) : viewModel.mode === "YOUTUBE" ? (
-        <View className={isYoutubeLandscape ? "flex-1 bg-black relative" : undefined}>
+        <View className={isYoutubeLandscape ? "flex-1 flex-row bg-black" : undefined}>
           <View
             className={
               isYoutubeLandscape
-                ? "flex-1 w-full bg-black overflow-hidden"
+                ? "flex-1 h-full bg-black overflow-hidden items-center justify-start"
                 : "aspect-video w-full bg-black overflow-hidden"
-            }
-            style={
-              showLandscapeChatOverlay
-                ? { position: "absolute", left: -9999, width: 1, height: 1, opacity: 0 }
-                : undefined
             }
             onLayout={handleStageLayout}
           >
@@ -614,82 +665,21 @@ export function RoomScreen({
             )}
           </View>
 
-          {isYoutubeLandscape && !showLandscapeChatOverlay ? (
-            <View
-              pointerEvents="box-none"
-              style={{
-                position: "absolute",
-                top: 12,
-                left: 16,
-                right: 16,
-                zIndex: 30,
-                elevation: 12,
-              }}
-              className="flex-row items-center justify-between"
-            >
-              <Pressable
-                testID="exit-landscape-button"
-                accessibilityRole="button"
-                accessibilityLabel="Exit Landscape"
-                className="min-w-[44px] min-h-[44px] px-3 rounded-full bg-black/75 border border-white/15 flex-row items-center justify-center gap-1.5"
-                onPress={() => {
-                  void handleExitLandscape();
-                }}
-              >
-                <Ionicons name="contract-outline" size={18} color="#FFFFFF" />
-                <Text className="text-xs font-semibold text-white">Portrait</Text>
-              </Pressable>
-
-              <Pressable
-                testID="landscape-youtube-chat-button"
-                accessibilityRole="button"
-                accessibilityLabel="Open Watch Party Chat"
-                className="min-w-[44px] min-h-[44px] px-4 rounded-full bg-[#FF6B4A] flex-row items-center justify-center gap-1.5"
-                onPress={() => {
-                  void handleLandscapeChatTap();
-                }}
-              >
-                <Ionicons name="chatbubble-ellipses" size={16} color="#FFFFFF" />
-                <Text className="text-xs font-bold text-white">Chat</Text>
-              </Pressable>
-            </View>
-          ) : null}
-
           {showLandscapeChatOverlay ? (
             <View
-              testID="landscape-youtube-chat-overlay"
-              className="flex-1 bg-[#0A0A0A] px-4 pt-2 pb-2"
+              testID="landscape-youtube-chat-panel"
+              className="bg-[#0A0A0A] border-l border-[#1F1F1F] px-3 pt-2"
+              style={{
+                width: landscapeChatPanelWidth,
+                paddingBottom: landscapeChatKeyboardPadding > 0 ? landscapeChatKeyboardPadding : 8,
+              }}
             >
-              <View className="flex-row items-center justify-between pb-2 border-b border-[#1F1F1F]">
-                <View className="flex-row items-center gap-2">
-                  <Pressable
-                    testID="close-landscape-chat-overlay"
-                    className="min-w-[44px] min-h-[44px] px-3 rounded-full bg-[#1A1A1A] border border-[#2C2C2C] flex-row items-center justify-center gap-1.5"
-                    onPress={() => setLandscapeChatOverlayOpen(false)}
-                  >
-                    <Ionicons name="videocam-outline" size={16} color="#E5E5E5" />
-                    <Text className="text-xs font-bold text-white">Back to Video</Text>
-                  </Pressable>
-                  <View>
-                    <Text className="text-sm font-bold text-white">Watch Party Chat</Text>
-                    <Text className="text-[11px] text-[#A3A3A3]">
-                      {viewModel.participantCount} here · Video hidden
-                    </Text>
-                  </View>
-                </View>
-
-                <Pressable
-                  testID="exit-landscape-button"
-                  accessibilityRole="button"
-                  accessibilityLabel="Exit Landscape"
-                  className="min-w-[44px] min-h-[44px] px-3 rounded-full bg-[#161616] border border-white/15 flex-row items-center justify-center gap-1.5"
-                  onPress={() => {
-                    void handleExitLandscape();
-                  }}
-                >
-                  <Ionicons name="contract-outline" size={16} color="#FFFFFF" />
-                  <Text className="text-xs font-semibold text-white">Portrait</Text>
-                </Pressable>
+              {/* Compact one-line header; the rail's chat button (top-right) closes the panel. */}
+              <View className="flex-row items-baseline gap-1.5 pb-1.5 border-b border-[#1F1F1F]">
+                <Text className="text-sm font-bold text-white">Chat</Text>
+                <Text className="text-[11px] text-[#A3A3A3]" numberOfLines={1}>
+                  · {listenerLabel}
+                </Text>
               </View>
 
               <RoomChatList
@@ -697,21 +687,65 @@ export function RoomScreen({
                 currentUserId={currentUserId}
                 isOffline={viewModel.isConnectionLost}
                 compact
-                emptySubtitle="Video is hidden while typing in landscape."
+                emptySubtitle={`Send a message, or tap ${DEFAULT_REACTION} to react.`}
                 onRetryMessage={onRetryMessage}
               />
 
-              <View className="pt-1">
-                <ChatComposer
-                  inputRef={landscapeChatInputRef}
-                  testID="landscape-chat-input"
-                  placeholder="Message the watch party..."
-                  value={draftMessage}
-                  onChangeText={setDraftMessage}
-                  onSend={handleSendPress}
-                  onSendReaction={onSendReaction}
+              <ChatComposer
+                inputRef={landscapeChatInputRef}
+                testID="landscape-chat-input"
+                placeholder="Message..."
+                value={draftMessage}
+                onChangeText={setDraftMessage}
+                onSend={handleSendPress}
+                onSendReaction={onSendReaction}
+              />
+            </View>
+          ) : null}
+
+          {/* Landscape controls live in a rail at the right edge, never on top of the video
+              (YouTube API policy: no overlays in front of the embedded player). */}
+          {isYoutubeLandscape ? (
+            <View
+              testID="landscape-control-rail"
+              className="items-center justify-between py-3 border-l border-[#1F1F1F]"
+              style={{ width: LANDSCAPE_RAIL_WIDTH }}
+            >
+              <Pressable
+                testID="landscape-youtube-chat-button"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  showLandscapeChatOverlay ? "Close Watch Party Chat" : "Open Watch Party Chat"
+                }
+                accessibilityState={{ expanded: showLandscapeChatOverlay }}
+                className={`w-11 h-11 rounded-full items-center justify-center ${
+                  showLandscapeChatOverlay
+                    ? "bg-[#262626] active:bg-[#333333]"
+                    : "bg-[#FF6B4A] active:opacity-90"
+                }`}
+                onPress={() => {
+                  void handleLandscapeChatTap();
+                }}
+              >
+                {/* Same spot toggles: chat bubble opens, ✕ closes. */}
+                <Ionicons
+                  name={showLandscapeChatOverlay ? "close" : "chatbubble-ellipses"}
+                  size={showLandscapeChatOverlay ? 22 : 19}
+                  color={showLandscapeChatOverlay ? "#FFFFFF" : "#0A0A0A"}
                 />
-              </View>
+              </Pressable>
+
+              <Pressable
+                testID="exit-landscape-button"
+                accessibilityRole="button"
+                accessibilityLabel="Exit Landscape"
+                className="w-11 h-11 rounded-full bg-[#1A1A1A] border border-white/15 items-center justify-center active:bg-[#262626]"
+                onPress={() => {
+                  void handleExitLandscape();
+                }}
+              >
+                <Ionicons name="contract-outline" size={20} color="#FFFFFF" />
+              </Pressable>
             </View>
           ) : null}
 
