@@ -45,7 +45,7 @@ function BlinkingCaret(): React.JSX.Element {
       style={{
         opacity,
         width: 2,
-        height: 18,
+        height: 20,
         marginLeft: 1,
         borderRadius: 1,
         backgroundColor: "#FF6B4A",
@@ -72,7 +72,7 @@ export function RoomCodeInput({
         <View pointerEvents="none" className="flex-row items-center">
           {isFocused && display.length === 0 ? <BlinkingCaret /> : null}
           {display.length > 0 ? (
-            <Text className="text-white text-sm font-medium tracking-wider">
+            <Text className="text-white text-[15px] font-medium tracking-wider">
               {Array.from(display).map((ch, index) => (
                 <Text key={index} className={/^[A-Z0-9]$/.test(ch) ? undefined : "text-[#FBBF24]"}>
                   {ch}
@@ -80,7 +80,7 @@ export function RoomCodeInput({
               ))}
             </Text>
           ) : (
-            <Text className="text-sm text-[#737373]">{placeholder}</Text>
+            <Text className="text-[15px] text-[#737373]">{placeholder}</Text>
           )}
           {isFocused && display.length > 0 ? <BlinkingCaret /> : null}
         </View>

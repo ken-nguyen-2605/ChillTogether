@@ -196,14 +196,14 @@ export function WelcomeNameScreen({
                 }}
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-sm font-bold text-white">Stay in landscape overlay</Text>
+                  <Text className="text-sm font-bold text-white">Side-by-side chat</Text>
                   {youtubeOption === "OPTION_A_HIDE_VIDEO" ? (
                     <Ionicons name="checkmark-circle" size={18} color="#A78BFA" />
                   ) : null}
                 </View>
                 <Text className="text-xs text-[#9C9CB5] leading-4">
-                  Opens horizontal chat over the screen while typing, then returns right back to
-                  fullscreen video.
+                  Stays in landscape and opens chat next to the video, so you keep watching while
+                  you chat.
                 </Text>
               </Pressable>
 
@@ -218,9 +218,7 @@ export function WelcomeNameScreen({
                 }}
               >
                 <View className="flex-row items-center justify-between">
-                  <Text className="text-sm font-bold text-white">
-                    Auto-rotate to portrait split-view
-                  </Text>
+                  <Text className="text-sm font-bold text-white">Rotate to portrait</Text>
                   {youtubeOption === "OPTION_B_AUTO_ROTATE_PORTRAIT" ? (
                     <Ionicons name="checkmark-circle" size={18} color="#A78BFA" />
                   ) : null}
@@ -262,7 +260,7 @@ export function WelcomeNameScreen({
               </Text>
               <TextInput
                 testID="welcome-display-name-input"
-                className="h-[48px] py-0 px-4 rounded-xl bg-[#10101A] border border-[#2A2A40] text-white text-base"
+                className="h-[48px] py-0 px-4 rounded-xl bg-[#10101A] border border-[#2A2A40] text-white text-[15px]"
                 style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
                 textAlignVertical="center"
                 placeholder="e.g. Alex"

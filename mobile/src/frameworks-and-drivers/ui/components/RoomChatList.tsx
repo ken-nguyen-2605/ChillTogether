@@ -183,7 +183,7 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
       } ${isPending ? "opacity-75" : ""}`}
       style={getBubbleRadii(isOwn, joinsAbove, joinsBelow)}
     >
-      <Text className="text-sm text-white leading-5">{msg.content}</Text>
+      <Text className="text-[15px] text-white leading-[21px]">{msg.content}</Text>
     </View>
   );
 

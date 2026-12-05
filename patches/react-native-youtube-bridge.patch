@@ -1,0 +1,24 @@
+diff --git a/lib/module/hooks/useCreateLocalPlayerHtml.js b/lib/module/hooks/useCreateLocalPlayerHtml.js
+index f7e2be7a3f884cb78746ab99c16157aa70f06947..637037ea3cd773d811b00c9694738c0b083806a2 100644
+--- a/lib/module/hooks/useCreateLocalPlayerHtml.js
++++ b/lib/module/hooks/useCreateLocalPlayerHtml.js
+@@ -205,6 +205,7 @@ const useCreateLocalPlayerHtml = ({
+                     ${safeEndTime ? `end: ${safeEndTime},` : ''}
+                     playsinline: ${playsinline ? 1 : 0},
+                     rel: ${rel ? 1 : 0},
++                    fs: 0,
+                     ${safeOrigin ? `origin: '${safeOrigin}',` : ''}
+                     enablejsapi: 1
+                   },
+diff --git a/src/hooks/useCreateLocalPlayerHtml.ts b/src/hooks/useCreateLocalPlayerHtml.ts
+index 6200805a0217ba45a1b30bc7355b88921a64a292..492d920b32e32a5140dc69b299058c745fcb77e2 100644
+--- a/src/hooks/useCreateLocalPlayerHtml.ts
++++ b/src/hooks/useCreateLocalPlayerHtml.ts
+@@ -212,6 +212,7 @@ const useCreateLocalPlayerHtml = ({
+                     ${safeEndTime ? `end: ${safeEndTime},` : ''}
+                     playsinline: ${playsinline ? 1 : 0},
+                     rel: ${rel ? 1 : 0},
++                    fs: 0,
+                     ${safeOrigin ? `origin: '${safeOrigin}',` : ''}
+                     enablejsapi: 1
+                   },

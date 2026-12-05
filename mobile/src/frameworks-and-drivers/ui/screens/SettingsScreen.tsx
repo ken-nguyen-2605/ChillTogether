@@ -126,7 +126,7 @@ export function SettingsScreen({
         <View className="flex-row items-center gap-2">
           <TextInput
             testID="settings-display-name-input"
-            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-[#1C1C1C] border border-[#262626] text-white text-sm"
+            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-[#1C1C1C] border border-[#262626] text-white text-[15px]"
             style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
             textAlignVertical="center"
             placeholder="Enter your display name"
@@ -199,9 +199,9 @@ export function SettingsScreen({
             color={youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "#FF6B4A" : "#525252"}
           />
           <View className="flex-1">
-            <Text className="text-sm font-semibold text-white">Stay in landscape overlay</Text>
+            <Text className="text-sm font-semibold text-white">Side-by-side chat</Text>
             <Text className="text-xs text-[#A3A3A3] mt-0.5">
-              Opens chat horizontally over the screen while typing.
+              Stays in landscape and opens chat next to the video.
             </Text>
           </View>
         </Pressable>
@@ -225,9 +225,7 @@ export function SettingsScreen({
             color={youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT" ? "#FF6B4A" : "#525252"}
           />
           <View className="flex-1">
-            <Text className="text-sm font-semibold text-white">
-              Auto-rotate to portrait split-view
-            </Text>
+            <Text className="text-sm font-semibold text-white">Rotate to portrait</Text>
             <Text className="text-xs text-[#A3A3A3] mt-0.5">
               Keeps the video visible at the top with the keyboard below.
             </Text>

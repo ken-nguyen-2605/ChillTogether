@@ -76,7 +76,7 @@ export function ChatComposer({
         <TextInput
           ref={inputRef}
           testID={testID}
-          className="flex-1 h-[38px] py-0 text-white text-sm"
+          className="flex-1 h-[38px] py-0 text-white text-[15px]"
           style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
           textAlignVertical="center"
           placeholder={placeholder}

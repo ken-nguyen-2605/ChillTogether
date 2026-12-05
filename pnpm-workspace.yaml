@@ -14,3 +14,6 @@ permissions:
 skills:
   dirs:
     - .agents/skills
+
+patchedDependencies:
+  react-native-youtube-bridge: patches/react-native-youtube-bridge.patch
