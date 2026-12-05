@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import type { RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
@@ -14,6 +15,8 @@ export interface SearchScreenProps {
   onEnteredRoom: (session: RoomSession) => void;
   initialQuery?: string;
   submitId?: number;
+  focusId?: number;
+  onBack?: () => void;
 }
 
 type FilterChip = "ALL" | "SONG" | "YOUTUBE";
@@ -23,6 +26,8 @@ export function SearchScreen({
   onEnteredRoom,
   initialQuery,
   submitId,
+  focusId,
+  onBack,
 }: SearchScreenProps): React.JSX.Element {
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const [query, setQuery] = useState(initialQuery ?? "");
@@ -46,11 +51,8 @@ export function SearchScreen({
   const { submittedQuery, catalog, isLoading, statusMessage, runSearch, selectMediaAndStartRoom } =
     useMediaDiscovery(controller, onEnteredRoom, { autoLoadInitialFeed: !submitId });
 
-  const { matchingRecents, liveSuggestions, refreshRecentSearches } = useSearchSuggestions(
-    controller,
-    query,
-    isSuggesting,
-  );
+  const { matchingRecents, liveSuggestions, refreshRecentSearches, removeRecentSearch } =
+    useSearchSuggestions(controller, query, isSuggesting);
 
   const executeSearch = useCallback(
     async (rawQuery: string): Promise<void> => {
@@ -85,6 +87,15 @@ export function SearchScreen({
     };
   }, [pendingNavSearch, refreshRecentSearches, runSearch]);
 
+  // Opened from the Feed header icon: put the cursor straight into the search field.
+  useEffect(() => {
+    if (!focusId) {
+      return;
+    }
+    const timer = setTimeout(() => inputRef.current?.focus(), 250);
+    return () => clearTimeout(timer);
+  }, [focusId]);
+
   function handleQueryChange(nextText: string): void {
     setQuery(nextText);
     setIsSuggesting(true);
@@ -109,14 +120,36 @@ export function SearchScreen({
     }
   }
 
+  const handleClearRecents = useCallback(() => {
+    void Promise.all(matchingRecents.map((term) => controller.removeRecentSearch(term)))
+      .then(() => refreshRecentSearches())
+      .catch(() => {});
+  }, [controller, matchingRecents, refreshRecentSearches]);
+
   return (
     <ScrollView
-      className="flex-1 bg-[#0B0B12]"
+      className="flex-1 bg-[#0A0A0A]"
       contentContainerClassName="px-5 pt-3 pb-8 gap-4"
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
-      <Text className="text-2xl font-bold text-white">Search</Text>
+      <View className="flex-row items-center gap-2">
+        {onBack ? (
+          <Pressable
+            testID="search-back-button"
+            accessibilityRole="button"
+            accessibilityLabel="Back to Feed"
+            className="w-10 h-10 -ml-2 rounded-full items-center justify-center active:bg-[#161616]"
+            onPress={() => {
+              Keyboard.dismiss();
+              onBack();
+            }}
+          >
+            <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+          </Pressable>
+        ) : null}
+        <Text className="text-2xl font-bold text-white">Search</Text>
+      </View>
 
       <SearchBar
         inputRef={inputRef}
@@ -142,6 +175,10 @@ export function SearchScreen({
             void executeSearch(term);
           }}
           onFillSuggestion={handleFillSuggestion}
+          onRemoveRecent={(term) => {
+            void removeRecentSearch(term);
+          }}
+          onClearRecents={matchingRecents.length > 0 ? handleClearRecents : undefined}
         />
       ) : (
         <>
@@ -157,11 +194,11 @@ export function SearchScreen({
               return (
                 <Pressable
                   key={chip.key}
-                  className={`px-4 py-2 rounded-full ${active ? "bg-[#7C3AED]" : "bg-[#171724]"}`}
+                  className={`px-4 py-2 rounded-full ${active ? "bg-white" : "bg-[#161616]"}`}
                   onPress={() => setFilterType(chip.key)}
                 >
                   <Text
-                    className={`text-xs font-semibold ${active ? "text-white" : "text-[#9E9EB8]"}`}
+                    className={`text-xs font-semibold ${active ? "text-[#0A0A0A]" : "text-[#A3A3A3]"}`}
                   >
                     {chip.label}
                   </Text>
@@ -171,8 +208,8 @@ export function SearchScreen({
           </View>
 
           {statusMessage ? (
-            <View className="bg-[#231D35] rounded-xl px-3.5 py-2.5">
-              <Text className="text-[#E9D5FF] text-[13px]">{statusMessage}</Text>
+            <View className="bg-[#1A1A1A] rounded-xl px-3.5 py-2.5">
+              <Text className="text-[#E5E5E5] text-[13px]">{statusMessage}</Text>
             </View>
           ) : null}
 

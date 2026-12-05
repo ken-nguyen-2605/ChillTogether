@@ -13,7 +13,7 @@ export interface YoutubeChatLayoutBehavior {
   focusKeyboardImmediately: boolean;
 }
 
-export type SyncBadgeLabel = "LIVE SYNC" | "SYNCING" | "PLAYING FROM CACHE";
+export type SyncBadgeLabel = "LIVE SYNC" | "SYNCING" | "RECONNECTING";
 
 export interface RoomViewModel {
   isEmptyRoom: boolean;
@@ -38,8 +38,17 @@ export interface RoomViewModel {
 }
 
 export class RoomPresenter {
-  presentRoom(session: RoomSession | null, status: RoomConnectionStatus): RoomViewModel {
-    if (!session || status === "SYNCING") {
+  /**
+   * `initialSyncPending` gates the full-screen sync skeleton to the first sync after entering a room.
+   * Later SYNCING transitions (reconnects/resyncs) keep the player mounted and only show the banner,
+   * so the video never unmounts/remounts on a flapping connection.
+   */
+  presentRoom(
+    session: RoomSession | null,
+    status: RoomConnectionStatus,
+    initialSyncPending = true,
+  ): RoomViewModel {
+    if (!session || (status === "SYNCING" && initialSyncPending)) {
       const fallbackMode = session?.mode ?? "MUSIC";
       return {
         isEmptyRoom: session ? session.currentMedia === null : false,
@@ -52,7 +61,7 @@ export class RoomPresenter {
         mode: fallbackMode,
         showSongQueue: fallbackMode === "MUSIC",
         mediaId: session?.currentMedia?.id ?? null,
-        playerTitle: session?.currentMedia?.title ?? "Syncing clock with host...",
+        playerTitle: session?.currentMedia?.title ?? "Connecting...",
         isPlaying: session?.isPlaying ?? false,
         playbackPositionMs: session?.playbackPositionMs ?? 0,
         serverTimestampMs: session?.serverTimestampMs ?? Date.now(),
@@ -60,19 +69,20 @@ export class RoomPresenter {
         thumbnailUrl: session?.currentMedia?.thumbnailUrl ?? null,
         streamUrl: session?.currentMedia?.streamUrl ?? null,
         participantCount: session?.activeParticipantCount ?? 1,
-        statusBannerText: "Syncing clock with host... Matching everyone to the same moment.",
+        statusBannerText: null,
       };
     }
 
     const isEmpty = session.currentMedia === null;
     const isLost = status === "CONNECTION_LOST";
+    const isResyncing = status === "SYNCING";
 
     return {
       isEmptyRoom: isEmpty,
       isLoadingSync: false,
       isConnectionLost: isLost,
       connectionStatus: status,
-      syncBadgeLabel: isLost ? "PLAYING FROM CACHE" : "LIVE SYNC",
+      syncBadgeLabel: isLost ? "RECONNECTING" : isResyncing ? "SYNCING" : "LIVE SYNC",
       roomTitle: session.mode === "YOUTUBE" ? "Watch Party" : "Music Room",
       inviteCode: session.inviteCode,
       mode: session.mode,
@@ -86,9 +96,7 @@ export class RoomPresenter {
       thumbnailUrl: session.currentMedia?.thumbnailUrl ?? null,
       streamUrl: session.currentMedia?.streamUrl ?? null,
       participantCount: session.activeParticipantCount,
-      statusBannerText: isLost
-        ? "PLAYING FROM CACHE — Connection lost. Tap Retry Sync to resynchronize."
-        : null,
+      statusBannerText: null,
     };
   }
 

@@ -19,7 +19,7 @@ import { formatDuration } from "./MediaDiscoverySections";
 import { QueueSearchSkeleton } from "./MediaDiscoverySkeleton";
 
 /**
- * Layer 4 (Frameworks & Drivers): Music-mode-only "UP NEXT" shared queue drawer
+ * Layer 4 (Frameworks & Drivers): Music-mode-only "Up Next" shared queue drawer
  * with live ordered queue display and song search/add workflow (UC-07 / FR-05).
  */
 
@@ -132,25 +132,23 @@ export function SharedQueueDrawer({
         >
           <Pressable className="flex-1 bg-black/65" onPress={onClose} />
 
-          <View className="bg-[#11111B] border-t border-[#26263A] rounded-t-3xl px-4 pt-2.5 pb-6 max-h-[82%]">
+          <View className="bg-[#121212] border-t border-[#222222] rounded-t-3xl px-4 pt-2.5 pb-6 max-h-[82%]">
             {/* Drag Handle */}
             <View className="items-center pb-3">
-              <View className="w-10 h-1 rounded-full bg-[#35354D]" />
+              <View className="w-10 h-1 rounded-full bg-[#333333]" />
             </View>
 
             {/* Header */}
             <View className="flex-row items-center justify-between pb-3">
               <View className="gap-0.5">
-                <Text className="text-[11px] font-bold tracking-wider text-[#A78BFA] uppercase">
-                  UP NEXT · SHARED QUEUE
-                </Text>
-                <Text className="text-base font-bold text-white">
-                  {queue.length} {queue.length === 1 ? "song" : "songs"} queued
-                  {queue.length > 1 && onReorderQueue ? " · Drag handle to reorder" : ""}
+                <Text className="text-lg font-bold text-white">Up Next</Text>
+                <Text className="text-xs text-[#8A8A8A]">
+                  {queue.length} {queue.length === 1 ? "song" : "songs"}
+                  {queue.length > 1 && onReorderQueue ? " · Drag to reorder" : ""}
                 </Text>
               </View>
               <Pressable
-                className="w-9 h-9 rounded-full bg-[#1C1C2B] items-center justify-center"
+                className="w-9 h-9 rounded-full bg-[#1F1F1F] items-center justify-center"
                 hitSlop={8}
                 onPress={onClose}
               >
@@ -159,16 +157,16 @@ export function SharedQueueDrawer({
             </View>
 
             {/* Segmented Tab Switcher */}
-            <View className="flex-row bg-[#181826] p-1 rounded-xl border border-[#242436] mb-3.5">
+            <View className="flex-row bg-[#1A1A1A] p-1 rounded-xl border border-[#262626] mb-3.5">
               <Pressable
                 className={`flex-1 py-2 rounded-lg items-center ${
-                  activeTab === "QUEUE" ? "bg-[#7C3AED]" : ""
+                  activeTab === "QUEUE" ? "bg-[#2C2C2C]" : ""
                 }`}
                 onPress={() => onChangeTab("QUEUE")}
               >
                 <Text
                   className={`text-xs font-bold ${
-                    activeTab === "QUEUE" ? "text-white" : "text-[#9E9EB8]"
+                    activeTab === "QUEUE" ? "text-white" : "text-[#A3A3A3]"
                   }`}
                 >
                   Up Next ({queue.length})
@@ -176,18 +174,18 @@ export function SharedQueueDrawer({
               </Pressable>
               <Pressable
                 className={`flex-1 py-2 rounded-lg items-center flex-row justify-center gap-1.5 ${
-                  activeTab === "ADD" ? "bg-[#7C3AED]" : ""
+                  activeTab === "ADD" ? "bg-[#2C2C2C]" : ""
                 }`}
                 onPress={() => onChangeTab("ADD")}
               >
                 <Ionicons
                   name="add-circle-outline"
                   size={14}
-                  color={activeTab === "ADD" ? "#FFFFFF" : "#9E9EB8"}
+                  color={activeTab === "ADD" ? "#FFFFFF" : "#A3A3A3"}
                 />
                 <Text
                   className={`text-xs font-bold ${
-                    activeTab === "ADD" ? "text-white" : "text-[#9E9EB8]"
+                    activeTab === "ADD" ? "text-white" : "text-[#A3A3A3]"
                   }`}
                 >
                   Add Song
@@ -209,20 +207,20 @@ export function SharedQueueDrawer({
                 showsVerticalScrollIndicator={false}
               >
                 {queue.length === 0 ? (
-                  <View className="py-8 px-4 items-center gap-2.5 bg-[#161624] rounded-2xl border border-[#232336]">
-                    <View className="w-11 h-11 rounded-full bg-[#241B42] items-center justify-center">
-                      <Ionicons name="musical-notes-outline" size={22} color="#A78BFA" />
+                  <View className="py-8 px-4 items-center gap-2.5 bg-[#1A1A1A] rounded-2xl border border-[#262626]">
+                    <View className="w-11 h-11 rounded-full bg-[#1F1F1F] items-center justify-center">
+                      <Ionicons name="musical-notes-outline" size={22} color="#737373" />
                     </View>
-                    <Text className="text-sm font-bold text-white">Shared queue is empty</Text>
-                    <Text className="text-xs text-[#8E8EA8] text-center">
-                      Add songs so everyone in this Music room hears them next in sync.
+                    <Text className="text-sm font-bold text-white">Nothing queued yet</Text>
+                    <Text className="text-xs text-[#8A8A8A] text-center">
+                      Songs you add play next for everyone in the room.
                     </Text>
                     <Pressable
-                      className="mt-1 min-h-[40px] px-4 rounded-xl bg-[#7C3AED] flex-row items-center gap-1.5"
+                      className="mt-1 min-h-[40px] px-4 rounded-xl bg-[#FF6B4A] flex-row items-center gap-1.5 active:opacity-90"
                       onPress={() => onChangeTab("ADD")}
                     >
-                      <Ionicons name="add" size={16} color="#FFFFFF" />
-                      <Text className="text-xs font-bold text-white">Add to Queue</Text>
+                      <Ionicons name="add" size={16} color="#0A0A0A" />
+                      <Text className="text-xs font-bold text-[#0A0A0A]">Add a Song</Text>
                     </Pressable>
                   </View>
                 ) : (
@@ -238,11 +236,11 @@ export function SharedQueueDrawer({
                     />
 
                     <Pressable
-                      className="mt-3 min-h-[44px] rounded-xl bg-[#221D3A] border border-[#322959] flex-row items-center justify-center gap-1.5"
+                      className="mt-3 min-h-[44px] rounded-xl bg-[#1A1A1A] border border-[#2C2C2C] flex-row items-center justify-center gap-1.5"
                       onPress={() => onChangeTab("ADD")}
                     >
-                      <Ionicons name="add-circle" size={16} color="#C4B5FD" />
-                      <Text className="text-xs font-bold text-[#DDD6FE]">Add Another Song</Text>
+                      <Ionicons name="add-circle" size={16} color="#FF6B4A" />
+                      <Text className="text-xs font-bold text-[#E5E5E5]">Add Another Song</Text>
                     </Pressable>
                   </>
                 )}
@@ -250,21 +248,21 @@ export function SharedQueueDrawer({
             ) : (
               <View className="gap-3">
                 {/* Song Search Bar */}
-                <View className="flex-row items-center bg-[#181826] border border-[#28283D] rounded-xl px-3 h-[44px] gap-2">
-                  <Ionicons name="search" size={16} color="#8E8EA8" />
+                <View className="flex-row items-center bg-[#1A1A1A] border border-[#262626] rounded-xl px-3 h-[44px] gap-2">
+                  <Ionicons name="search" size={16} color="#8A8A8A" />
                   <TextInput
                     className="flex-1 h-full py-0 text-sm text-white"
                     style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
                     textAlignVertical="center"
                     placeholder="Search songs to add to queue..."
-                    placeholderTextColor="#6E6E85"
+                    placeholderTextColor="#737373"
                     returnKeyType="search"
                     value={searchQuery}
                     onChangeText={setSearchQuery}
                   />
                   {searchQuery.length > 0 ? (
                     <Pressable hitSlop={8} onPress={() => setSearchQuery("")}>
-                      <Ionicons name="close-circle" size={16} color="#8E8EA8" />
+                      <Ionicons name="close-circle" size={16} color="#8A8A8A" />
                     </Pressable>
                   ) : null}
                 </View>
@@ -281,7 +279,7 @@ export function SharedQueueDrawer({
                   ) : results.length === 0 ? (
                     <View className="py-8 items-center gap-1">
                       <Text className="text-sm font-semibold text-white">No songs found</Text>
-                      <Text className="text-xs text-[#8E8EA8] text-center">
+                      <Text className="text-xs text-[#8A8A8A] text-center">
                         Only audio songs can be queued in Music mode.
                       </Text>
                     </View>
@@ -292,9 +290,9 @@ export function SharedQueueDrawer({
                       return (
                         <View
                           key={song.id}
-                          className="flex-row items-center gap-3 p-2.5 rounded-2xl bg-[#171726] border border-[#242438]"
+                          className="flex-row items-center gap-3 p-2.5 rounded-2xl bg-[#1A1A1A] border border-[#262626]"
                         >
-                          <View className="w-11 h-11 rounded-xl bg-[#241B42] overflow-hidden items-center justify-center">
+                          <View className="w-11 h-11 rounded-xl bg-[#1F1F1F] overflow-hidden items-center justify-center">
                             {song.thumbnailUrl ? (
                               <Image
                                 source={{ uri: song.thumbnailUrl }}
@@ -302,21 +300,21 @@ export function SharedQueueDrawer({
                                 resizeMode="cover"
                               />
                             ) : (
-                              <Ionicons name="musical-notes" size={18} color="#A78BFA" />
+                              <Ionicons name="musical-notes" size={18} color="#737373" />
                             )}
                           </View>
                           <View className="flex-1 gap-0.5">
                             <Text className="text-sm font-semibold text-white" numberOfLines={1}>
                               {song.title}
                             </Text>
-                            <Text className="text-[11px] text-[#8E8EA8]">
+                            <Text className="text-[11px] text-[#8A8A8A]">
                               Song
                               {song.durationMs > 0 ? ` · ${formatDuration(song.durationMs)}` : ""}
                             </Text>
                           </View>
                           <Pressable
                             className={`min-h-[38px] px-3 rounded-xl flex-row items-center justify-center gap-1 ${
-                              justAdded ? "bg-[#15803D]" : "bg-[#7C3AED]"
+                              justAdded ? "bg-[#15803D]" : "bg-[#2C2C2C]"
                             }`}
                             disabled={isAdding}
                             onPress={() => {

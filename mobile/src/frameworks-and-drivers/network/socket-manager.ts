@@ -13,11 +13,15 @@ interface SyncPongPayload {
 }
 
 const DEFAULT_ACK_TIMEOUT_MS = 5000;
+/** Grace period before a transient drop/connect_error is surfaced as CONNECTION_LOST. */
+const CONNECTION_LOST_GRACE_MS = 3000;
 
 export class SocketManager {
   private socket: Socket | null = null;
   private lastGuestId: string | null = null;
   private connectionState: RealtimeConnectionState = "SYNCING";
+  private hadDrop = false;
+  private lostTimer: ReturnType<typeof setTimeout> | null = null;
   private readonly connectionListeners = new Set<(state: RealtimeConnectionState) => void>();
   private readonly eventListeners = new Map<string, Set<(payload: unknown) => void>>();
 
@@ -32,7 +36,7 @@ export class SocketManager {
     this.lastGuestId = guestId;
     if (this.socket) {
       if (!this.socket.connected) {
-        this.setConnectionState("SYNCING");
+        this.requestState("SYNCING");
         this.socket.connect();
       }
       return this.socket;
@@ -48,23 +52,23 @@ export class SocketManager {
     });
 
     socket.on("connect", () => {
-      this.setConnectionState("CONNECTED");
+      this.requestState("CONNECTED");
     });
 
     socket.on("disconnect", () => {
-      this.setConnectionState("CONNECTION_LOST");
+      this.requestState("CONNECTION_LOST");
     });
 
     socket.on("connect_error", () => {
-      this.setConnectionState("CONNECTION_LOST");
+      this.requestState("CONNECTION_LOST");
     });
 
     socket.io.on("reconnect_attempt", () => {
-      this.setConnectionState("SYNCING");
+      this.requestState("SYNCING");
     });
 
     socket.io.on("reconnect", () => {
-      this.setConnectionState("CONNECTED");
+      this.requestState("CONNECTED");
     });
 
     for (const [event, listeners] of this.eventListeners.entries()) {
@@ -88,7 +92,7 @@ export class SocketManager {
     return new Promise<Socket>((resolve, reject) => {
       const timer = setTimeout(() => {
         cleanup();
-        this.setConnectionState("CONNECTION_LOST");
+        this.requestState("CONNECTION_LOST");
         reject(new Error("WebSocket connection timed out."));
       }, timeoutMs);
 
@@ -99,7 +103,7 @@ export class SocketManager {
 
       const onError = (err: Error) => {
         cleanup();
-        this.setConnectionState("CONNECTION_LOST");
+        this.requestState("CONNECTION_LOST");
         reject(err);
       };
 
@@ -120,6 +124,7 @@ export class SocketManager {
       this.socket.disconnect();
       this.socket = null;
     }
+    this.cancelPendingLost();
     this.setConnectionState("CONNECTION_LOST");
   }
 
@@ -219,6 +224,49 @@ export class SocketManager {
     return () => {
       this.connectionListeners.delete(listener);
     };
+  }
+
+  /**
+   * Debounced state transitions: CONNECTED applies immediately; CONNECTION_LOST only after a grace
+   * period (so a quick reconnect never flashes the offline banner); SYNCING never overrides an
+   * already-surfaced CONNECTION_LOST (reconnect retries are silent until they succeed).
+   */
+  private requestState(next: RealtimeConnectionState): void {
+    if (next === "CONNECTED") {
+      this.cancelPendingLost();
+      if (this.hadDrop && this.connectionState === "CONNECTED") {
+        // Quick reconnect inside the grace window: the new socket has no room membership, so emit a
+        // synchronous LOST->CONNECTED pair to make listeners re-join/resync (no visible flicker).
+        this.setConnectionState("CONNECTION_LOST");
+      }
+      this.hadDrop = false;
+      this.setConnectionState("CONNECTED");
+      return;
+    }
+    this.hadDrop = true;
+    if (next === "CONNECTION_LOST") {
+      if (this.connectionState === "CONNECTION_LOST" || this.lostTimer) {
+        return;
+      }
+      this.lostTimer = setTimeout(() => {
+        this.lostTimer = null;
+        if (!this.socket?.connected) {
+          this.setConnectionState("CONNECTION_LOST");
+        }
+      }, CONNECTION_LOST_GRACE_MS);
+      return;
+    }
+    if (this.connectionState === "CONNECTION_LOST") {
+      return;
+    }
+    this.setConnectionState(next);
+  }
+
+  private cancelPendingLost(): void {
+    if (this.lostTimer) {
+      clearTimeout(this.lostTimer);
+      this.lostTimer = null;
+    }
   }
 
   private setConnectionState(next: RealtimeConnectionState): void {

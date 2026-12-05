@@ -63,7 +63,7 @@ function DraggableQueueRow({
         ],
         zIndex: 100,
         elevation: 10,
-        borderColor: "#8B5CF6",
+        borderColor: "#FF6B4A",
       };
     }
 
@@ -83,7 +83,7 @@ function DraggableQueueRow({
       ],
       zIndex: 0,
       elevation: 0,
-      borderColor: "#242438",
+      borderColor: "#262626",
     };
   });
 
@@ -97,17 +97,17 @@ function DraggableQueueRow({
         },
         animatedRowStyle,
       ]}
-      className="flex-row items-center gap-3 px-3 rounded-2xl bg-[#171726] border"
+      className="flex-row items-center gap-3 px-3 rounded-2xl bg-[#1A1A1A] border"
     >
-      <View className="w-7 h-7 rounded-lg bg-[#231C3E] items-center justify-center">
-        <Text className="text-xs font-bold text-[#C4B5FD]">{index + 1}</Text>
+      <View className="w-7 h-7 rounded-lg bg-[#262626] items-center justify-center">
+        <Text className="text-xs font-bold text-[#E5E5E5]">{index + 1}</Text>
       </View>
 
       <View className="flex-1 gap-0.5">
         <Text className="text-sm font-semibold text-white" numberOfLines={1}>
           {item.title}
         </Text>
-        <Text className="text-[11px] text-[#8E8EA8]" numberOfLines={1}>
+        <Text className="text-[11px] text-[#8A8A8A]" numberOfLines={1}>
           Added by {requesterLabel}
         </Text>
       </View>
@@ -119,13 +119,13 @@ function DraggableQueueRow({
             accessible
             accessibilityRole="adjustable"
             accessibilityLabel={`Reorder ${item.title}`}
-            className="min-w-[44px] min-h-[44px] items-center justify-center rounded-xl bg-[#1E1B30]"
+            className="min-w-[44px] min-h-[44px] items-center justify-center rounded-xl bg-[#1F1F1F]"
           >
-            <Ionicons name="reorder-three" size={22} color="#A78BFA" />
+            <Ionicons name="reorder-three" size={22} color="#A3A3A3" />
           </View>
         </GestureDetector>
       ) : (
-        <Ionicons name="musical-note" size={16} color="#7C3AED" />
+        <Ionicons name="musical-note" size={16} color="#525252" />
       )}
     </Animated.View>
   );

@@ -45,13 +45,71 @@ function getSenderDisplayName(msg: ChatMessage, currentUserId: string): string {
   return msg.senderId;
 }
 
+/** Consecutive non-system messages from the same sender within 5 minutes form one visual group. */
+function isSameGroup(a: ChatMessage | null, b: ChatMessage | null): boolean {
+  if (!a || !b || a.msgType === "SYSTEM" || b.msgType === "SYSTEM") {
+    return false;
+  }
+  if (a.senderId !== b.senderId) {
+    return false;
+  }
+  const gap = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  return !Number.isNaN(gap) && gap >= 0 && gap <= 5 * 60 * 1000;
+}
+
+/**
+ * Two grouped messages only look "stacked" when both are text bubbles and nothing renders
+ * between them (reactions are bare emoji; own pending/failed messages show a status line).
+ */
+function bubblesTouch(
+  upper: ChatMessage | null,
+  lower: ChatMessage | null,
+  isOwn: boolean,
+): boolean {
+  if (!upper || !lower || upper.msgType !== "TEXT" || lower.msgType !== "TEXT") {
+    return false;
+  }
+  return !(isOwn && (upper.syncStatus === "PENDING" || upper.syncStatus === "FAILED"));
+}
+
 interface ChatRowProps {
   msg: ChatMessage;
   isOwn: boolean;
   senderLabel: string;
   isOffline: boolean;
   compact: boolean;
+  isFirstInGroup: boolean;
+  isLastInGroup: boolean;
+  /** A text bubble from the same sender sits directly above / below this one. */
+  joinsAbove: boolean;
+  joinsBelow: boolean;
   onRetryMessage?: (clientMessageId: string) => void;
+}
+
+const BUBBLE_RADIUS = 18;
+const JOINED_RADIUS = 4;
+
+/**
+ * Messenger-style stacking: the outer side stays fully round, while corners on the
+ * sender's side flatten where a bubble touches its neighbour in the same group.
+ * single → all round; first → bottom flat; middle → top + bottom flat; last → top flat.
+ */
+function getBubbleRadii(isOwn: boolean, joinsAbove: boolean, joinsBelow: boolean) {
+  const top = joinsAbove ? JOINED_RADIUS : BUBBLE_RADIUS;
+  const bottom = joinsBelow ? JOINED_RADIUS : BUBBLE_RADIUS;
+  return isOwn
+    ? {
+        borderTopLeftRadius: BUBBLE_RADIUS,
+        borderBottomLeftRadius: BUBBLE_RADIUS,
+        borderTopRightRadius: top,
+        borderBottomRightRadius: bottom,
+      }
+    : {
+        borderTopRightRadius: BUBBLE_RADIUS,
+        borderBottomRightRadius: BUBBLE_RADIUS,
+        borderTopLeftRadius: top,
+        borderBottomLeftRadius: bottom,
+      };
 }
 
 const ChatMessageRow = React.memo(function ChatMessageRow({
@@ -60,6 +118,10 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   senderLabel,
   isOffline,
   compact,
+  isFirstInGroup,
+  isLastInGroup,
+  joinsAbove,
+  joinsBelow,
   onRetryMessage,
 }: ChatRowProps): React.JSX.Element {
   const timeLabel = formatMessageTime(msg.createdAt);
@@ -91,73 +153,71 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   if (msg.msgType === "SYSTEM") {
     return (
       <View className="items-center my-1">
-        <View className="px-3 py-1 rounded-full bg-[#161624] border border-[#242436]">
-          <Text className="text-[11px] text-[#9E9EB8] text-center">{msg.content}</Text>
+        <View className="px-3 py-1 rounded-full bg-[#161616] border border-[#262626]">
+          <Text className="text-[11px] text-[#A3A3A3] text-center">{msg.content}</Text>
         </View>
       </View>
     );
   }
 
-  if (msg.msgType === "REACTION") {
-    return (
-      <View className={`${isOwn ? "items-end" : "items-start"} mb-2`}>
-        <View
-          className={`px-3 py-1.5 rounded-full bg-[#1B1830] border border-[#2E2754] flex-row items-center gap-1.5 ${
-            isPending ? "opacity-70" : ""
-          }`}
-        >
-          <Text className="text-xs text-[#C4B5FD] font-semibold">{senderLabel}</Text>
-          <Text className="text-base">{msg.content}</Text>
-        </View>
-        {isOwn ? statusLine : null}
-      </View>
-    );
-  }
+  const isReaction = msg.msgType === "REACTION";
+  const showHeader = isFirstInGroup;
+  const showAvatar = !isOwn && !compact && isLastInGroup;
+  const bottomSpacing = isLastInGroup ? (compact ? "mb-2" : "mb-3") : "mb-0.5";
+
+  // Reactions render as a bare emoji (no bubble), like Messenger.
+  const body = isReaction ? (
+    <Text className={`text-4xl leading-[44px] ${isPending ? "opacity-70" : ""}`}>
+      {msg.content}
+    </Text>
+  ) : (
+    <View
+      className={`${isOwn ? "max-w-[80%]" : "max-w-[85%]"} ${
+        compact ? "px-3.5 py-2" : "px-4 py-2.5"
+      } ${
+        isOwn
+          ? isFailed
+            ? "bg-[#5B2334] border border-[#EF4444]/60"
+            : "bg-[#E05336]"
+          : "bg-[#1C1C1C]"
+      } ${isPending ? "opacity-75" : ""}`}
+      style={getBubbleRadii(isOwn, joinsAbove, joinsBelow)}
+    >
+      <Text className="text-sm text-white leading-5">{msg.content}</Text>
+    </View>
+  );
 
   if (isOwn) {
     return (
-      <View className={`items-end gap-1 ${compact ? "mb-2" : "mb-3"}`}>
-        {!compact ? (
-          <Text className="text-[11px] text-[#7B7B94]">You {timeLabel ? ` ${timeLabel}` : ""}</Text>
+      <View className={`items-end gap-1 ${bottomSpacing}`}>
+        {showHeader ? (
+          <Text className="text-[11px] text-[#737373]">You{timeLabel ? ` ${timeLabel}` : ""}</Text>
         ) : null}
-        <View
-          className={`max-w-[80%] ${compact ? "px-3.5 py-2" : "px-4 py-2.5"} rounded-2xl rounded-br-sm ${
-            isFailed ? "bg-[#5B2334] border border-[#EF4444]/60" : "bg-[#7C3AED]"
-          } ${isPending ? "opacity-75" : ""}`}
-        >
-          {compact ? <Text className="text-[11px] text-[#E9D5FF] font-semibold">You</Text> : null}
-          <Text className="text-sm text-white leading-5">{msg.content}</Text>
-        </View>
+        {body}
         {statusLine}
       </View>
     );
   }
 
-  if (compact) {
-    return (
-      <View className="flex-row justify-start mb-2">
-        <View className="max-w-[75%] px-3.5 py-2 rounded-2xl rounded-bl-sm bg-[#1B1B2A]">
-          <Text className="text-[11px] text-[#D4D4E8] font-semibold">{senderLabel}</Text>
-          <Text className="text-sm text-white leading-5">{msg.content}</Text>
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <View className="flex-row items-end gap-2.5 mb-3">
-      <View className="w-7 h-7 rounded-full bg-[#FBBF24] items-center justify-center">
-        <Text className="text-xs font-bold text-[#111827]">
-          {senderLabel.slice(0, 1).toUpperCase()}
-        </Text>
-      </View>
-      <View className="flex-1 items-start gap-1">
-        <Text className="text-[11px] text-[#7B7B94]">
-          {senderLabel} {timeLabel ? ` ${timeLabel}` : ""}
-        </Text>
-        <View className="max-w-[85%] px-4 py-2.5 rounded-2xl rounded-bl-sm bg-[#1B1B2A]">
-          <Text className="text-sm text-white leading-5">{msg.content}</Text>
+    <View className={`flex-row items-end gap-2.5 ${bottomSpacing}`}>
+      {compact ? null : showAvatar ? (
+        <View className="w-7 h-7 rounded-full bg-[#FBBF24] items-center justify-center">
+          <Text className="text-xs font-bold text-[#111827]">
+            {senderLabel.slice(0, 1).toUpperCase()}
+          </Text>
         </View>
+      ) : (
+        <View className="w-7 h-7" />
+      )}
+      <View className="flex-1 items-start gap-1">
+        {showHeader ? (
+          <Text className="text-[11px] text-[#737373]">
+            {senderLabel}
+            {timeLabel ? ` ${timeLabel}` : ""}
+          </Text>
+        ) : null}
+        {body}
       </View>
     </View>
   );
@@ -226,8 +286,14 @@ export const RoomChatList = React.memo(function RoomChatList({
   const keyExtractor = useCallback((item: ChatMessage) => item.clientMessageId, []);
 
   const renderItem = useCallback(
-    ({ item }: { item: ChatMessage }) => {
+    ({ item, index }: { item: ChatMessage; index: number }) => {
       const isOwn = item.senderId === currentUserId || item.senderId === "You";
+      const prev = index > 0 ? messages[index - 1] : null;
+      const next = index < messages.length - 1 ? messages[index + 1] : null;
+      const isFirstInGroup = !isSameGroup(prev, item);
+      const isLastInGroup = !isSameGroup(item, next);
+      const joinsAbove = !isFirstInGroup && bubblesTouch(prev, item, isOwn);
+      const joinsBelow = !isLastInGroup && bubblesTouch(item, next, isOwn);
       const senderLabel = getSenderDisplayName(item, currentUserId);
       return (
         <ChatMessageRow
@@ -236,11 +302,15 @@ export const RoomChatList = React.memo(function RoomChatList({
           senderLabel={senderLabel}
           isOffline={isOffline}
           compact={compact}
+          isFirstInGroup={isFirstInGroup}
+          isLastInGroup={isLastInGroup}
+          joinsAbove={joinsAbove}
+          joinsBelow={joinsBelow}
           onRetryMessage={onRetryMessage}
         />
       );
     },
-    [compact, currentUserId, isOffline, onRetryMessage],
+    [compact, currentUserId, isOffline, messages, onRetryMessage],
   );
 
   return (
@@ -264,7 +334,7 @@ export const RoomChatList = React.memo(function RoomChatList({
         ListEmptyComponent={
           <View className={compact ? "py-4 items-center gap-1" : "py-6 items-center gap-1"}>
             <Text className="text-sm font-semibold text-white">Say hi to the room</Text>
-            <Text className="text-xs text-[#7B7B94] text-center">{emptySubtitle}</Text>
+            <Text className="text-xs text-[#737373] text-center">{emptySubtitle}</Text>
           </View>
         }
       />
@@ -272,7 +342,7 @@ export const RoomChatList = React.memo(function RoomChatList({
       {hasUnreadBelow ? (
         <Pressable
           testID="chat-jump-to-bottom"
-          className="self-center absolute bottom-2 px-3.5 py-1.5 rounded-full bg-[#7C3AED] border border-[#A78BFA]/40 flex-row items-center gap-1.5"
+          className="self-center absolute bottom-2 px-3.5 py-1.5 rounded-full bg-[#FF6B4A] border border-white/15 flex-row items-center gap-1.5"
           onPress={() => scrollToBottom(true)}
         >
           <Ionicons name="arrow-down" size={13} color="#FFFFFF" />

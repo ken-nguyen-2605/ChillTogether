@@ -1,11 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { View } from "react-native";
-import type { WebViewProps } from "react-native-webview";
+import { AppState, View } from "react-native";
 import YoutubeIframe, {
   PLAYER_STATES,
   type InitialPlayerParams,
   type YoutubeIframeRef,
-} from "react-native-youtube-iframe";
+} from "./YoutubeIframe";
 import { computeExpectedPlaybackPositionMs } from "./media-url-utils";
 
 /**
@@ -36,24 +35,16 @@ const LOCAL_ECHO_TOLERANCE_MS = 800;
 const LOCAL_SEEK_THRESHOLD_MS = 1200;
 const PAUSE_DEBOUNCE_MS = 600;
 const STARTUP_SEEK_GRACE_MS = 2500;
+const FOREGROUND_RESUME_SUPPRESS_MS = 6000;
 const YOUTUBE_DRIFT_THRESHOLD_MS = 600;
 const DEFAULT_SEEK_LEAD_MS = 450;
 const MAX_CONSECUTIVE_DRIFT_SEEKS = 1;
 const MAX_SEEK_LEAD_MS = 1200;
-const YOUTUBE_CONTENT_SCALE = 0.9;
 
 const YOUTUBE_INITIAL_PLAYER_PARAMS: InitialPlayerParams = {
   controls: true,
   rel: false,
   iv_load_policy: 3,
-  preventFullScreen: true,
-};
-
-const YOUTUBE_WEBVIEW_PROPS: WebViewProps = {
-  allowsInlineMediaPlayback: true,
-  mediaPlaybackRequiresUserAction: false,
-  scrollEnabled: false,
-  bounces: false,
 };
 
 interface SampleSnapshot {
@@ -163,6 +154,34 @@ function YoutubeSyncPlayerComponent({
     }
   }, []);
 
+  // While the app is backgrounded the OS freezes the WebView player; when it wakes it reports its
+  // stale position/state. That must never be mistaken for a user scrub/pause (it would drag the
+  // whole room back), so suppress local-action detection until the server resync lands.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (next) => {
+      const nowMs = Date.now();
+      if (next !== "active") {
+        remoteSuppressUntilRef.current = Number.MAX_SAFE_INTEGER;
+      } else {
+        remoteSuppressUntilRef.current = nowMs + FOREGROUND_RESUME_SUPPRESS_MS;
+        if (
+          playerStateRef.current === PLAYER_STATES.PLAYING ||
+          playerStateRef.current === PLAYER_STATES.BUFFERING
+        ) {
+          playerStateRef.current = PLAYER_STATES.PAUSED;
+        }
+        lastSampleRef.current = null;
+        lastLocalActionRef.current = null;
+        pendingDriftSeekRef.current = null;
+        if (pendingPauseTimerRef.current) {
+          clearTimeout(pendingPauseTimerRef.current);
+          pendingPauseTimerRef.current = null;
+        }
+      }
+    });
+    return () => sub.remove();
+  }, []);
+
   // Reset per-video tracking whenever the active YouTube video changes or unmounts.
   useEffect(() => {
     playerStateRef.current = PLAYER_STATES.UNSTARTED;
@@ -259,6 +278,9 @@ function YoutubeSyncPlayerComponent({
       const driftMs = actualMs === null ? null : expectedMs - actualMs;
 
       if (!isPlaying && actualMs !== null && !exceedsYoutubeDrift(expectedMs, actualMs)) {
+        if (playerStateRef.current === PLAYER_STATES.PLAYING) {
+          player.pause();
+        }
         lastSampleRef.current = {
           timeMs: actualMs,
           sampledAtMs: appliedAtMs,
@@ -300,7 +322,18 @@ function YoutubeSyncPlayerComponent({
           decision: "seek_applied",
         });
         player.seekTo(targetMs / 1000, true);
+        if (isPlaying) {
+          player.play();
+        } else {
+          player.pause();
+        }
         return;
+      }
+
+      if (isPlaying) {
+        player.play();
+      } else if (playerStateRef.current === PLAYER_STATES.PLAYING) {
+        player.pause();
       }
 
       logSync("remote_sync", {
@@ -694,9 +727,7 @@ function YoutubeSyncPlayerComponent({
         onReady={handleReady}
         onChangeState={handleChangeState}
         onError={handleError}
-        contentScale={YOUTUBE_CONTENT_SCALE}
         initialPlayerParams={YOUTUBE_INITIAL_PLAYER_PARAMS}
-        webViewProps={YOUTUBE_WEBVIEW_PROPS}
       />
     </View>
   );

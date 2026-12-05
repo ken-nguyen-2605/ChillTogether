@@ -1,0 +1,114 @@
+import React, { useState } from "react";
+import { Pressable, Text, TextInput, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { MAX_CHAT_MESSAGE_LENGTH } from "@enterprise/entities";
+
+/**
+ * Layer 4 (Frameworks & Drivers): Room chat composer.
+ *
+ * - Empty draft → the send button is a one-tap default reaction (🔥), like Messenger's 👍.
+ * - Smiley button toggles a reaction tray right above the input, close to the thumb/keyboard.
+ */
+
+export const DEFAULT_REACTION = "🔥";
+export const QUICK_REACTIONS = ["🔥", "😂", "😮", "🧡", "👏", "🎉"] as const;
+
+export interface ChatComposerProps {
+  inputRef?: React.Ref<React.ComponentRef<typeof TextInput>>;
+  testID?: string;
+  placeholder: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  onSend: () => void;
+  onSendReaction: (emoji: string) => void;
+}
+
+export function ChatComposer({
+  inputRef,
+  testID,
+  placeholder,
+  value,
+  onChangeText,
+  onSend,
+  onSendReaction,
+}: ChatComposerProps): React.JSX.Element {
+  const [isTrayOpen, setIsTrayOpen] = useState(false);
+  const hasText = value.trim().length > 0;
+
+  return (
+    <View className="gap-2">
+      {isTrayOpen ? (
+        <View
+          testID="reaction-tray"
+          className="flex-row items-center justify-between px-1.5 py-1 rounded-full bg-[#161616] border border-[#242424]"
+        >
+          {QUICK_REACTIONS.map((emoji) => (
+            <Pressable
+              key={emoji}
+              accessibilityRole="button"
+              accessibilityLabel={`Send ${emoji} reaction`}
+              className="w-11 h-11 rounded-full items-center justify-center active:bg-[#262626]"
+              onPress={() => onSendReaction(emoji)}
+            >
+              <Text className="text-[26px]">{emoji}</Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      <View className="flex-row items-center bg-[#161616] border border-[#242424] rounded-full pl-1.5 pr-1.5 py-1.5 gap-1">
+        <Pressable
+          testID="toggle-reaction-tray"
+          accessibilityRole="button"
+          accessibilityLabel={isTrayOpen ? "Hide reactions" : "Show reactions"}
+          accessibilityState={{ expanded: isTrayOpen }}
+          className={`w-9 h-9 rounded-full items-center justify-center ${
+            isTrayOpen ? "bg-[#262626]" : "active:bg-[#262626]"
+          }`}
+          onPress={() => setIsTrayOpen((open) => !open)}
+        >
+          <Ionicons
+            name={isTrayOpen ? "happy" : "happy-outline"}
+            size={22}
+            color={isTrayOpen ? "#FF6B4A" : "#8A8A8A"}
+          />
+        </Pressable>
+        <TextInput
+          ref={inputRef}
+          testID={testID}
+          className="flex-1 h-[38px] py-0 text-white text-sm"
+          style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
+          textAlignVertical="center"
+          placeholder={placeholder}
+          placeholderTextColor="#737373"
+          maxLength={MAX_CHAT_MESSAGE_LENGTH}
+          returnKeyType="send"
+          value={value}
+          onChangeText={onChangeText}
+          onSubmitEditing={onSend}
+        />
+        {hasText ? (
+          <Pressable
+            testID="send-message-button"
+            accessibilityRole="button"
+            accessibilityLabel="Send message"
+            className="w-9 h-9 rounded-full items-center justify-center bg-[#FF6B4A] active:opacity-90"
+            onPress={onSend}
+          >
+            <Ionicons name="paper-plane" size={16} color="#0A0A0A" />
+          </Pressable>
+        ) : (
+          <Pressable
+            testID="send-default-reaction"
+            accessibilityRole="button"
+            accessibilityLabel={`Send ${DEFAULT_REACTION}`}
+            className="w-9 h-9 rounded-full items-center justify-center active:bg-[#262626]"
+            onPress={() => onSendReaction(DEFAULT_REACTION)}
+          >
+            <Text className="text-[22px]">{DEFAULT_REACTION}</Text>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}

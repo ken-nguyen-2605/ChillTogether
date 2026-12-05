@@ -1,7 +1,7 @@
 import "./global.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from "react-native";
-import * as SecureStore from "expo-secure-store";
+import { ActivityIndicator, AppState, StatusBar, StyleSheet, Text, View } from "react-native";
+import { keyValueStorage } from "./src/frameworks-and-drivers/repositories/local/key-value-storage";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -78,10 +78,10 @@ const APP_THEME = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: "#0B0B12",
-    card: "#101018",
-    border: "#202030",
-    primary: "#8B5CF6",
+    background: "#0A0A0A",
+    card: "#121212",
+    border: "#222222",
+    primary: "#FF6B4A",
   },
 };
 
@@ -91,9 +91,9 @@ export default function App(): React.JSX.Element {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [recentMedia, setRecentMedia] = useState<MediaItem[]>([]);
   const [isInitializing, setIsInitializing] = useState(true);
-  const preferencesRepo = useMemo(() => new DevicePreferencesRepository(SecureStore), []);
-  const displayNameStore = useMemo(() => new DisplayNameStore(SecureStore), []);
-  const recentMediaStore = useMemo(() => new RecentMediaStore(SecureStore), []);
+  const preferencesRepo = useMemo(() => new DevicePreferencesRepository(keyValueStorage), []);
+  const displayNameStore = useMemo(() => new DisplayNameStore(keyValueStorage), []);
+  const recentMediaStore = useMemo(() => new RecentMediaStore(keyValueStorage), []);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
@@ -103,6 +103,8 @@ export default function App(): React.JSX.Element {
   const clockOffsetMsRef = useRef(0);
   const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
   const previousConnectionStatusRef = useRef<RoomConnectionStatus>("CONNECTED");
+  const [isInitialSyncPending, setIsInitialSyncPending] = useState(false);
+  const resyncInFlightRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     clockOffsetMsRef.current = clockOffsetMs;
@@ -252,15 +254,25 @@ export default function App(): React.JSX.Element {
           } catch {}
         }
         setConnectionStatus("CONNECTION_LOST");
+      } finally {
+        setIsInitialSyncPending(false);
       }
     },
     [controller, reconcileRoomChat],
   );
 
+  // Coalesce overlapping resync requests so reconnect events can't stack up and re-trigger each other.
   const performRoomResync = useCallback(
-    async (groupId: string, inviteCode?: string) => {
+    (groupId: string, inviteCode?: string): Promise<void> => {
+      if (resyncInFlightRef.current) {
+        return resyncInFlightRef.current;
+      }
       setConnectionStatus("SYNCING");
-      await syncRoomFromServer(groupId, inviteCode);
+      const run = syncRoomFromServer(groupId, inviteCode).finally(() => {
+        resyncInFlightRef.current = null;
+      });
+      resyncInFlightRef.current = run;
+      return run;
     },
     [syncRoomFromServer],
   );
@@ -333,10 +345,15 @@ export default function App(): React.JSX.Element {
           if (nextState !== "SYNCING") {
             previousConnectionStatusRef.current = nextState;
           }
-          setConnectionStatus(nextState);
           if (nextState === "CONNECTED" && prevState === "CONNECTION_LOST") {
+            // Resync owns the status (SYNCING -> CONNECTED) so we don't flash "Synced" before it finishes.
             void performRoomResync(activeGroupId, activeInviteCode);
+            return;
           }
+          if (resyncInFlightRef.current && nextState === "CONNECTED") {
+            return;
+          }
+          setConnectionStatus(nextState);
         },
         onParticipantCount: (count) => {
           setActiveSession((prev) =>
@@ -403,12 +420,46 @@ export default function App(): React.JSX.Element {
     };
   }, [activeGroupId, activeMode, controller]);
 
+  // Silent background retry while offline: no user action needed, the UI only shows "Reconnecting".
+  useEffect(() => {
+    if (!activeGroupId || connectionStatus !== "CONNECTION_LOST") {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!resyncInFlightRef.current) {
+        void syncRoomFromServer(activeGroupId, activeInviteCode);
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [activeGroupId, activeInviteCode, connectionStatus, syncRoomFromServer]);
+
+  // Returning from background: the socket may have been suspended/dropped and our cached room
+  // state is stale, so re-join and pull the authoritative state instead of trusting local state.
+  useEffect(() => {
+    if (!activeGroupId) {
+      return;
+    }
+    let wasBackgrounded = AppState.currentState !== "active";
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next !== "active") {
+        wasBackgrounded = true;
+        return;
+      }
+      if (wasBackgrounded) {
+        wasBackgrounded = false;
+        void performRoomResync(activeGroupId, activeInviteCode);
+      }
+    });
+    return () => sub.remove();
+  }, [activeGroupId, activeInviteCode, performRoomResync]);
+
   function handleEnteredRoom(session: RoomSession, initialClockOffsetMs = 0): void {
     setRoomMessages([]);
     setRoomQueue([]);
     setClockOffsetMs(initialClockOffsetMs);
     clockOffsetMsRef.current = initialClockOffsetMs;
     setConnectionStatus("SYNCING");
+    setIsInitialSyncPending(true);
     previousConnectionStatusRef.current = "SYNCING";
     setActiveSession(session);
     if (session.currentMedia) {
@@ -636,20 +687,29 @@ export default function App(): React.JSX.Element {
     };
   }, [activeSession, controller]);
 
-  const handleShareInviteCode = useCallback(
-    async (onCopied?: () => void): Promise<void> => {
-      if (!activeSession) {
-        return;
-      }
-      const roomTitle = activeSession.mode === "YOUTUBE" ? "Watch Party" : "Music Room";
-      try {
-        await controller.shareCode(activeSession.inviteCode, roomTitle, onCopied);
-      } catch {
-        return;
-      }
-    },
-    [activeSession, controller],
-  );
+  const handleCopyInviteCode = useCallback(async (): Promise<boolean> => {
+    if (!activeSession) {
+      return false;
+    }
+    try {
+      const { copiedToClipboard } = await controller.copyCode(activeSession.inviteCode);
+      return copiedToClipboard;
+    } catch {
+      return false;
+    }
+  }, [activeSession, controller]);
+
+  const handleShareInviteCode = useCallback(async (): Promise<void> => {
+    if (!activeSession) {
+      return;
+    }
+    const roomTitle = activeSession.mode === "YOUTUBE" ? "Watch Party" : "Music Room";
+    try {
+      await controller.shareCode(activeSession.inviteCode, roomTitle);
+    } catch {
+      return;
+    }
+  }, [activeSession, controller]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -658,8 +718,8 @@ export default function App(): React.JSX.Element {
           <StatusBar barStyle="light-content" />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
-              <ActivityIndicator color="#A78BFA" size="large" />
-              <Text className="text-sm text-[#9C9CB5]">Opening ChillTogether...</Text>
+              <ActivityIndicator color="#FF6B4A" size="large" />
+              <Text className="text-sm text-[#A3A3A3]">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (
             <WelcomeNameScreen
@@ -672,7 +732,11 @@ export default function App(): React.JSX.Element {
             />
           ) : activeSession ? (
             <RoomScreen
-              viewModel={presenter.presentRoom(activeSession, connectionStatus)}
+              viewModel={presenter.presentRoom(
+                activeSession,
+                connectionStatus,
+                isInitialSyncPending,
+              )}
               messages={roomMessages}
               queue={roomQueue}
               currentUserId={guestId}
@@ -695,13 +759,11 @@ export default function App(): React.JSX.Element {
                 await controller.switchMode(activeSession.groupId, nextMode);
                 setRoomQueue([]);
               }}
+              onCopyInviteCode={handleCopyInviteCode}
               onShareInviteCode={handleShareInviteCode}
               onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
               onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
               onRetryMessage={handleRetryRoomMessage}
-              onRetrySync={() => {
-                void performRoomResync(activeSession.groupId, activeSession.inviteCode);
-              }}
               onLeaveRoom={() => {
                 syncSubscriptionRef.current?.leaveRoom();
                 syncSubscriptionRef.current = null;
@@ -733,6 +795,6 @@ export default function App(): React.JSX.Element {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#0B0B12",
+    backgroundColor: "#0A0A0A",
   },
 });

@@ -19,9 +19,14 @@ export class ShareInviteCodeInteractor implements ShareInviteCodeUseCase {
     const title = `Join my ${roomLabel} on ChillTogether`;
     const shareMessage = `Join my ${roomLabel} on ChillTogether! Invite code: ${normalized}`;
 
-    const copiedToClipboard = await this.roomRepo.copyInviteCodeToClipboard(normalized);
-    if (copiedToClipboard) {
-      input.onCopied?.();
+    if (input.action === "COPY") {
+      const copiedToClipboard = await this.roomRepo.copyInviteCodeToClipboard(normalized);
+      return {
+        inviteCode: normalized,
+        shareMessage,
+        copiedToClipboard,
+        shareOutcome: "COPIED_ONLY",
+      };
     }
 
     const shareOutcome = await this.roomRepo.shareInviteCode({
@@ -29,12 +34,6 @@ export class ShareInviteCodeInteractor implements ShareInviteCodeUseCase {
       title,
       message: shareMessage,
     });
-
-    return {
-      inviteCode: normalized,
-      shareMessage,
-      copiedToClipboard,
-      shareOutcome,
-    };
+    return { inviteCode: normalized, shareMessage, copiedToClipboard: false, shareOutcome };
   }
 }

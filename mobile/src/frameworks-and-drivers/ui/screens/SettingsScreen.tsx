@@ -97,21 +97,21 @@ export function SettingsScreen({
 
   return (
     <ScrollView
-      className="flex-1 bg-[#0B0B12]"
+      className="flex-1 bg-[#0A0A0A]"
       contentContainerClassName="px-5 pt-3 pb-8 gap-4"
       showsVerticalScrollIndicator={false}
     >
       <View className="gap-1">
         <Text className="text-2xl font-bold text-white">Settings</Text>
-        <Text className="text-sm text-[#8E8EA8]">
+        <Text className="text-sm text-[#A3A3A3]">
           Manage your display name and watch party preferences.
         </Text>
       </View>
 
-      <View className="bg-[#161624] rounded-2xl p-4 gap-3">
+      <View className="bg-[#141414] rounded-2xl p-4 gap-3">
         <View className="flex-row items-center gap-3">
-          <View className="w-12 h-12 rounded-2xl bg-[#261C45] items-center justify-center">
-            <Text className="text-xl font-bold text-[#B7A4F5]">
+          <View className="w-12 h-12 rounded-2xl bg-[#262626] items-center justify-center">
+            <Text className="text-xl font-bold text-white">
               {(displayName.trim() || "G").slice(0, 1).toUpperCase()}
             </Text>
           </View>
@@ -119,18 +119,18 @@ export function SettingsScreen({
             <Text className="text-base font-semibold text-white" numberOfLines={1}>
               {displayName}
             </Text>
-            <Text className="text-xs text-[#9C9CB5]">Shown as your name in room chat</Text>
+            <Text className="text-xs text-[#A3A3A3]">Shown as your name in room chat</Text>
           </View>
         </View>
 
         <View className="flex-row items-center gap-2">
           <TextInput
             testID="settings-display-name-input"
-            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-[#10101A] border border-[#2A2A40] text-white text-sm"
+            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-[#1C1C1C] border border-[#262626] text-white text-sm"
             style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
             textAlignVertical="center"
             placeholder="Enter your display name"
-            placeholderTextColor="#6E6E85"
+            placeholderTextColor="#737373"
             autoCapitalize="words"
             autoCorrect={false}
             maxLength={MAX_DISPLAY_NAME_LENGTH}
@@ -149,16 +149,20 @@ export function SettingsScreen({
             testID="settings-display-name-save"
             disabled={!canSaveName}
             className={`min-h-[44px] px-4 rounded-xl items-center justify-center ${
-              canSaveName ? "bg-[#7C3AED]" : "bg-[#26203D]"
+              canSaveName ? "bg-white" : "bg-[#262626]"
             }`}
             onPress={() => {
               void handleSaveDisplayName();
             }}
           >
             {isSavingName ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <ActivityIndicator size="small" color="#0A0A0A" />
             ) : (
-              <Text className="text-sm font-bold text-white">Save</Text>
+              <Text
+                className={`text-sm font-bold ${canSaveName ? "text-[#0A0A0A]" : "text-[#737373]"}`}
+              >
+                Save
+              </Text>
             )}
           </Pressable>
         </View>
@@ -175,31 +179,59 @@ export function SettingsScreen({
         ) : null}
       </View>
 
-      <View className="bg-[#161624] rounded-2xl p-4 gap-3">
+      <View className="bg-[#141414] rounded-2xl p-4 gap-3">
         <Text className="text-sm font-semibold text-white">Landscape Chat Behavior (YouTube)</Text>
         <Pressable
-          className={`p-3.5 rounded-xl border ${youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "bg-[#261C45] border-[#7C3AED]" : "bg-[#10101A] border-[#252538]"}`}
+          className={`p-3.5 rounded-xl border flex-row items-center gap-3 ${
+            youtubeChatOption === "OPTION_A_HIDE_VIDEO"
+              ? "bg-[#1C1C1C] border-[#FF6B4A]/60"
+              : "bg-[#0F0F0F] border-[#222222]"
+          }`}
           onPress={() => {
             void handleSelectOption("OPTION_A_HIDE_VIDEO");
           }}
         >
-          <Text className="text-sm font-semibold text-white">Stay in landscape overlay</Text>
-          <Text className="text-xs text-[#9C9CB5] mt-0.5">
-            Opens chat horizontally over the screen while typing.
-          </Text>
+          <Ionicons
+            name={
+              youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "checkmark-circle" : "ellipse-outline"
+            }
+            size={20}
+            color={youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "#FF6B4A" : "#525252"}
+          />
+          <View className="flex-1">
+            <Text className="text-sm font-semibold text-white">Stay in landscape overlay</Text>
+            <Text className="text-xs text-[#A3A3A3] mt-0.5">
+              Opens chat horizontally over the screen while typing.
+            </Text>
+          </View>
         </Pressable>
         <Pressable
-          className={`p-3.5 rounded-xl border ${youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT" ? "bg-[#261C45] border-[#7C3AED]" : "bg-[#10101A] border-[#252538]"}`}
+          className={`p-3.5 rounded-xl border flex-row items-center gap-3 ${
+            youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT"
+              ? "bg-[#1C1C1C] border-[#FF6B4A]/60"
+              : "bg-[#0F0F0F] border-[#222222]"
+          }`}
           onPress={() => {
             void handleSelectOption("OPTION_B_AUTO_ROTATE_PORTRAIT");
           }}
         >
-          <Text className="text-sm font-semibold text-white">
-            Auto-rotate to portrait split-view
-          </Text>
-          <Text className="text-xs text-[#9C9CB5] mt-0.5">
-            Keeps the video visible at the top with the keyboard below.
-          </Text>
+          <Ionicons
+            name={
+              youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT"
+                ? "checkmark-circle"
+                : "ellipse-outline"
+            }
+            size={20}
+            color={youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT" ? "#FF6B4A" : "#525252"}
+          />
+          <View className="flex-1">
+            <Text className="text-sm font-semibold text-white">
+              Auto-rotate to portrait split-view
+            </Text>
+            <Text className="text-xs text-[#A3A3A3] mt-0.5">
+              Keeps the video visible at the top with the keyboard below.
+            </Text>
+          </View>
         </Pressable>
       </View>
     </ScrollView>
