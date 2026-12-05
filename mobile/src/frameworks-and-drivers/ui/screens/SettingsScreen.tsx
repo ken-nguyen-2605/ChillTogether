@@ -158,7 +158,9 @@ export function SettingsScreen({
             {isSavingName ? (
               <ActivityIndicator size="small" color="#0A0A0A" />
             ) : (
-              <Text className={`text-sm font-bold ${canSaveName ? "text-[#0A0A0A]" : "text-[#737373]"}`}>
+              <Text
+                className={`text-sm font-bold ${canSaveName ? "text-[#0A0A0A]" : "text-[#737373]"}`}
+              >
                 Save
               </Text>
             )}
@@ -191,9 +193,7 @@ export function SettingsScreen({
         >
           <Ionicons
             name={
-              youtubeChatOption === "OPTION_A_HIDE_VIDEO"
-                ? "checkmark-circle"
-                : "ellipse-outline"
+              youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "checkmark-circle" : "ellipse-outline"
             }
             size={20}
             color={youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "#FF6B4A" : "#525252"}

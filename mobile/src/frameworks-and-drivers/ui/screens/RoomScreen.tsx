@@ -105,7 +105,9 @@ export function RoomScreen({
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const [rootHeight, setRootHeight] = useState(0);
-  const closedRootHeightRef = useRef(0);
+  // Root height measured while the keyboard is closed (reset when orientation changes).
+  const [closedRootHeight, setClosedRootHeight] = useState(0);
+  const [previousIsLandscape, setPreviousIsLandscape] = useState(isLandscape);
   const isKeyboardVisibleRef = useRef(false);
   const [showMenu, setShowMenu] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
@@ -130,6 +132,11 @@ export function RoomScreen({
     setYoutubeErrorState(null);
   }
 
+  if (previousIsLandscape !== isLandscape) {
+    setPreviousIsLandscape(isLandscape);
+    setClosedRootHeight(0);
+  }
+
   const isYoutubeLandscape =
     isLandscape && viewModel.mode === "YOUTUBE" && !viewModel.isLoadingSync;
   const showLandscapeChatOverlay = landscapeChatOverlayOpen && isYoutubeLandscape;
@@ -140,10 +147,6 @@ export function RoomScreen({
       void ScreenOrientation.unlockAsync().catch(() => {});
     }
   }, [viewModel.mode]);
-
-  useEffect(() => {
-    closedRootHeightRef.current = 0;
-  }, [isLandscape]);
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
@@ -253,13 +256,13 @@ export function RoomScreen({
     }
     setRootHeight(nextHeight);
     if (!isKeyboardVisibleRef.current) {
-      closedRootHeightRef.current = nextHeight;
+      setClosedRootHeight(nextHeight);
     }
   }, []);
 
   const osResizedBy =
-    keyboardHeight > 0 && closedRootHeightRef.current > 0 && rootHeight > 0
-      ? Math.max(0, closedRootHeightRef.current - rootHeight)
+    keyboardHeight > 0 && closedRootHeight > 0 && rootHeight > 0
+      ? Math.max(0, closedRootHeight - rootHeight)
       : 0;
   // On Android edge-to-edge, SafeAreaView omits the bottom edge while keyboardDidShow's height
   // excludes the system navigation/gesture bar inset, so add insets.bottom to clear the keyboard.

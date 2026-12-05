@@ -1,5 +1,10 @@
 import React, { forwardRef, useEffect, useImperativeHandle } from "react";
-import { PlayerState, YoutubeView, useYouTubeEvent, useYouTubePlayer } from "react-native-youtube-bridge";
+import {
+  PlayerState,
+  YoutubeView,
+  useYouTubeEvent,
+  useYouTubePlayer,
+} from "react-native-youtube-bridge";
 
 /**
  * Thin adapter over `react-native-youtube-bridge` (works on iOS, Android and web) that
@@ -57,7 +62,16 @@ function mapState(state: PlayerState): PLAYER_STATES {
 }
 
 function YoutubeIframeInner(
-  { width, height, videoId, play, onReady, onChangeState, onError, initialPlayerParams }: YoutubeIframeProps,
+  {
+    width,
+    height,
+    videoId,
+    play,
+    onReady,
+    onChangeState,
+    onError,
+    initialPlayerParams,
+  }: YoutubeIframeProps,
   ref: React.ForwardedRef<YoutubeIframeRef>,
 ): React.JSX.Element {
   const player = useYouTubePlayer(videoId, {
@@ -84,7 +98,9 @@ function YoutubeIframeInner(
   );
 
   useYouTubeEvent(player, "ready", () => onReady?.(), [onReady]);
-  useYouTubeEvent(player, "stateChange", (state) => onChangeState?.(mapState(state)), [onChangeState]);
+  useYouTubeEvent(player, "stateChange", (state) => onChangeState?.(mapState(state)), [
+    onChangeState,
+  ]);
   useYouTubeEvent(player, "error", (err) => onError?.(err.message), [onError]);
 
   useEffect(() => {
