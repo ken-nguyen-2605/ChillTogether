@@ -262,7 +262,7 @@ export function WelcomeNameScreen({
               </Text>
               <TextInput
                 testID="welcome-display-name-input"
-                className="h-[48px] py-0 px-4 rounded-xl bg-[#10101A] border border-[#2A2A40] text-white text-base"
+                className="h-[48px] py-0 px-4 rounded-xl bg-[#10101A] border border-[#2A2A40] text-white text-[15px]"
                 style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
                 textAlignVertical="center"
                 placeholder="e.g. Alex"

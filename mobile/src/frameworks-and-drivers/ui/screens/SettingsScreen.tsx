@@ -126,7 +126,7 @@ export function SettingsScreen({
         <View className="flex-row items-center gap-2">
           <TextInput
             testID="settings-display-name-input"
-            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-[#1C1C1C] border border-[#262626] text-white text-sm"
+            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-[#1C1C1C] border border-[#262626] text-white text-[15px]"
             style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
             textAlignVertical="center"
             placeholder="Enter your display name"

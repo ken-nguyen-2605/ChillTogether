@@ -251,7 +251,7 @@ export function SharedQueueDrawer({
                 <View className="flex-row items-center bg-[#1A1A1A] border border-[#262626] rounded-xl px-3 h-[44px] gap-2">
                   <Ionicons name="search" size={16} color="#8A8A8A" />
                   <TextInput
-                    className="flex-1 h-full py-0 text-sm text-white"
+                    className="flex-1 h-full py-0 text-[15px] text-white"
                     style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
                     textAlignVertical="center"
                     placeholder="Search songs to add to queue..."

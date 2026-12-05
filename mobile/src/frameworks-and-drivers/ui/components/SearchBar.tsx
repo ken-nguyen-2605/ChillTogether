@@ -35,7 +35,7 @@ export function SearchBar({
       <Ionicons name="search" size={18} color="#A3A3A3" />
       <TextInput
         ref={inputRef}
-        className="flex-1 h-full py-0 text-white text-sm"
+        className="flex-1 h-full py-0 text-white text-[15px]"
         style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
         textAlignVertical="center"
         placeholder={placeholder}
