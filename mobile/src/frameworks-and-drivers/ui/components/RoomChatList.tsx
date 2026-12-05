@@ -107,8 +107,8 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   if (msg.msgType === "SYSTEM") {
     return (
       <View className="items-center my-1">
-        <View className="px-3 py-1 rounded-full bg-[#161624] border border-[#242436]">
-          <Text className="text-[11px] text-[#9E9EB8] text-center">{msg.content}</Text>
+        <View className="px-3 py-1 rounded-full bg-[#161616] border border-[#262626]">
+          <Text className="text-[11px] text-[#A3A3A3] text-center">{msg.content}</Text>
         </View>
       </View>
     );
@@ -132,8 +132,8 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
         isOwn
           ? isFailed
             ? "bg-[#5B2334] border border-[#EF4444]/60"
-            : "bg-[#7C3AED]"
-          : "bg-[#1B1B2A]"
+            : "bg-[#E05336]"
+          : "bg-[#1C1C1C]"
       } ${isPending ? "opacity-75" : ""}`}
     >
       <Text className="text-sm text-white leading-5">{msg.content}</Text>
@@ -144,7 +144,7 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
     return (
       <View className={`items-end gap-1 ${bottomSpacing}`}>
         {showHeader ? (
-          <Text className="text-[11px] text-[#7B7B94]">
+          <Text className="text-[11px] text-[#737373]">
             You{timeLabel ? ` ${timeLabel}` : ""}
           </Text>
         ) : null}
@@ -167,7 +167,7 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
       )}
       <View className="flex-1 items-start gap-1">
         {showHeader ? (
-          <Text className="text-[11px] text-[#7B7B94]">
+          <Text className="text-[11px] text-[#737373]">
             {senderLabel}
             {timeLabel ? ` ${timeLabel}` : ""}
           </Text>
@@ -285,7 +285,7 @@ export const RoomChatList = React.memo(function RoomChatList({
         ListEmptyComponent={
           <View className={compact ? "py-4 items-center gap-1" : "py-6 items-center gap-1"}>
             <Text className="text-sm font-semibold text-white">Say hi to the room</Text>
-            <Text className="text-xs text-[#7B7B94] text-center">{emptySubtitle}</Text>
+            <Text className="text-xs text-[#737373] text-center">{emptySubtitle}</Text>
           </View>
         }
       />
@@ -293,7 +293,7 @@ export const RoomChatList = React.memo(function RoomChatList({
       {hasUnreadBelow ? (
         <Pressable
           testID="chat-jump-to-bottom"
-          className="self-center absolute bottom-2 px-3.5 py-1.5 rounded-full bg-[#7C3AED] border border-[#A78BFA]/40 flex-row items-center gap-1.5"
+          className="self-center absolute bottom-2 px-3.5 py-1.5 rounded-full bg-[#FF6B4A] border border-white/15 flex-row items-center gap-1.5"
           onPress={() => scrollToBottom(true)}
         >
           <Ionicons name="arrow-down" size={13} color="#FFFFFF" />

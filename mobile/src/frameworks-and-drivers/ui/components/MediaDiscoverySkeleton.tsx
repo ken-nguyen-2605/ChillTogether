@@ -45,22 +45,13 @@ export function MediaDiscoverySkeleton({
   return (
     <Animated.View testID="media-discovery-skeleton" style={{ opacity: pulse }} className="gap-6">
       {/* Top Result Hero Skeleton */}
-      <View className="gap-3">
-        <View className="flex-row items-center justify-between">
-          <View className="h-5 w-28 rounded-lg bg-[#1E1C33]" />
-          <View className="h-3.5 w-20 rounded-full bg-[#19172B]" />
-        </View>
-        <View className="h-[190px] rounded-2xl bg-[#161526] border border-[#24223B] p-4 justify-between">
-          <View className="flex-row items-center justify-between">
-            <View className="h-6 w-28 rounded-full bg-[#241F40]" />
-            <View className="h-6 w-12 rounded-full bg-[#241F40]" />
-          </View>
-          <View className="flex-row items-end justify-between gap-3">
-            <View className="flex-1 gap-2">
-              <View className="h-5 w-4/5 rounded-lg bg-[#262242]" />
-              <View className="h-4 w-3/5 rounded-lg bg-[#1E1C36]" />
-            </View>
-            <View className="h-10 w-24 rounded-full bg-[#2E2554]" />
+      <View className="gap-2.5">
+        <View className="h-5 w-28 rounded-lg bg-[#1C1C1C]" />
+        <View className="rounded-2xl bg-[#141414] overflow-hidden">
+          <View className="h-[172px] w-full bg-[#1C1C1C]" />
+          <View className="p-3.5 gap-2">
+            <View className="h-4 w-4/5 rounded-lg bg-[#242424]" />
+            <View className="h-3 w-1/3 rounded-lg bg-[#1C1C1C]" />
           </View>
         </View>
       </View>
@@ -69,8 +60,8 @@ export function MediaDiscoverySkeleton({
       {showSongs ? (
         <View className="gap-3">
           <View className="flex-row items-center justify-between">
-            <View className="h-5 w-20 rounded-lg bg-[#1E1C33]" />
-            <View className="h-3.5 w-16 rounded-full bg-[#19172B]" />
+            <View className="h-5 w-20 rounded-lg bg-[#1C1C1C]" />
+            <View className="h-3.5 w-16 rounded-full bg-[#181818]" />
           </View>
           <ScrollView
             horizontal
@@ -80,9 +71,9 @@ export function MediaDiscoverySkeleton({
           >
             {[0, 1, 2].map((idx) => (
               <View key={`song_sk_${idx}`} className="w-[144px] gap-2">
-                <View className="w-[144px] h-[144px] rounded-2xl bg-[#19172B] border border-[#24223B]" />
-                <View className="h-3.5 w-4/5 rounded-full bg-[#221F3B]" />
-                <View className="h-3 w-1/2 rounded-full bg-[#1A1830]" />
+                <View className="w-[144px] h-[144px] rounded-2xl bg-[#1C1C1C]" />
+                <View className="h-3.5 w-4/5 rounded-full bg-[#242424]" />
+                <View className="h-3 w-1/2 rounded-full bg-[#181818]" />
               </View>
             ))}
           </ScrollView>
@@ -93,8 +84,8 @@ export function MediaDiscoverySkeleton({
       {showYoutube ? (
         <View className="gap-3">
           <View className="flex-row items-center justify-between">
-            <View className="h-5 w-36 rounded-lg bg-[#1E1C33]" />
-            <View className="h-3.5 w-16 rounded-full bg-[#19172B]" />
+            <View className="h-5 w-36 rounded-lg bg-[#1C1C1C]" />
+            <View className="h-3.5 w-16 rounded-full bg-[#181818]" />
           </View>
           <ScrollView
             horizontal
@@ -103,10 +94,10 @@ export function MediaDiscoverySkeleton({
             contentContainerClassName="gap-3"
           >
             {[0, 1].map((idx) => (
-              <View key={`yt_sk_${idx}`} className="w-[228px] gap-2">
-                <View className="w-[228px] h-[128px] rounded-2xl bg-[#19172B] border border-[#24223B]" />
-                <View className="h-3.5 w-4/5 rounded-full bg-[#221F3B]" />
-                <View className="h-3 w-1/3 rounded-full bg-[#1A1830]" />
+              <View key={`yt_sk_${idx}`} className="w-[220px] gap-2">
+                <View className="w-[220px] h-[124px] rounded-2xl bg-[#1C1C1C]" />
+                <View className="h-3.5 w-4/5 rounded-full bg-[#242424]" />
+                <View className="h-3 w-1/3 rounded-full bg-[#181818]" />
               </View>
             ))}
           </ScrollView>
@@ -126,14 +117,14 @@ export function QueueSearchSkeleton(): React.JSX.Element {
       {[0, 1, 2, 3].map((idx) => (
         <View
           key={`q_sk_${idx}`}
-          className="flex-row items-center gap-3 p-2.5 rounded-2xl bg-[#171726] border border-[#242438]"
+          className="flex-row items-center gap-3 p-2.5 rounded-xl bg-[#161616]"
         >
-          <View className="w-11 h-11 rounded-xl bg-[#241F40]" />
+          <View className="w-11 h-11 rounded-lg bg-[#242424]" />
           <View className="flex-1 gap-2">
-            <View className="h-3.5 w-3/4 rounded-full bg-[#241F40]" />
-            <View className="h-2.5 w-1/3 rounded-full bg-[#1D1B34]" />
+            <View className="h-3.5 w-3/4 rounded-full bg-[#242424]" />
+            <View className="h-2.5 w-1/3 rounded-full bg-[#1C1C1C]" />
           </View>
-          <View className="h-8 w-16 rounded-xl bg-[#262044]" />
+          <View className="h-8 w-16 rounded-xl bg-[#242424]" />
         </View>
       ))}
     </Animated.View>

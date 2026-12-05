@@ -46,48 +46,48 @@ export function LibraryScreen({
 
   return (
     <ScrollView
-      className="flex-1 bg-[#0B0B12]"
+      className="flex-1 bg-[#0A0A0A]"
       contentContainerClassName="px-5 pt-3 pb-8 gap-4"
       showsVerticalScrollIndicator={false}
     >
       <View className="flex-row items-end justify-between gap-2">
         <View className="flex-1 gap-1">
           <Text className="text-2xl font-bold text-white">Library</Text>
-          <Text className="text-sm text-[#8E8EA8]">
+          <Text className="text-sm text-[#A3A3A3]">
             Your 10 most recently played songs and watch parties.
           </Text>
         </View>
         {recentMedia.length > 0 ? (
           <Pressable
-            className="px-3 py-1.5 rounded-lg bg-[#161624] border border-[#242436]"
+            className="px-2 py-1"
             onPress={() => {
               void onClearHistory();
             }}
           >
-            <Text className="text-xs font-semibold text-[#9E9EB8]">Clear</Text>
+            <Text className="text-xs font-semibold text-[#A3A3A3] active:text-white">Clear</Text>
           </Pressable>
         ) : null}
       </View>
 
       {errorMessage ? (
-        <View className="bg-[#2D141C] border border-[#7F1D1D] rounded-xl px-3.5 py-2.5">
+        <View className="bg-[#2A1215] border border-[#5C1D24] rounded-xl px-3.5 py-2.5">
           <Text className="text-xs text-[#FECACA]">{errorMessage}</Text>
         </View>
       ) : null}
 
       {recentMedia.length === 0 ? (
-        <View className="bg-[#161624] rounded-2xl p-6 items-center gap-3 mt-2">
-          <Ionicons name="albums-outline" size={34} color="#8B5CF6" />
+        <View className="bg-[#141414] rounded-2xl p-6 items-center gap-3 mt-2">
+          <Ionicons name="albums-outline" size={34} color="#737373" />
           <Text className="text-white font-semibold text-base">Nothing saved yet</Text>
-          <Text className="text-[#8E8EA8] text-xs text-center">
+          <Text className="text-[#A3A3A3] text-xs text-center">
             Start a song or YouTube video from Feed to build your history.
           </Text>
-          <Pressable className="mt-1 px-5 py-2.5 rounded-xl bg-[#7C3AED]" onPress={onBrowseFeed}>
-            <Text className="text-white text-xs font-bold">Browse Media</Text>
+          <Pressable className="mt-1 px-5 py-2.5 rounded-xl bg-white" onPress={onBrowseFeed}>
+            <Text className="text-[#0A0A0A] text-xs font-bold">Browse Media</Text>
           </Pressable>
         </View>
       ) : (
-        <View className="gap-2.5">
+        <View className="gap-1">
           {recentMedia.map((item) => {
             const isStarting = startingMediaId === item.id;
             const isYoutube = item.type === "YOUTUBE";
@@ -95,12 +95,12 @@ export function LibraryScreen({
               <Pressable
                 key={item.id}
                 disabled={startingMediaId !== null}
-                className="flex-row items-center gap-3 p-3 rounded-2xl bg-[#161624] border border-[#242436] active:bg-[#1E1C33]"
+                className="flex-row items-center gap-3 py-2 px-1 rounded-xl active:bg-[#161616]"
                 onPress={() => {
                   void handleReplayMedia(item);
                 }}
               >
-                <View className="w-14 h-14 rounded-xl bg-[#241B42] overflow-hidden items-center justify-center">
+                <View className="w-12 h-12 rounded-lg bg-[#1C1C1C] overflow-hidden items-center justify-center">
                   {item.thumbnailUrl ? (
                     <Image
                       source={{ uri: item.thumbnailUrl }}
@@ -110,43 +110,27 @@ export function LibraryScreen({
                   ) : (
                     <Ionicons
                       name={isYoutube ? "logo-youtube" : "musical-notes"}
-                      size={22}
-                      color={isYoutube ? "#F87171" : "#A78BFA"}
+                      size={20}
+                      color={isYoutube ? "#EF4444" : "#737373"}
                     />
                   )}
                 </View>
 
-                <View className="flex-1 gap-1">
+                <View className="flex-1 gap-0.5">
                   <Text className="text-sm font-semibold text-white" numberOfLines={1}>
                     {item.title}
                   </Text>
-                  <View className="flex-row items-center gap-2">
-                    <View
-                      className={`px-2 py-0.5 rounded-full ${
-                        isYoutube ? "bg-[#311722]" : "bg-[#231B3E]"
-                      }`}
-                    >
-                      <Text
-                        className={`text-[10px] font-bold uppercase ${
-                          isYoutube ? "text-[#FCA5A5]" : "text-[#C4B5FD]"
-                        }`}
-                      >
-                        {isYoutube ? "YouTube" : "Song"}
-                      </Text>
-                    </View>
-                    {item.durationMs > 0 ? (
-                      <Text className="text-xs text-[#8E8EA8]">
-                        {formatDuration(item.durationMs)}
-                      </Text>
-                    ) : null}
-                  </View>
+                  <Text className="text-xs text-[#A3A3A3]">
+                    {isYoutube ? "YouTube" : "Song"}
+                    {item.durationMs > 0 ? ` · ${formatDuration(item.durationMs)}` : ""}
+                  </Text>
                 </View>
 
-                <View className="w-9 h-9 rounded-full bg-[#261C45] items-center justify-center">
+                <View className="w-8 h-8 items-center justify-center">
                   {isStarting ? (
-                    <ActivityIndicator size="small" color="#A78BFA" />
+                    <ActivityIndicator size="small" color="#FF6B4A" />
                   ) : (
-                    <Ionicons name="play" size={16} color="#DDD6FE" />
+                    <Ionicons name="ellipsis-horizontal" size={18} color="#737373" />
                   )}
                 </View>
               </Pressable>

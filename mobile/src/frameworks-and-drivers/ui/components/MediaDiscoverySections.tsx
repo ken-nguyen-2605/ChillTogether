@@ -46,19 +46,19 @@ function MediaCarousel({
     <View className="gap-3">
       <View className="flex-row items-baseline justify-between">
         <Text className="text-[18px] font-bold text-white">{title}</Text>
-        <Text className="text-xs font-medium text-[#7B7B94]">{countLabel}</Text>
+        <Text className="text-xs font-medium text-[#737373]">{countLabel}</Text>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
         {items.map((item) => (
           <Pressable
             key={item.id}
-            className={`${isYoutube ? "w-[220px]" : "w-[144px]"} mr-3.5`}
+            className={`${isYoutube ? "w-[220px]" : "w-[144px]"} mr-3.5 active:opacity-85`}
             onPress={() => onSelectMedia(item)}
           >
             <View
               className={`${
-                isYoutube ? "h-[124px] bg-[#211A3D]" : "h-[144px] bg-[#261A36]"
-              } w-full rounded-2xl overflow-hidden items-center justify-center`}
+                isYoutube ? "h-[124px]" : "h-[144px]"
+              } w-full rounded-2xl bg-[#1C1C1C] overflow-hidden items-center justify-center`}
             >
               {item.thumbnailUrl ? (
                 <Image
@@ -66,24 +66,27 @@ function MediaCarousel({
                   className="w-full h-full"
                   resizeMode="cover"
                 />
-              ) : null}
-              <View className="absolute inset-0 bg-black/20 items-center justify-center">
-                <View className="w-10 h-10 rounded-full bg-black/55 items-center justify-center">
-                  <Ionicons name={isYoutube ? "play" : "musical-notes"} size={18} color="#FFFFFF" />
+              ) : (
+                <Ionicons
+                  name={isYoutube ? "logo-youtube" : "musical-notes"}
+                  size={28}
+                  color="#525252"
+                />
+              )}
+              {isYoutube && item.durationMs > 0 ? (
+                <View className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-black/75">
+                  <Text className="text-[10px] font-semibold text-white">
+                    {formatDuration(item.durationMs)}
+                  </Text>
                 </View>
-              </View>
-              <View className="absolute bottom-2 right-2 px-1.5 py-0.5 rounded-md bg-black/75">
-                <Text className="text-[10px] font-semibold text-white">
-                  {formatDuration(item.durationMs)}
-                </Text>
-              </View>
+              ) : null}
             </View>
 
             <View className="pt-2.5 gap-1">
               <Text className="text-sm font-semibold text-white leading-[18px]" numberOfLines={2}>
                 {item.title}
               </Text>
-              <Text className="text-xs text-[#8E8EA8]">
+              <Text className="text-xs text-[#A3A3A3]">
                 {isYoutube ? "YouTube" : "Song"} · {formatDuration(item.durationMs)}
               </Text>
             </View>
@@ -116,9 +119,9 @@ export function MediaDiscoverySections({
 
   if (!hasResults) {
     return (
-      <View className="bg-[#161624] rounded-2xl p-5 items-center gap-1.5">
+      <View className="bg-[#141414] rounded-2xl p-5 items-center gap-1.5">
         <Text className="text-white font-semibold text-sm">No matching media found</Text>
-        <Text className="text-[#8E8EA8] text-xs text-center">
+        <Text className="text-[#A3A3A3] text-xs text-center">
           Try another song title or YouTube video keyword.
         </Text>
       </View>
@@ -129,50 +132,45 @@ export function MediaDiscoverySections({
     <View className="gap-6">
       {visibleTopResult ? (
         <View className="gap-2.5">
-          <View className="flex-row items-center justify-between">
-            <Text className="text-[18px] font-bold text-white">
-              {isSearchActive ? "Top Result" : "Featured Pick"}
-            </Text>
-            {isSearchActive ? (
-              <Text className="text-[11px] font-semibold text-[#A78BFA]">BEST MATCH</Text>
-            ) : null}
-          </View>
+          <Text className="text-[18px] font-bold text-white">
+            {isSearchActive ? "Top Result" : "Featured Pick"}
+          </Text>
           <Pressable
-            className="bg-[#19152B] rounded-2xl overflow-hidden"
+            className="bg-[#141414] rounded-2xl overflow-hidden active:opacity-90"
             onPress={() => onSelectMedia(visibleTopResult)}
           >
-            <View className="h-[152px] w-full bg-[#241B42]">
+            <View className="h-[172px] w-full bg-[#1C1C1C] items-center justify-center">
               {visibleTopResult.thumbnailUrl ? (
                 <Image
                   source={{ uri: visibleTopResult.thumbnailUrl }}
                   className="w-full h-full"
                   resizeMode="cover"
                 />
-              ) : null}
-              <View className="absolute inset-0 bg-black/40 p-4 justify-between">
-                <View className="flex-row items-center justify-between">
-                  <View className="px-2.5 py-1 rounded-full bg-black/60">
-                    <Text className="text-[10px] font-bold text-[#DDD6FE]">
-                      {visibleTopResult.type === "YOUTUBE" ? "YOUTUBE VIDEO" : "SONG"}
-                    </Text>
-                  </View>
-                  <View className="px-2 py-0.5 rounded-md bg-black/65">
-                    <Text className="text-[11px] font-semibold text-white">
-                      {formatDuration(visibleTopResult.durationMs)}
-                    </Text>
-                  </View>
-                </View>
-
-                <View className="flex-row items-end justify-between gap-3">
-                  <Text className="flex-1 text-lg font-bold text-white" numberOfLines={2}>
-                    {visibleTopResult.title}
+              ) : (
+                <Ionicons
+                  name={visibleTopResult.type === "YOUTUBE" ? "logo-youtube" : "musical-notes"}
+                  size={36}
+                  color="#525252"
+                />
+              )}
+              {visibleTopResult.durationMs > 0 ? (
+                <View className="absolute bottom-2.5 right-2.5 px-2 py-0.5 rounded-md bg-black/75">
+                  <Text className="text-[11px] font-semibold text-white">
+                    {formatDuration(visibleTopResult.durationMs)}
                   </Text>
-                  <View className="flex-row items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#7C3AED]">
-                    <Ionicons name="play" size={14} color="#FFFFFF" />
-                    <Text className="text-white text-xs font-bold">Play</Text>
-                  </View>
                 </View>
-              </View>
+              ) : null}
+            </View>
+            <View className="p-3.5 gap-1">
+              <Text className="text-base font-bold text-white" numberOfLines={2}>
+                {visibleTopResult.title}
+              </Text>
+              <Text className="text-xs text-[#A3A3A3]">
+                {visibleTopResult.type === "YOUTUBE" ? "YouTube" : "Song"}
+                {visibleTopResult.durationMs > 0
+                  ? ` · ${formatDuration(visibleTopResult.durationMs)}`
+                  : ""}
+              </Text>
             </View>
           </Pressable>
         </View>

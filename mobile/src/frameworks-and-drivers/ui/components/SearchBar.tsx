@@ -31,15 +31,15 @@ export function SearchBar({
   showClear = false,
 }: SearchBarProps): React.JSX.Element {
   return (
-    <View className="flex-row items-center bg-[#171724] rounded-2xl px-3.5 h-[46px] gap-2.5">
-      <Ionicons name="search" size={18} color="#8B5CF6" />
+    <View className="flex-row items-center bg-[#161616] rounded-2xl px-3.5 h-[46px] gap-2.5">
+      <Ionicons name="search" size={18} color="#A3A3A3" />
       <TextInput
         ref={inputRef}
         className="flex-1 h-full py-0 text-white text-sm"
         style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
         textAlignVertical="center"
         placeholder={placeholder}
-        placeholderTextColor="#6E6E85"
+        placeholderTextColor="#737373"
         autoFocus={autoFocus}
         autoCorrect={false}
         returnKeyType="search"
@@ -58,7 +58,7 @@ export function SearchBar({
           hitSlop={8}
           onPress={onClear}
         >
-          <Ionicons name="close-circle" size={18} color="#787890" />
+          <Ionicons name="close-circle" size={18} color="#737373" />
         </Pressable>
       ) : null}
     </View>

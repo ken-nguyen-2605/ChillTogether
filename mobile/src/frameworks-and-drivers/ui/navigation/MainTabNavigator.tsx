@@ -10,7 +10,7 @@ import { SettingsScreen } from "../screens/SettingsScreen";
 
 export type MainTabParamList = {
   Feed: undefined;
-  Search: { initialQuery?: string; submitId?: number } | undefined;
+  Search: { initialQuery?: string; submitId?: number; focusId?: number } | undefined;
   Library: undefined;
   Settings: undefined;
 };
@@ -51,11 +51,11 @@ export function MainTabNavigator({
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: "#8B5CF6",
-        tabBarInactiveTintColor: "#74748A",
+        tabBarActiveTintColor: "#FF6B4A",
+        tabBarInactiveTintColor: "#737373",
         tabBarStyle: {
-          backgroundColor: "#101018",
-          borderTopColor: "#202030",
+          backgroundColor: "#0F0F0F",
+          borderTopColor: "#1F1F1F",
           borderTopWidth: 1,
         },
         tabBarLabelStyle: {
@@ -79,19 +79,26 @@ export function MainTabNavigator({
           <HomeScreen
             controller={controller}
             onEnteredRoom={onEnteredRoom}
-            onSubmitSearch={(query) =>
-              navigation.navigate("Search", { initialQuery: query, submitId: Date.now() })
-            }
+            onOpenSearch={() => navigation.navigate("Search", { focusId: Date.now() })}
           />
         )}
       </Tab.Screen>
-      <Tab.Screen name="Search">
-        {({ route }) => (
+      {/* Search is reached from the Feed header icon, so it stays out of the tab bar. */}
+      <Tab.Screen
+        name="Search"
+        options={{
+          tabBarButton: () => null,
+          tabBarItemStyle: { display: "none" },
+        }}
+      >
+        {({ navigation, route }) => (
           <SearchScreen
             controller={controller}
             onEnteredRoom={onEnteredRoom}
             initialQuery={route.params?.initialQuery}
             submitId={route.params?.submitId}
+            focusId={route.params?.focusId}
+            onBack={() => navigation.navigate("Feed")}
           />
         )}
       </Tab.Screen>

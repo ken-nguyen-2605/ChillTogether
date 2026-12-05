@@ -78,10 +78,10 @@ const APP_THEME = {
   ...DarkTheme,
   colors: {
     ...DarkTheme.colors,
-    background: "#0B0B12",
-    card: "#101018",
-    border: "#202030",
-    primary: "#8B5CF6",
+    background: "#0A0A0A",
+    card: "#121212",
+    border: "#222222",
+    primary: "#FF6B4A",
   },
 };
 
@@ -709,8 +709,8 @@ export default function App(): React.JSX.Element {
           <StatusBar barStyle="light-content" />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
-              <ActivityIndicator color="#A78BFA" size="large" />
-              <Text className="text-sm text-[#9C9CB5]">Opening ChillTogether...</Text>
+              <ActivityIndicator color="#FF6B4A" size="large" />
+              <Text className="text-sm text-[#A3A3A3]">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (
             <WelcomeNameScreen
@@ -781,6 +781,6 @@ export default function App(): React.JSX.Element {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#0B0B12",
+    backgroundColor: "#0A0A0A",
   },
 });

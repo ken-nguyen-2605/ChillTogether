@@ -101,7 +101,7 @@ export function SyncSeekBar({
         className={`h-1.5 w-full rounded-full ${trackBgClassName} justify-center`}
         pointerEvents="none"
       >
-        <View className="h-full bg-[#8B5CF6] rounded-full" style={{ width: widthPercent }} />
+        <View className="h-full bg-[#FF6B4A] rounded-full" style={{ width: widthPercent }} />
         {durationMs > 0 ? (
           <View
             className={`absolute rounded-full bg-white shadow ${
