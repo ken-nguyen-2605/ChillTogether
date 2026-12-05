@@ -38,8 +38,17 @@ export interface RoomViewModel {
 }
 
 export class RoomPresenter {
-  presentRoom(session: RoomSession | null, status: RoomConnectionStatus): RoomViewModel {
-    if (!session || status === "SYNCING") {
+  /**
+   * `initialSyncPending` gates the full-screen sync skeleton to the first sync after entering a room.
+   * Later SYNCING transitions (reconnects/resyncs) keep the player mounted and only show the banner,
+   * so the video never unmounts/remounts on a flapping connection.
+   */
+  presentRoom(
+    session: RoomSession | null,
+    status: RoomConnectionStatus,
+    initialSyncPending = true,
+  ): RoomViewModel {
+    if (!session || (status === "SYNCING" && initialSyncPending)) {
       const fallbackMode = session?.mode ?? "MUSIC";
       return {
         isEmptyRoom: session ? session.currentMedia === null : false,
@@ -66,13 +75,14 @@ export class RoomPresenter {
 
     const isEmpty = session.currentMedia === null;
     const isLost = status === "CONNECTION_LOST";
+    const isResyncing = status === "SYNCING";
 
     return {
       isEmptyRoom: isEmpty,
       isLoadingSync: false,
       isConnectionLost: isLost,
       connectionStatus: status,
-      syncBadgeLabel: isLost ? "PLAYING FROM CACHE" : "LIVE SYNC",
+      syncBadgeLabel: isLost ? "PLAYING FROM CACHE" : isResyncing ? "SYNCING" : "LIVE SYNC",
       roomTitle: session.mode === "YOUTUBE" ? "Watch Party" : "Music Room",
       inviteCode: session.inviteCode,
       mode: session.mode,
@@ -88,7 +98,9 @@ export class RoomPresenter {
       participantCount: session.activeParticipantCount,
       statusBannerText: isLost
         ? "PLAYING FROM CACHE — Connection lost. Tap Retry Sync to resynchronize."
-        : null,
+        : isResyncing
+          ? "Syncing clock with host... Matching everyone to the same moment."
+          : null,
     };
   }
 

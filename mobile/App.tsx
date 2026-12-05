@@ -103,6 +103,8 @@ export default function App(): React.JSX.Element {
   const clockOffsetMsRef = useRef(0);
   const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
   const previousConnectionStatusRef = useRef<RoomConnectionStatus>("CONNECTED");
+  const [isInitialSyncPending, setIsInitialSyncPending] = useState(false);
+  const resyncInFlightRef = useRef<Promise<void> | null>(null);
 
   useEffect(() => {
     clockOffsetMsRef.current = clockOffsetMs;
@@ -252,15 +254,25 @@ export default function App(): React.JSX.Element {
           } catch {}
         }
         setConnectionStatus("CONNECTION_LOST");
+      } finally {
+        setIsInitialSyncPending(false);
       }
     },
     [controller, reconcileRoomChat],
   );
 
+  // Coalesce overlapping resync requests so reconnect events can't stack up and re-trigger each other.
   const performRoomResync = useCallback(
-    async (groupId: string, inviteCode?: string) => {
+    (groupId: string, inviteCode?: string): Promise<void> => {
+      if (resyncInFlightRef.current) {
+        return resyncInFlightRef.current;
+      }
       setConnectionStatus("SYNCING");
-      await syncRoomFromServer(groupId, inviteCode);
+      const run = syncRoomFromServer(groupId, inviteCode).finally(() => {
+        resyncInFlightRef.current = null;
+      });
+      resyncInFlightRef.current = run;
+      return run;
     },
     [syncRoomFromServer],
   );
@@ -333,10 +345,15 @@ export default function App(): React.JSX.Element {
           if (nextState !== "SYNCING") {
             previousConnectionStatusRef.current = nextState;
           }
-          setConnectionStatus(nextState);
           if (nextState === "CONNECTED" && prevState === "CONNECTION_LOST") {
+            // Resync owns the status (SYNCING -> CONNECTED) so we don't flash "Synced" before it finishes.
             void performRoomResync(activeGroupId, activeInviteCode);
+            return;
           }
+          if (resyncInFlightRef.current && nextState === "CONNECTED") {
+            return;
+          }
+          setConnectionStatus(nextState);
         },
         onParticipantCount: (count) => {
           setActiveSession((prev) =>
@@ -409,6 +426,7 @@ export default function App(): React.JSX.Element {
     setClockOffsetMs(initialClockOffsetMs);
     clockOffsetMsRef.current = initialClockOffsetMs;
     setConnectionStatus("SYNCING");
+    setIsInitialSyncPending(true);
     previousConnectionStatusRef.current = "SYNCING";
     setActiveSession(session);
     if (session.currentMedia) {
@@ -672,7 +690,7 @@ export default function App(): React.JSX.Element {
             />
           ) : activeSession ? (
             <RoomScreen
-              viewModel={presenter.presentRoom(activeSession, connectionStatus)}
+              viewModel={presenter.presentRoom(activeSession, connectionStatus, isInitialSyncPending)}
               messages={roomMessages}
               queue={roomQueue}
               currentUserId={guestId}
