@@ -13,7 +13,7 @@ export interface YoutubeChatLayoutBehavior {
   focusKeyboardImmediately: boolean;
 }
 
-export type SyncBadgeLabel = "LIVE SYNC" | "SYNCING" | "PLAYING FROM CACHE";
+export type SyncBadgeLabel = "LIVE SYNC" | "SYNCING" | "RECONNECTING";
 
 export interface RoomViewModel {
   isEmptyRoom: boolean;
@@ -61,7 +61,7 @@ export class RoomPresenter {
         mode: fallbackMode,
         showSongQueue: fallbackMode === "MUSIC",
         mediaId: session?.currentMedia?.id ?? null,
-        playerTitle: session?.currentMedia?.title ?? "Syncing clock with host...",
+        playerTitle: session?.currentMedia?.title ?? "Connecting...",
         isPlaying: session?.isPlaying ?? false,
         playbackPositionMs: session?.playbackPositionMs ?? 0,
         serverTimestampMs: session?.serverTimestampMs ?? Date.now(),
@@ -69,7 +69,7 @@ export class RoomPresenter {
         thumbnailUrl: session?.currentMedia?.thumbnailUrl ?? null,
         streamUrl: session?.currentMedia?.streamUrl ?? null,
         participantCount: session?.activeParticipantCount ?? 1,
-        statusBannerText: "Syncing clock with host... Matching everyone to the same moment.",
+        statusBannerText: null,
       };
     }
 
@@ -82,7 +82,7 @@ export class RoomPresenter {
       isLoadingSync: false,
       isConnectionLost: isLost,
       connectionStatus: status,
-      syncBadgeLabel: isLost ? "PLAYING FROM CACHE" : isResyncing ? "SYNCING" : "LIVE SYNC",
+      syncBadgeLabel: isLost ? "RECONNECTING" : isResyncing ? "SYNCING" : "LIVE SYNC",
       roomTitle: session.mode === "YOUTUBE" ? "Watch Party" : "Music Room",
       inviteCode: session.inviteCode,
       mode: session.mode,
@@ -96,11 +96,7 @@ export class RoomPresenter {
       thumbnailUrl: session.currentMedia?.thumbnailUrl ?? null,
       streamUrl: session.currentMedia?.streamUrl ?? null,
       participantCount: session.activeParticipantCount,
-      statusBannerText: isLost
-        ? "PLAYING FROM CACHE — Connection lost. Tap Retry Sync to resynchronize."
-        : isResyncing
-          ? "Syncing clock with host... Matching everyone to the same moment."
-          : null,
+      statusBannerText: null,
     };
   }
 

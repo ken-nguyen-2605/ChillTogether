@@ -1,7 +1,7 @@
 import "./global.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StatusBar, StyleSheet, Text, View } from "react-native";
-import * as SecureStore from "expo-secure-store";
+import { ActivityIndicator, AppState, StatusBar, StyleSheet, Text, View } from "react-native";
+import { keyValueStorage } from "./src/frameworks-and-drivers/repositories/local/key-value-storage";
 import { DarkTheme, NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -91,9 +91,9 @@ export default function App(): React.JSX.Element {
   const [displayName, setDisplayName] = useState<string | null>(null);
   const [recentMedia, setRecentMedia] = useState<MediaItem[]>([]);
   const [isInitializing, setIsInitializing] = useState(true);
-  const preferencesRepo = useMemo(() => new DevicePreferencesRepository(SecureStore), []);
-  const displayNameStore = useMemo(() => new DisplayNameStore(SecureStore), []);
-  const recentMediaStore = useMemo(() => new RecentMediaStore(SecureStore), []);
+  const preferencesRepo = useMemo(() => new DevicePreferencesRepository(keyValueStorage), []);
+  const displayNameStore = useMemo(() => new DisplayNameStore(keyValueStorage), []);
+  const recentMediaStore = useMemo(() => new RecentMediaStore(keyValueStorage), []);
   const [roomMessages, setRoomMessages] = useState<ChatMessage[]>([]);
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
@@ -420,6 +420,39 @@ export default function App(): React.JSX.Element {
     };
   }, [activeGroupId, activeMode, controller]);
 
+  // Silent background retry while offline: no user action needed, the UI only shows "Reconnecting".
+  useEffect(() => {
+    if (!activeGroupId || connectionStatus !== "CONNECTION_LOST") {
+      return;
+    }
+    const timer = setInterval(() => {
+      if (!resyncInFlightRef.current) {
+        void syncRoomFromServer(activeGroupId, activeInviteCode);
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [activeGroupId, activeInviteCode, connectionStatus, syncRoomFromServer]);
+
+  // Returning from background: the socket may have been suspended/dropped and our cached room
+  // state is stale, so re-join and pull the authoritative state instead of trusting local state.
+  useEffect(() => {
+    if (!activeGroupId) {
+      return;
+    }
+    let wasBackgrounded = AppState.currentState !== "active";
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next !== "active") {
+        wasBackgrounded = true;
+        return;
+      }
+      if (wasBackgrounded) {
+        wasBackgrounded = false;
+        void performRoomResync(activeGroupId, activeInviteCode);
+      }
+    });
+    return () => sub.remove();
+  }, [activeGroupId, activeInviteCode, performRoomResync]);
+
   function handleEnteredRoom(session: RoomSession, initialClockOffsetMs = 0): void {
     setRoomMessages([]);
     setRoomQueue([]);
@@ -717,9 +750,6 @@ export default function App(): React.JSX.Element {
               onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
               onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}
               onRetryMessage={handleRetryRoomMessage}
-              onRetrySync={() => {
-                void performRoomResync(activeSession.groupId, activeSession.inviteCode);
-              }}
               onLeaveRoom={() => {
                 syncSubscriptionRef.current?.leaveRoom();
                 syncSubscriptionRef.current = null;

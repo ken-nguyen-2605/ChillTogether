@@ -45,12 +45,26 @@ function getSenderDisplayName(msg: ChatMessage, currentUserId: string): string {
   return msg.senderId;
 }
 
+/** Consecutive non-system messages from the same sender within 5 minutes form one visual group. */
+function isSameGroup(a: ChatMessage | null, b: ChatMessage | null): boolean {
+  if (!a || !b || a.msgType === "SYSTEM" || b.msgType === "SYSTEM") {
+    return false;
+  }
+  if (a.senderId !== b.senderId) {
+    return false;
+  }
+  const gap = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+  return !Number.isNaN(gap) && gap >= 0 && gap <= 5 * 60 * 1000;
+}
+
 interface ChatRowProps {
   msg: ChatMessage;
   isOwn: boolean;
   senderLabel: string;
   isOffline: boolean;
   compact: boolean;
+  isFirstInGroup: boolean;
+  isLastInGroup: boolean;
   onRetryMessage?: (clientMessageId: string) => void;
 }
 
@@ -60,6 +74,8 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   senderLabel,
   isOffline,
   compact,
+  isFirstInGroup,
+  isLastInGroup,
   onRetryMessage,
 }: ChatRowProps): React.JSX.Element {
   const timeLabel = formatMessageTime(msg.createdAt);
@@ -98,66 +114,65 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
     );
   }
 
-  if (msg.msgType === "REACTION") {
-    return (
-      <View className={`${isOwn ? "items-end" : "items-start"} mb-2`}>
-        <View
-          className={`px-3 py-1.5 rounded-full bg-[#1B1830] border border-[#2E2754] flex-row items-center gap-1.5 ${
-            isPending ? "opacity-70" : ""
-          }`}
-        >
-          <Text className="text-xs text-[#C4B5FD] font-semibold">{senderLabel}</Text>
-          <Text className="text-base">{msg.content}</Text>
-        </View>
-        {isOwn ? statusLine : null}
-      </View>
-    );
-  }
+  const isReaction = msg.msgType === "REACTION";
+  const showHeader = isFirstInGroup;
+  const showAvatar = !isOwn && !compact && isLastInGroup;
+  const bottomSpacing = isLastInGroup ? (compact ? "mb-2" : "mb-3") : "mb-0.5";
+
+  // Reactions render as a bare emoji (no bubble), like Messenger.
+  const body = isReaction ? (
+    <Text className={`text-4xl leading-[44px] ${isPending ? "opacity-70" : ""}`}>
+      {msg.content}
+    </Text>
+  ) : (
+    <View
+      className={`${isOwn ? "max-w-[80%]" : "max-w-[85%]"} ${
+        compact ? "px-3.5 py-2" : "px-4 py-2.5"
+      } rounded-2xl ${isOwn ? "rounded-br-sm" : "rounded-bl-sm"} ${
+        isOwn
+          ? isFailed
+            ? "bg-[#5B2334] border border-[#EF4444]/60"
+            : "bg-[#7C3AED]"
+          : "bg-[#1B1B2A]"
+      } ${isPending ? "opacity-75" : ""}`}
+    >
+      <Text className="text-sm text-white leading-5">{msg.content}</Text>
+    </View>
+  );
 
   if (isOwn) {
     return (
-      <View className={`items-end gap-1 ${compact ? "mb-2" : "mb-3"}`}>
-        {!compact ? (
-          <Text className="text-[11px] text-[#7B7B94]">You {timeLabel ? ` ${timeLabel}` : ""}</Text>
+      <View className={`items-end gap-1 ${bottomSpacing}`}>
+        {showHeader ? (
+          <Text className="text-[11px] text-[#7B7B94]">
+            You{timeLabel ? ` ${timeLabel}` : ""}
+          </Text>
         ) : null}
-        <View
-          className={`max-w-[80%] ${compact ? "px-3.5 py-2" : "px-4 py-2.5"} rounded-2xl rounded-br-sm ${
-            isFailed ? "bg-[#5B2334] border border-[#EF4444]/60" : "bg-[#7C3AED]"
-          } ${isPending ? "opacity-75" : ""}`}
-        >
-          {compact ? <Text className="text-[11px] text-[#E9D5FF] font-semibold">You</Text> : null}
-          <Text className="text-sm text-white leading-5">{msg.content}</Text>
-        </View>
+        {body}
         {statusLine}
       </View>
     );
   }
 
-  if (compact) {
-    return (
-      <View className="flex-row justify-start mb-2">
-        <View className="max-w-[75%] px-3.5 py-2 rounded-2xl rounded-bl-sm bg-[#1B1B2A]">
-          <Text className="text-[11px] text-[#D4D4E8] font-semibold">{senderLabel}</Text>
-          <Text className="text-sm text-white leading-5">{msg.content}</Text>
-        </View>
-      </View>
-    );
-  }
-
   return (
-    <View className="flex-row items-end gap-2.5 mb-3">
-      <View className="w-7 h-7 rounded-full bg-[#FBBF24] items-center justify-center">
-        <Text className="text-xs font-bold text-[#111827]">
-          {senderLabel.slice(0, 1).toUpperCase()}
-        </Text>
-      </View>
-      <View className="flex-1 items-start gap-1">
-        <Text className="text-[11px] text-[#7B7B94]">
-          {senderLabel} {timeLabel ? ` ${timeLabel}` : ""}
-        </Text>
-        <View className="max-w-[85%] px-4 py-2.5 rounded-2xl rounded-bl-sm bg-[#1B1B2A]">
-          <Text className="text-sm text-white leading-5">{msg.content}</Text>
+    <View className={`flex-row items-end gap-2.5 ${bottomSpacing}`}>
+      {compact ? null : showAvatar ? (
+        <View className="w-7 h-7 rounded-full bg-[#FBBF24] items-center justify-center">
+          <Text className="text-xs font-bold text-[#111827]">
+            {senderLabel.slice(0, 1).toUpperCase()}
+          </Text>
         </View>
+      ) : (
+        <View className="w-7 h-7" />
+      )}
+      <View className="flex-1 items-start gap-1">
+        {showHeader ? (
+          <Text className="text-[11px] text-[#7B7B94]">
+            {senderLabel}
+            {timeLabel ? ` ${timeLabel}` : ""}
+          </Text>
+        ) : null}
+        {body}
       </View>
     </View>
   );
@@ -226,8 +241,12 @@ export const RoomChatList = React.memo(function RoomChatList({
   const keyExtractor = useCallback((item: ChatMessage) => item.clientMessageId, []);
 
   const renderItem = useCallback(
-    ({ item }: { item: ChatMessage }) => {
+    ({ item, index }: { item: ChatMessage; index: number }) => {
       const isOwn = item.senderId === currentUserId || item.senderId === "You";
+      const prev = index > 0 ? messages[index - 1] : null;
+      const next = index < messages.length - 1 ? messages[index + 1] : null;
+      const isFirstInGroup = !isSameGroup(prev, item);
+      const isLastInGroup = !isSameGroup(item, next);
       const senderLabel = getSenderDisplayName(item, currentUserId);
       return (
         <ChatMessageRow
@@ -236,11 +255,13 @@ export const RoomChatList = React.memo(function RoomChatList({
           senderLabel={senderLabel}
           isOffline={isOffline}
           compact={compact}
+          isFirstInGroup={isFirstInGroup}
+          isLastInGroup={isLastInGroup}
           onRetryMessage={onRetryMessage}
         />
       );
     },
-    [compact, currentUserId, isOffline, onRetryMessage],
+    [compact, currentUserId, isOffline, messages, onRetryMessage],
   );
 
   return (

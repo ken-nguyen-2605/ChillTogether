@@ -61,7 +61,6 @@ export interface RoomScreenProps {
   onSendMessage: (content: string) => void;
   onSendReaction: (emoji: string) => void;
   onRetryMessage?: (clientMessageId: string) => void;
-  onRetrySync: () => void;
   onLeaveRoom: () => void;
 }
 
@@ -89,7 +88,6 @@ export function RoomScreen({
   onSendMessage,
   onSendReaction,
   onRetryMessage,
-  onRetrySync,
   onLeaveRoom,
 }: RoomScreenProps): React.JSX.Element {
   const insets = useSafeAreaInsets();
@@ -101,6 +99,10 @@ export function RoomScreen({
   const focusTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [draftMessage, setDraftMessage] = useState("");
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [rootHeight, setRootHeight] = useState(0);
+  const closedRootHeightRef = useRef(0);
+  const isKeyboardVisibleRef = useRef(false);
   const [showMenu, setShowMenu] = useState(false);
   const [copiedNotice, setCopiedNotice] = useState(false);
   const [isSharing, setIsSharing] = useState(false);
@@ -136,10 +138,22 @@ export function RoomScreen({
   }, [viewModel.mode]);
 
   useEffect(() => {
+    closedRootHeightRef.current = 0;
+  }, [isLandscape]);
+
+  useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";
     const hideEvent = Platform.OS === "ios" ? "keyboardWillHide" : "keyboardDidHide";
-    const showSub = Keyboard.addListener(showEvent, () => setIsKeyboardVisible(true));
-    const hideSub = Keyboard.addListener(hideEvent, () => setIsKeyboardVisible(false));
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      isKeyboardVisibleRef.current = true;
+      setIsKeyboardVisible(true);
+      setKeyboardHeight(Math.max(0, Math.round(event.endCoordinates?.height ?? 0)));
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      isKeyboardVisibleRef.current = false;
+      setIsKeyboardVisible(false);
+      setKeyboardHeight(0);
+    });
     return () => {
       showSub.remove();
       hideSub.remove();
@@ -223,9 +237,31 @@ export function RoomScreen({
       ? `Synced · ${listenerLabel}`
       : viewModel.connectionStatus === "SYNCING"
         ? `Syncing · ${listenerLabel}`
-        : `Playing from cache · ${listenerLabel}`;
+        : `Reconnecting · ${listenerLabel}`;
 
   const canShareInviteCode = INVITE_CODE_PATTERN.test(viewModel.inviteCode);
+
+  const handleRootLayout = useCallback((event: LayoutChangeEvent) => {
+    const nextHeight = Math.round(event.nativeEvent.layout.height);
+    if (nextHeight <= 0) {
+      return;
+    }
+    setRootHeight(nextHeight);
+    if (!isKeyboardVisibleRef.current) {
+      closedRootHeightRef.current = nextHeight;
+    }
+  }, []);
+
+  const osResizedBy =
+    keyboardHeight > 0 && closedRootHeightRef.current > 0 && rootHeight > 0
+      ? Math.max(0, closedRootHeightRef.current - rootHeight)
+      : 0;
+  // On Android edge-to-edge, SafeAreaView omits the bottom edge while keyboardDidShow's height
+  // excludes the system navigation/gesture bar inset, so add insets.bottom to clear the keyboard.
+  const androidKeyboardPadding =
+    Platform.OS === "android" && keyboardHeight > 0 && osResizedBy < 100
+      ? keyboardHeight + insets.bottom
+      : 0;
 
   const handleStageLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -358,8 +394,10 @@ export function RoomScreen({
   return (
     <KeyboardAvoidingView
       className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-[#0B0B12]"}`}
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      keyboardVerticalOffset={0}
+      behavior={Platform.OS === "ios" ? "padding" : undefined}
+      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
+      onLayout={handleRootLayout}
+      style={androidKeyboardPadding > 0 ? { paddingBottom: androidKeyboardPadding } : undefined}
     >
       {!isYoutubeLandscape ? (
         <>
@@ -498,57 +536,15 @@ export function RoomScreen({
               </View>
             </View>
           ) : null}
-
-          {viewModel.statusBannerText ? (
-            <View className="mx-4 mb-2.5 bg-[#3B2F12] border border-[#6B4F14] rounded-xl p-3 flex-row justify-between items-center gap-2.5">
-              <View className="flex-1 gap-1">
-                {viewModel.isConnectionLost ? (
-                  <View className="flex-row items-center gap-1.5">
-                    <View className="w-2 h-2 rounded-full bg-[#F59E0B]" />
-                    <Text className="text-[10px] font-extrabold tracking-wider text-[#FBBF24] uppercase">
-                      PLAYING FROM CACHE
-                    </Text>
-                  </View>
-                ) : null}
-                <Text className="text-[#FDE68A] text-xs">{viewModel.statusBannerText}</Text>
-              </View>
-              {viewModel.isConnectionLost ? (
-                <Pressable
-                  className="min-h-[36px] px-3.5 rounded-lg bg-[#F59E0B] justify-center items-center"
-                  onPress={onRetrySync}
-                >
-                  <Text className="text-[#111827] font-bold text-xs">Retry Sync</Text>
-                </Pressable>
-              ) : null}
-            </View>
-          ) : null}
         </>
       ) : null}
 
       {viewModel.isLoadingSync ? (
-        <View className="px-4">
-          <View
-            testID="room-sync-skeleton"
-            className="bg-[#161326] rounded-2xl p-4 border border-[#262040] gap-3"
-          >
-            <View className="flex-row items-center gap-2.5">
-              <ActivityIndicator size="small" color="#A78BFA" />
-              <View className="flex-1 gap-0.5">
-                <Text className="text-sm font-bold text-white">Syncing clock with host...</Text>
-                <Text className="text-xs text-[#9E9EB8]">
-                  Aligning playback to host timestamp...
-                </Text>
-              </View>
-            </View>
-            <View className="flex-row items-center gap-3">
-              <View className="w-14 h-14 rounded-xl bg-[#241B42]" />
-              <View className="flex-1 gap-2">
-                <View className="h-3 w-4/5 rounded-full bg-[#241B42]" />
-                <View className="h-2.5 w-1/2 rounded-full bg-[#1E1738]" />
-              </View>
-            </View>
-            <View className="h-2 w-full rounded-full bg-[#2A2642]" />
-          </View>
+        <View
+          testID="room-sync-skeleton"
+          className="aspect-video w-full items-center justify-center bg-black"
+        >
+          <ActivityIndicator size="small" color="#A78BFA" />
         </View>
       ) : viewModel.mode === "YOUTUBE" ? (
         <View className={isYoutubeLandscape ? "flex-1 bg-black relative" : undefined}>

@@ -2,12 +2,14 @@
   "expo": {
     "name": "ChillTogether",
     "slug": "chilltogether",
+    "owner": "ken-nguyen-2605",
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "dark",
     "platforms": [
       "ios",
-      "android"
+      "android",
+      "web"
     ],
     "ios": {
       "supportsTablet": true,
@@ -15,13 +17,34 @@
     },
     "android": {
       "package": "app.chilltogether.mobile",
-      "softwareKeyboardLayoutMode": "resize"
+      "softwareKeyboardLayoutMode": "resize",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "plugins": [
       "expo-sqlite",
       "expo-secure-store",
       "expo-screen-orientation",
       "expo-audio"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "f7e55ad9-60d6-4ff1-8819-3a1d3438251b"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/f7e55ad9-60d6-4ff1-8819-3a1d3438251b"
+    }
   }
 }
