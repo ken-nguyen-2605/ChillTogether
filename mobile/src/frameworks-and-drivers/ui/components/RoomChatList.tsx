@@ -57,6 +57,21 @@ function isSameGroup(a: ChatMessage | null, b: ChatMessage | null): boolean {
   return !Number.isNaN(gap) && gap >= 0 && gap <= 5 * 60 * 1000;
 }
 
+/**
+ * Two grouped messages only look "stacked" when both are text bubbles and nothing renders
+ * between them (reactions are bare emoji; own pending/failed messages show a status line).
+ */
+function bubblesTouch(
+  upper: ChatMessage | null,
+  lower: ChatMessage | null,
+  isOwn: boolean,
+): boolean {
+  if (!upper || !lower || upper.msgType !== "TEXT" || lower.msgType !== "TEXT") {
+    return false;
+  }
+  return !(isOwn && (upper.syncStatus === "PENDING" || upper.syncStatus === "FAILED"));
+}
+
 interface ChatRowProps {
   msg: ChatMessage;
   isOwn: boolean;
@@ -65,7 +80,36 @@ interface ChatRowProps {
   compact: boolean;
   isFirstInGroup: boolean;
   isLastInGroup: boolean;
+  /** A text bubble from the same sender sits directly above / below this one. */
+  joinsAbove: boolean;
+  joinsBelow: boolean;
   onRetryMessage?: (clientMessageId: string) => void;
+}
+
+const BUBBLE_RADIUS = 18;
+const JOINED_RADIUS = 4;
+
+/**
+ * Messenger-style stacking: the outer side stays fully round, while corners on the
+ * sender's side flatten where a bubble touches its neighbour in the same group.
+ * single → all round; first → bottom flat; middle → top + bottom flat; last → top flat.
+ */
+function getBubbleRadii(isOwn: boolean, joinsAbove: boolean, joinsBelow: boolean) {
+  const top = joinsAbove ? JOINED_RADIUS : BUBBLE_RADIUS;
+  const bottom = joinsBelow ? JOINED_RADIUS : BUBBLE_RADIUS;
+  return isOwn
+    ? {
+        borderTopLeftRadius: BUBBLE_RADIUS,
+        borderBottomLeftRadius: BUBBLE_RADIUS,
+        borderTopRightRadius: top,
+        borderBottomRightRadius: bottom,
+      }
+    : {
+        borderTopRightRadius: BUBBLE_RADIUS,
+        borderBottomRightRadius: BUBBLE_RADIUS,
+        borderTopLeftRadius: top,
+        borderBottomLeftRadius: bottom,
+      };
 }
 
 const ChatMessageRow = React.memo(function ChatMessageRow({
@@ -76,6 +120,8 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
   compact,
   isFirstInGroup,
   isLastInGroup,
+  joinsAbove,
+  joinsBelow,
   onRetryMessage,
 }: ChatRowProps): React.JSX.Element {
   const timeLabel = formatMessageTime(msg.createdAt);
@@ -128,13 +174,14 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
     <View
       className={`${isOwn ? "max-w-[80%]" : "max-w-[85%]"} ${
         compact ? "px-3.5 py-2" : "px-4 py-2.5"
-      } rounded-2xl ${isOwn ? "rounded-br-sm" : "rounded-bl-sm"} ${
+      } ${
         isOwn
           ? isFailed
             ? "bg-[#5B2334] border border-[#EF4444]/60"
             : "bg-[#E05336]"
           : "bg-[#1C1C1C]"
       } ${isPending ? "opacity-75" : ""}`}
+      style={getBubbleRadii(isOwn, joinsAbove, joinsBelow)}
     >
       <Text className="text-sm text-white leading-5">{msg.content}</Text>
     </View>
@@ -144,9 +191,7 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
     return (
       <View className={`items-end gap-1 ${bottomSpacing}`}>
         {showHeader ? (
-          <Text className="text-[11px] text-[#737373]">
-            You{timeLabel ? ` ${timeLabel}` : ""}
-          </Text>
+          <Text className="text-[11px] text-[#737373]">You{timeLabel ? ` ${timeLabel}` : ""}</Text>
         ) : null}
         {body}
         {statusLine}
@@ -247,6 +292,8 @@ export const RoomChatList = React.memo(function RoomChatList({
       const next = index < messages.length - 1 ? messages[index + 1] : null;
       const isFirstInGroup = !isSameGroup(prev, item);
       const isLastInGroup = !isSameGroup(item, next);
+      const joinsAbove = !isFirstInGroup && bubblesTouch(prev, item, isOwn);
+      const joinsBelow = !isLastInGroup && bubblesTouch(item, next, isOwn);
       const senderLabel = getSenderDisplayName(item, currentUserId);
       return (
         <ChatMessageRow
@@ -257,6 +304,8 @@ export const RoomChatList = React.memo(function RoomChatList({
           compact={compact}
           isFirstInGroup={isFirstInGroup}
           isLastInGroup={isLastInGroup}
+          joinsAbove={joinsAbove}
+          joinsBelow={joinsBelow}
           onRetryMessage={onRetryMessage}
         />
       );

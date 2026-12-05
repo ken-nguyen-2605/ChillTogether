@@ -86,12 +86,14 @@ export class RoomController {
     return this.deps.autoCreateRoom.execute({ groupId, selectedMedia });
   }
 
-  shareCode(
-    inviteCode: string,
-    roomTitle?: string,
-    onCopied?: () => void,
-  ): Promise<ShareInviteCodeOutput> {
-    return this.deps.shareInviteCode.execute({ inviteCode, roomTitle, onCopied });
+  /** Copy the invite code to the clipboard only (no share sheet). */
+  copyCode(inviteCode: string): Promise<ShareInviteCodeOutput> {
+    return this.deps.shareInviteCode.execute({ inviteCode, action: "COPY" });
+  }
+
+  /** Open the native share sheet only (does not touch the clipboard). */
+  shareCode(inviteCode: string, roomTitle?: string): Promise<ShareInviteCodeOutput> {
+    return this.deps.shareInviteCode.execute({ inviteCode, roomTitle, action: "SHARE" });
   }
 
   joinRoom(inviteCode: string): Promise<JoinRoomByCodeOutput> {

@@ -18,7 +18,6 @@ import { Ionicons } from "@expo/vector-icons";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {
   INVITE_CODE_PATTERN,
-  MAX_CHAT_MESSAGE_LENGTH,
   type ChatMessage,
   type MediaItem,
   type QueueItem,
@@ -32,6 +31,7 @@ import { extractYoutubeVideoId } from "../../media/media-url-utils";
 import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
 import { YoutubeSyncPlayer } from "../../media/YoutubeSyncPlayer";
 import { formatDuration } from "../components/MediaDiscoverySections";
+import { ChatComposer, DEFAULT_REACTION } from "../components/ChatComposer";
 import { RoomChatList } from "../components/RoomChatList";
 import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
@@ -57,7 +57,10 @@ export interface RoomScreenProps {
   onAddSongToQueue?: (media: MediaItem) => Promise<void>;
   onReorderQueue?: (fromIndex: number, toIndex: number) => Promise<void>;
   onSwitchMode: () => Promise<void>;
-  onShareInviteCode: (onCopied?: () => void) => Promise<void> | void;
+  /** Copy the invite code to the clipboard; resolves true when it was copied. */
+  onCopyInviteCode: () => Promise<boolean>;
+  /** Open the native share sheet with the invite code. */
+  onShareInviteCode: () => Promise<void> | void;
   onSendMessage: (content: string) => void;
   onSendReaction: (emoji: string) => void;
   onRetryMessage?: (clientMessageId: string) => void;
@@ -65,7 +68,6 @@ export interface RoomScreenProps {
 }
 
 const KEYBOARD_GAP = 12;
-const QUICK_REACTIONS = ["🔥", "😂", "😮", "🧡"] as const;
 
 export function RoomScreen({
   viewModel,
@@ -85,6 +87,7 @@ export function RoomScreen({
   onAddSongToQueue,
   onReorderQueue,
   onSwitchMode,
+  onCopyInviteCode,
   onShareInviteCode,
   onSendMessage,
   onSendReaction,
@@ -298,19 +301,31 @@ export function RoomScreen({
     }, 2500);
   }, []);
 
+  // Header code chip: copy to clipboard only, then flash "Copied!".
+  const handleCopyPress = useCallback(async (): Promise<void> => {
+    if (!canShareInviteCode) {
+      return;
+    }
+    const copied = await onCopyInviteCode().catch(() => false);
+    if (copied) {
+      triggerCopiedFeedback();
+    }
+  }, [canShareInviteCode, onCopyInviteCode, triggerCopiedFeedback]);
+
+  // "Share Code" menu item: native share sheet only (no clipboard, no "Copied!" chip state).
   const handleSharePress = useCallback(async (): Promise<void> => {
     if (!canShareInviteCode || isSharing) {
       return;
     }
     setIsSharing(true);
     try {
-      await onShareInviteCode(triggerCopiedFeedback);
+      await onShareInviteCode();
     } catch {
       return;
     } finally {
       setIsSharing(false);
     }
-  }, [canShareInviteCode, isSharing, onShareInviteCode, triggerCopiedFeedback]);
+  }, [canShareInviteCode, isSharing, onShareInviteCode]);
 
   async function handleSwitchMode(): Promise<void> {
     if (!canSwitchMode) {
@@ -432,15 +447,15 @@ export function RoomScreen({
 
             <View className="flex-row items-center gap-1.5">
               <Pressable
-                testID="share-invite-code-button"
+                testID="copy-invite-code-button"
                 accessibilityRole="button"
                 accessibilityLabel={
                   copiedNotice
                     ? `Invite code ${viewModel.inviteCode} copied to clipboard`
-                    : `Share Invite Code ${viewModel.inviteCode}`
+                    : `Copy invite code ${viewModel.inviteCode}`
                 }
-                accessibilityState={{ disabled: !canShareInviteCode || isSharing }}
-                disabled={!canShareInviteCode || isSharing}
+                accessibilityState={{ disabled: !canShareInviteCode }}
+                disabled={!canShareInviteCode}
                 className={`h-9 px-2.5 rounded-full border flex-row items-center justify-center gap-1.5 ${
                   copiedNotice
                     ? "bg-[#143326] border-[#22C55E]"
@@ -449,11 +464,11 @@ export function RoomScreen({
                       : "bg-[#161616] border-[#242424] opacity-50"
                 }`}
                 onPress={() => {
-                  void handleSharePress();
+                  void handleCopyPress();
                 }}
               >
                 <Ionicons
-                  name={copiedNotice ? "checkmark-circle" : "share-outline"}
+                  name={copiedNotice ? "checkmark-circle" : "copy-outline"}
                   size={14}
                   color={copiedNotice ? "#4ADE80" : "#E5E5E5"}
                 />
@@ -674,21 +689,6 @@ export function RoomScreen({
                 </Pressable>
               </View>
 
-              <View className="flex-row items-center justify-between py-1.5 border-b border-[#1F1F1F]">
-                <View className="flex-row items-center gap-2">
-                  {QUICK_REACTIONS.map((emoji) => (
-                    <Pressable
-                      key={emoji}
-                      className="w-8 h-8 rounded-full bg-[#161616] border border-[#242424] items-center justify-center"
-                      onPress={() => onSendReaction(emoji)}
-                    >
-                      <Text className="text-sm">{emoji}</Text>
-                    </Pressable>
-                  ))}
-                </View>
-                <Text className="text-xs text-[#737373]">Horizontal Chat</Text>
-              </View>
-
               <RoomChatList
                 messages={messages}
                 currentUserId={currentUserId}
@@ -699,39 +699,41 @@ export function RoomScreen({
               />
 
               <View className="pt-1">
-                <View className="flex-row items-center bg-[#161616] border border-[#242424] rounded-full pl-3.5 pr-1.5 py-1.5 gap-2">
-                  <TextInput
-                    ref={landscapeChatInputRef}
-                    testID="landscape-chat-input"
-                    className="flex-1 h-[38px] py-0 text-white text-sm"
-                    style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
-                    textAlignVertical="center"
-                    placeholder="Message the watch party..."
-                    placeholderTextColor="#737373"
-                    maxLength={MAX_CHAT_MESSAGE_LENGTH}
-                    returnKeyType="send"
-                    value={draftMessage}
-                    onChangeText={setDraftMessage}
-                    onSubmitEditing={handleSendPress}
-                  />
-                  <Pressable
-                    className={`w-9 h-9 rounded-full items-center justify-center ${
-                      draftMessage.trim().length > 0 ? "bg-[#FF6B4A]" : "bg-[#262626]"
-                    }`}
-                    onPress={handleSendPress}
-                  >
-                    <Ionicons name="paper-plane" size={16} color="#FFFFFF" />
-                  </Pressable>
-                </View>
+                <ChatComposer
+                  inputRef={landscapeChatInputRef}
+                  testID="landscape-chat-input"
+                  placeholder="Message the watch party..."
+                  value={draftMessage}
+                  onChangeText={setDraftMessage}
+                  onSend={handleSendPress}
+                  onSendReaction={onSendReaction}
+                />
               </View>
             </View>
           ) : null}
 
-          {!isYoutubeLandscape && youtubeError ? (
-            <View className="px-4 pt-2">
-              <Text className="text-xs text-[#FCA5A5]" numberOfLines={1}>
-                Playback error ({youtubeError})
-              </Text>
+          {!isYoutubeLandscape ? (
+            <View className="px-4 pt-2.5 pb-1 flex-row items-center gap-3">
+              <View className="flex-1 gap-0.5">
+                <Text className="text-[15px] font-semibold text-white" numberOfLines={1}>
+                  {viewModel.playerTitle}
+                </Text>
+                {youtubeError ? (
+                  <Text className="text-xs text-[#FCA5A5]" numberOfLines={1}>
+                    Playback error ({youtubeError})
+                  </Text>
+                ) : null}
+              </View>
+              <Pressable
+                testID="enter-landscape-button"
+                accessibilityRole="button"
+                accessibilityLabel="Enter Landscape"
+                className="w-11 h-11 rounded-full bg-[#1A1A1A] border border-[#2C2C2C] items-center justify-center active:bg-[#262626]"
+                hitSlop={4}
+                onPress={handleEnterLandscape}
+              >
+                <Ionicons name="expand-outline" size={20} color="#F5F5F5" />
+              </Pressable>
             </View>
           ) : null}
         </View>
@@ -814,22 +816,39 @@ export function RoomScreen({
               </Pressable>
             </View>
 
-            {viewModel.showSongQueue && nextQueueItem && !isKeyboardVisible ? (
+            {viewModel.showSongQueue && !isKeyboardVisible ? (
               <Pressable
                 testID="up-next-row"
                 accessibilityRole="button"
-                accessibilityLabel={`Up next: ${nextQueueItem.title}. Open queue`}
-                className="-mx-3.5 px-3.5 pt-2 pb-0.5 border-t border-[#222222] flex-row items-center gap-2 active:opacity-70"
-                onPress={() => openQueueDrawer("QUEUE")}
+                accessibilityLabel={
+                  nextQueueItem
+                    ? `Up next: ${nextQueueItem.title}. Open queue`
+                    : "Queue is empty. Add a song"
+                }
+                className="-mx-3.5 px-3.5 min-h-[40px] border-t border-[#222222] flex-row items-center gap-2 active:opacity-70"
+                onPress={() => openQueueDrawer(nextQueueItem ? "QUEUE" : "ADD")}
               >
+                <Ionicons name="list" size={15} color="#737373" />
                 <Text className="text-xs text-[#737373]">Up next</Text>
-                <Text className="flex-1 text-xs font-medium text-[#D4D4D4]" numberOfLines={1}>
-                  {nextQueueItem.title}
-                </Text>
-                {queue.length > 1 ? (
-                  <Text className="text-xs text-[#737373]">+{queue.length - 1}</Text>
-                ) : null}
-                <Ionicons name="chevron-forward" size={14} color="#737373" />
+                {nextQueueItem ? (
+                  <>
+                    <Text className="flex-1 text-xs font-medium text-[#D4D4D4]" numberOfLines={1}>
+                      {nextQueueItem.title}
+                    </Text>
+                    {queue.length > 1 ? (
+                      <Text className="text-xs text-[#737373]">+{queue.length - 1}</Text>
+                    ) : null}
+                    <Ionicons name="chevron-forward" size={14} color="#737373" />
+                  </>
+                ) : (
+                  <>
+                    <Text className="flex-1 text-xs text-[#525252]" numberOfLines={1}>
+                      Nothing queued
+                    </Text>
+                    <Ionicons name="add" size={14} color="#FF6B4A" />
+                    <Text className="text-xs font-semibold text-[#FF6B4A]">Add song</Text>
+                  </>
+                )}
               </Pressable>
             ) : null}
           </View>
@@ -837,83 +856,28 @@ export function RoomScreen({
       )}
 
       {!isYoutubeLandscape ? (
-        <View className="flex-1 px-4 pt-1" style={{ paddingBottom: chatBottomPadding }}>
-          <View className="flex-row items-center justify-between py-1.5 border-b border-[#1F1F1F]">
-            <View className="flex-row items-center gap-2">
-              {QUICK_REACTIONS.map((emoji) => (
-                <Pressable
-                  key={emoji}
-                  className="w-8 h-8 rounded-full bg-[#161616] border border-[#242424] items-center justify-center"
-                  onPress={() => onSendReaction(emoji)}
-                >
-                  <Text className="text-sm">{emoji}</Text>
-                </Pressable>
-              ))}
-            </View>
-            {viewModel.mode === "YOUTUBE" ? (
-              <Pressable
-                testID="enter-landscape-button"
-                accessibilityRole="button"
-                accessibilityLabel="Enter Landscape"
-                className="w-8 h-8 rounded-full bg-[#1A1A1A] border border-[#2C2C2C] items-center justify-center"
-                onPress={handleEnterLandscape}
-              >
-                <Ionicons name="expand-outline" size={15} color="#E5E5E5" />
-              </Pressable>
-            ) : viewModel.showSongQueue ? (
-              <Pressable
-                testID="open-queue-button"
-                accessibilityRole="button"
-                accessibilityLabel={`Open queue, ${queue.length} ${
-                  queue.length === 1 ? "track" : "tracks"
-                }`}
-                className="h-8 px-3 rounded-full bg-[#1A1A1A] border border-[#2C2C2C] flex-row items-center gap-1.5 active:bg-[#262626]"
-                onPress={() => openQueueDrawer("QUEUE")}
-              >
-                <Ionicons name="list" size={14} color="#E5E5E5" />
-                <Text className="text-xs font-semibold text-[#E5E5E5]">
-                  Queue{queue.length > 0 ? ` · ${queue.length}` : ""}
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-
+        <View
+          className="flex-1 px-4 mt-2 border-t border-[#1A1A1A]"
+          style={{ paddingBottom: chatBottomPadding }}
+        >
           <RoomChatList
             messages={messages}
             currentUserId={currentUserId}
             isOffline={viewModel.isConnectionLost}
-            emptySubtitle="Tap a reaction above or send a message below."
+            emptySubtitle={`Send a message, or tap ${DEFAULT_REACTION} to react.`}
             onRetryMessage={onRetryMessage}
           />
 
           <View className="pt-1 pb-1">
-            <View className="flex-row items-center bg-[#161616] border border-[#242424] rounded-full pl-3.5 pr-1.5 py-1.5 gap-2">
-              <Pressable hitSlop={8} onPress={() => onSendReaction("🧡")}>
-                <Ionicons name="happy-outline" size={20} color="#737373" />
-              </Pressable>
-              <TextInput
-                ref={portraitChatInputRef}
-                testID="room-chat-input"
-                className="flex-1 h-[38px] py-0 text-white text-sm"
-                style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
-                textAlignVertical="center"
-                placeholder="Message the room..."
-                placeholderTextColor="#737373"
-                maxLength={MAX_CHAT_MESSAGE_LENGTH}
-                returnKeyType="send"
-                value={draftMessage}
-                onChangeText={setDraftMessage}
-                onSubmitEditing={handleSendPress}
-              />
-              <Pressable
-                className={`w-9 h-9 rounded-full items-center justify-center ${
-                  draftMessage.trim().length > 0 ? "bg-[#FF6B4A]" : "bg-[#262626]"
-                }`}
-                onPress={handleSendPress}
-              >
-                <Ionicons name="paper-plane" size={16} color="#FFFFFF" />
-              </Pressable>
-            </View>
+            <ChatComposer
+              inputRef={portraitChatInputRef}
+              testID="room-chat-input"
+              placeholder="Message the room..."
+              value={draftMessage}
+              onChangeText={setDraftMessage}
+              onSend={handleSendPress}
+              onSendReaction={onSendReaction}
+            />
           </View>
         </View>
       ) : null}

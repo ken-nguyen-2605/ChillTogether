@@ -51,11 +51,8 @@ export function SearchScreen({
   const { submittedQuery, catalog, isLoading, statusMessage, runSearch, selectMediaAndStartRoom } =
     useMediaDiscovery(controller, onEnteredRoom, { autoLoadInitialFeed: !submitId });
 
-  const { matchingRecents, liveSuggestions, refreshRecentSearches } = useSearchSuggestions(
-    controller,
-    query,
-    isSuggesting,
-  );
+  const { matchingRecents, liveSuggestions, refreshRecentSearches, removeRecentSearch } =
+    useSearchSuggestions(controller, query, isSuggesting);
 
   const executeSearch = useCallback(
     async (rawQuery: string): Promise<void> => {
@@ -178,6 +175,9 @@ export function SearchScreen({
             void executeSearch(term);
           }}
           onFillSuggestion={handleFillSuggestion}
+          onRemoveRecent={(term) => {
+            void removeRecentSearch(term);
+          }}
           onClearRecents={matchingRecents.length > 0 ? handleClearRecents : undefined}
         />
       ) : (

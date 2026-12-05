@@ -687,20 +687,29 @@ export default function App(): React.JSX.Element {
     };
   }, [activeSession, controller]);
 
-  const handleShareInviteCode = useCallback(
-    async (onCopied?: () => void): Promise<void> => {
-      if (!activeSession) {
-        return;
-      }
-      const roomTitle = activeSession.mode === "YOUTUBE" ? "Watch Party" : "Music Room";
-      try {
-        await controller.shareCode(activeSession.inviteCode, roomTitle, onCopied);
-      } catch {
-        return;
-      }
-    },
-    [activeSession, controller],
-  );
+  const handleCopyInviteCode = useCallback(async (): Promise<boolean> => {
+    if (!activeSession) {
+      return false;
+    }
+    try {
+      const { copiedToClipboard } = await controller.copyCode(activeSession.inviteCode);
+      return copiedToClipboard;
+    } catch {
+      return false;
+    }
+  }, [activeSession, controller]);
+
+  const handleShareInviteCode = useCallback(async (): Promise<void> => {
+    if (!activeSession) {
+      return;
+    }
+    const roomTitle = activeSession.mode === "YOUTUBE" ? "Watch Party" : "Music Room";
+    try {
+      await controller.shareCode(activeSession.inviteCode, roomTitle);
+    } catch {
+      return;
+    }
+  }, [activeSession, controller]);
 
   return (
     <GestureHandlerRootView style={styles.root}>
@@ -723,7 +732,11 @@ export default function App(): React.JSX.Element {
             />
           ) : activeSession ? (
             <RoomScreen
-              viewModel={presenter.presentRoom(activeSession, connectionStatus, isInitialSyncPending)}
+              viewModel={presenter.presentRoom(
+                activeSession,
+                connectionStatus,
+                isInitialSyncPending,
+              )}
               messages={roomMessages}
               queue={roomQueue}
               currentUserId={guestId}
@@ -746,6 +759,7 @@ export default function App(): React.JSX.Element {
                 await controller.switchMode(activeSession.groupId, nextMode);
                 setRoomQueue([]);
               }}
+              onCopyInviteCode={handleCopyInviteCode}
               onShareInviteCode={handleShareInviteCode}
               onSendMessage={(content) => handleSendRoomMessage(content, "TEXT")}
               onSendReaction={(emoji) => handleSendRoomMessage(emoji, "REACTION")}

@@ -1,17 +1,10 @@
 import React, { useState } from "react";
-import {
-  ActivityIndicator,
-  Keyboard,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { ActivityIndicator, Keyboard, Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { INVITE_CODE_PATTERN, type RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
+import { RoomCodeInput, toRoomCodeDisplay } from "../components/RoomCodeInput";
 import { MediaDiscoverySkeleton } from "../components/MediaDiscoverySkeleton";
 import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
 
@@ -49,16 +42,14 @@ export function HomeScreen({
     catalog,
     isLoading,
     statusMessage,
-    setStatusMessage,
+    // setStatusMessage, // used by the (commented-out) notifications button
     selectMediaAndStartRoom,
   } = useMediaDiscovery(controller, onEnteredRoom);
 
   function handleInviteCodeChange(text: string): void {
-    const sanitized = text
-      .replace(/[^a-zA-Z0-9]/g, "")
-      .toUpperCase()
-      .slice(0, 6);
-    setInviteCode(sanitized);
+    // Keep letters (incl. IME-composed ones like "à") exactly as typed so Telex/VNI composition
+    // isn't interrupted; only drop spaces/punctuation (e.g. from a pasted "ABC-123").
+    setInviteCode(/[^\p{L}\p{N}]/u.test(text) ? text.replace(/[^\p{L}\p{N}]/gu, "") : text);
     if (joinError) {
       setJoinError(null);
     }
@@ -68,9 +59,13 @@ export function HomeScreen({
     if (isJoining) {
       return;
     }
-    const normalized = inviteCode.trim().toUpperCase();
+    const normalized = toRoomCodeDisplay(inviteCode.trim());
     if (!INVITE_CODE_PATTERN.test(normalized)) {
-      setJoinError("Enter a valid 6-character invite code.");
+      setJoinError(
+        normalized.length < 6
+          ? "Room codes are 6 characters."
+          : "Room codes only use letters A–Z and numbers 0–9.",
+      );
       return;
     }
     setJoinError(null);
@@ -100,6 +95,8 @@ export function HomeScreen({
           <Text className="text-[20px] font-bold text-white tracking-tight">ChillTogether</Text>
         </View>
         <View className="flex-row items-center gap-2">
+          {/* Notifications are not implemented yet — restore this button (and `setStatusMessage`
+              from useMediaDiscovery above) once there is a notification feed.
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notifications"
@@ -108,6 +105,7 @@ export function HomeScreen({
           >
             <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
           </Pressable>
+          */}
           {onOpenSearch ? (
             <Pressable
               testID="open-search-button"
@@ -125,32 +123,20 @@ export function HomeScreen({
       {/* Compact Inline Room Code Bar */}
       <View className="gap-2">
         <View className="flex-row items-center gap-2">
-          <View className="flex-1 flex-row items-center h-[44px] bg-[#161616] rounded-xl px-3 gap-2">
-            <Ionicons name="key-outline" size={16} color="#737373" />
-            <TextInput
-              testID="invite-code-input"
-              className="flex-1 h-full py-0 text-white text-sm font-medium tracking-wider"
-              style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
-              textAlignVertical="center"
-              placeholder="Enter 6-char room code"
-              placeholderTextColor="#737373"
-              autoCapitalize="characters"
-              autoCorrect={false}
-              editable={!isJoining}
-              maxLength={6}
-              returnKeyType="go"
-              value={inviteCode}
-              onChangeText={handleInviteCodeChange}
-              onSubmitEditing={() => {
-                if (!inviteCode.trim()) {
-                  setJoinError(null);
-                  Keyboard.dismiss();
-                  return;
-                }
-                void handleJoinByCode();
-              }}
-            />
-          </View>
+          <RoomCodeInput
+            testID="invite-code-input"
+            value={inviteCode}
+            editable={!isJoining}
+            onChangeText={handleInviteCodeChange}
+            onSubmit={() => {
+              if (!inviteCode.trim()) {
+                setJoinError(null);
+                Keyboard.dismiss();
+                return;
+              }
+              void handleJoinByCode();
+            }}
+          />
           <Pressable
             testID="join-room-button"
             accessibilityRole="button"
