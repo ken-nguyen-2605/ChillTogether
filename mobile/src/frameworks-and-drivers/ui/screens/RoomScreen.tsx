@@ -64,6 +64,7 @@ export interface RoomScreenProps {
   onLeaveRoom: () => void;
 }
 
+const KEYBOARD_GAP = 12;
 const QUICK_REACTIONS = ["🔥", "😂", "😮", "🧡"] as const;
 
 export function RoomScreen({
@@ -223,6 +224,7 @@ export function RoomScreen({
     onTrackEnded,
   });
 
+  const nextQueueItem = queue.length > 0 ? queue[0] : null;
   const activeDurationMs = audioPlayer.durationMs;
   const activePositionMs = audioPlayer.positionMs;
   const displayElapsedMs = scrubPreviewMs ?? activePositionMs;
@@ -262,6 +264,8 @@ export function RoomScreen({
     Platform.OS === "android" && keyboardHeight > 0 && osResizedBy < 100
       ? keyboardHeight + insets.bottom
       : 0;
+  // Same breathing room between the message bar and the keyboard on both platforms.
+  const chatBottomPadding = isKeyboardVisible ? KEYBOARD_GAP : Math.max(insets.bottom, 8);
 
   const handleStageLayout = useCallback((event: LayoutChangeEvent) => {
     const { width, height } = event.nativeEvent.layout;
@@ -395,7 +399,9 @@ export function RoomScreen({
     <KeyboardAvoidingView
       className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-[#0A0A0A]"}`}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      keyboardVerticalOffset={Platform.OS === "ios" ? insets.top : 0}
+      // The KAV frame already starts below the SafeAreaView's top padding (frame.y = insets.top),
+      // so an extra insets.top offset double-counts the notch and leaves a gap above the keyboard.
+      keyboardVerticalOffset={0}
       onLayout={handleRootLayout}
       style={androidKeyboardPadding > 0 ? { paddingBottom: androidKeyboardPadding } : undefined}
     >
@@ -807,15 +813,31 @@ export function RoomScreen({
                 <Ionicons name="play-skip-forward" size={20} color="#A3A3A3" />
               </Pressable>
             </View>
+
+            {viewModel.showSongQueue && nextQueueItem && !isKeyboardVisible ? (
+              <Pressable
+                testID="up-next-row"
+                accessibilityRole="button"
+                accessibilityLabel={`Up next: ${nextQueueItem.title}. Open queue`}
+                className="-mx-3.5 px-3.5 pt-2 pb-0.5 border-t border-[#222222] flex-row items-center gap-2 active:opacity-70"
+                onPress={() => openQueueDrawer("QUEUE")}
+              >
+                <Text className="text-xs text-[#737373]">Up next</Text>
+                <Text className="flex-1 text-xs font-medium text-[#D4D4D4]" numberOfLines={1}>
+                  {nextQueueItem.title}
+                </Text>
+                {queue.length > 1 ? (
+                  <Text className="text-xs text-[#737373]">+{queue.length - 1}</Text>
+                ) : null}
+                <Ionicons name="chevron-forward" size={14} color="#737373" />
+              </Pressable>
+            ) : null}
           </View>
         </View>
       )}
 
       {!isYoutubeLandscape ? (
-        <View
-          className="flex-1 px-4 pt-1"
-          style={{ paddingBottom: isKeyboardVisible ? 6 : Math.max(insets.bottom, 8) }}
-        >
+        <View className="flex-1 px-4 pt-1" style={{ paddingBottom: chatBottomPadding }}>
           <View className="flex-row items-center justify-between py-1.5 border-b border-[#1F1F1F]">
             <View className="flex-row items-center gap-2">
               {QUICK_REACTIONS.map((emoji) => (
