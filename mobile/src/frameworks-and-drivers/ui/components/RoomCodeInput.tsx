@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Animated, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { colors } from "@frameworks/ui/theme/colors";
 
 /**
  * Layer 4 (Frameworks & Drivers): Room code text field that always *shows* uppercase.
@@ -48,7 +49,7 @@ function BlinkingCaret(): React.JSX.Element {
         height: 20,
         marginLeft: 1,
         borderRadius: 1,
-        backgroundColor: "#FF6B4A",
+        backgroundColor: colors.primary.DEFAULT,
       }}
     />
   );

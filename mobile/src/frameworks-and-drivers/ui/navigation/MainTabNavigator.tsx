@@ -7,6 +7,7 @@ import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
 import { LibraryScreen } from "../screens/LibraryScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
+import { colors } from "@frameworks/ui/theme/colors";
 
 export type MainTabParamList = {
   Feed: undefined;
@@ -51,7 +52,7 @@ export function MainTabNavigator({
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: "#FF6B4A",
+        tabBarActiveTintColor: colors.primary.DEFAULT,
         tabBarInactiveTintColor: "#737373",
         tabBarStyle: {
           backgroundColor: "#0F0F0F",
@@ -115,11 +116,7 @@ export function MainTabNavigator({
       </Tab.Screen>
       <Tab.Screen name="Settings">
         {() => (
-          <SettingsScreen
-            controller={controller}
-            displayName={displayName}
-            onUpdateDisplayName={onUpdateDisplayName}
-          />
+          <SettingsScreen displayName={displayName} onUpdateDisplayName={onUpdateDisplayName} />
         )}
       </Tab.Screen>
     </Tab.Navigator>

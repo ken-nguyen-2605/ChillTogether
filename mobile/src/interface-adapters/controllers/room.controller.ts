@@ -5,7 +5,6 @@ import type {
   QueueItem,
   RoomMode,
   RoomSession,
-  YoutubeLandscapeChatOption,
 } from "@enterprise/entities";
 import type { MediaDiscoveryResult, TrackChangeDirection } from "@application/repositories";
 import type {
@@ -17,7 +16,6 @@ import type {
   ChatWhilePlayingUseCase,
   GetRecentSearchesUseCase,
   GetSearchSuggestionsUseCase,
-  GetYoutubeChatOptionUseCase,
   JoinRoomByCodeOutput,
   JoinRoomByCodeUseCase,
   LoadCachedChatHistoryUseCase,
@@ -33,7 +31,6 @@ import type {
   SearchMediaUseCase,
   SendChatMessageUseCase,
   SendLiveChatMessageInput,
-  SetYoutubeChatOptionUseCase,
   ShareInviteCodeOutput,
   ShareInviteCodeUseCase,
   SongQueueSubscription,
@@ -59,8 +56,6 @@ export interface RoomControllerDeps {
   loadChatHistory: LoadCachedChatHistoryUseCase;
   chatWhilePlaying?: ChatWhilePlayingUseCase;
   changeRoomType: ChangeRoomTypeUseCase;
-  getYoutubeChatOption: GetYoutubeChatOptionUseCase;
-  setYoutubeChatOption: SetYoutubeChatOptionUseCase;
 }
 
 export class RoomController {
@@ -218,13 +213,5 @@ export class RoomController {
 
   switchMode(groupId: string, targetMode: RoomMode): Promise<void> {
     return this.deps.changeRoomType.execute({ groupId, targetMode });
-  }
-
-  getYoutubeChatOption(): Promise<YoutubeLandscapeChatOption> {
-    return this.deps.getYoutubeChatOption.execute();
-  }
-
-  setYoutubeChatOption(option: YoutubeLandscapeChatOption): Promise<void> {
-    return this.deps.setYoutubeChatOption.execute({ option });
   }
 }

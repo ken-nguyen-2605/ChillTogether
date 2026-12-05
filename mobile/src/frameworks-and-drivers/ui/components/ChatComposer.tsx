@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { MAX_CHAT_MESSAGE_LENGTH } from "@enterprise/entities";
+import { colors } from "@frameworks/ui/theme/colors";
 
 /**
  * Layer 4 (Frameworks & Drivers): Room chat composer.
@@ -70,7 +71,7 @@ export function ChatComposer({
           <Ionicons
             name={isTrayOpen ? "happy" : "happy-outline"}
             size={22}
-            color={isTrayOpen ? "#FF6B4A" : "#8A8A8A"}
+            color={isTrayOpen ? colors.primary.DEFAULT : "#8A8A8A"}
           />
         </Pressable>
         <TextInput
@@ -92,7 +93,7 @@ export function ChatComposer({
             testID="send-message-button"
             accessibilityRole="button"
             accessibilityLabel="Send message"
-            className="w-9 h-9 rounded-full items-center justify-center bg-[#FF6B4A] active:opacity-90"
+            className="w-9 h-9 rounded-full items-center justify-center bg-primary active:opacity-90"
             onPress={onSend}
           >
             <Ionicons name="paper-plane" size={16} color="#0A0A0A" />

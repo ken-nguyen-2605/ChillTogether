@@ -21,7 +21,7 @@ export interface HomeScreenProps {
 
 function BrandWaveIcon(): React.JSX.Element {
   return (
-    <View className="w-9 h-9 rounded-xl bg-[#FF6B4A] items-center justify-center flex-row gap-[3px]">
+    <View className="w-9 h-9 rounded-xl bg-primary items-center justify-center flex-row gap-[3px]">
       <View className="w-[3px] h-2.5 rounded-full bg-white" />
       <View className="w-[3px] h-4 rounded-full bg-white" />
       <View className="w-[3px] h-3 rounded-full bg-white" />

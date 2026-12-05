@@ -178,7 +178,7 @@ const ChatMessageRow = React.memo(function ChatMessageRow({
         isOwn
           ? isFailed
             ? "bg-[#5B2334] border border-[#EF4444]/60"
-            : "bg-[#E05336]"
+            : "bg-primary-dark"
           : "bg-[#1C1C1C]"
       } ${isPending ? "opacity-75" : ""}`}
       style={getBubbleRadii(isOwn, joinsAbove, joinsBelow)}
@@ -342,7 +342,7 @@ export const RoomChatList = React.memo(function RoomChatList({
       {hasUnreadBelow ? (
         <Pressable
           testID="chat-jump-to-bottom"
-          className="self-center absolute bottom-2 px-3.5 py-1.5 rounded-full bg-[#FF6B4A] border border-white/15 flex-row items-center gap-1.5"
+          className="self-center absolute bottom-2 px-3.5 py-1.5 rounded-full bg-primary border border-white/15 flex-row items-center gap-1.5"
           onPress={() => scrollToBottom(true)}
         >
           <Ionicons name="arrow-down" size={13} color="#FFFFFF" />

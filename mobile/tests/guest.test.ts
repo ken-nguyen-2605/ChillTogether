@@ -41,15 +41,10 @@ test("invalid stored identities are replaced and unavailable storage keeps an in
   assert.equal(await unavailable.getGuestId(), await unavailable.getGuestId());
 });
 
-test("YouTube settings survive reopening and remain independent of the guest identity", async () => {
+test("guest identity survives reopening the app", async () => {
   const device = storage();
-  device.values.set("chilltogether_yt_landscape_chat", "OPTION_B_AUTO_ROTATE_PORTRAIT");
-  const preferences = new DevicePreferencesRepository(device);
-  const id = await preferences.getGuestId();
-  assert.equal(await preferences.getYoutubeChatPreference(), "OPTION_B_AUTO_ROTATE_PORTRAIT");
-  await preferences.saveYoutubeChatPreference("OPTION_A_HIDE_VIDEO");
+  const id = await new DevicePreferencesRepository(device).getGuestId();
   const reopened = new DevicePreferencesRepository(device);
-  assert.equal(await reopened.getYoutubeChatPreference(), "OPTION_A_HIDE_VIDEO");
   assert.equal(await reopened.getGuestId(), id);
 });
 

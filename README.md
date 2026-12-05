@@ -54,7 +54,7 @@ ChillTogether/
    - Synchronized playback state (`<= 500 ms` drift) across Music & YouTube (`UC-06`)
    - Collaborative Music queue add & drag-and-drop reorder (`UC-07`, `UC-08`)
    - Persistent room chat & Music ↔ YouTube mode switching (`UC-09`, `UC-10`)
-   - Configurable YouTube landscape chat mode: Option A (landscape overlay) vs. Option B (auto-rotate to portrait split-view) (`UC-11`)
+   - YouTube landscape chat: opens a side-by-side chat panel next to the video without leaving landscape (`UC-11`)
 2. **Unified Backend (`server/` / `@chilltogether/server`)** — A single Node.js process mounting both **Express.js** (stateless REST API) and **Socket.IO** (room-scoped WSS channels) on the same HTTP server, backed by **PostgreSQL** (`schema.sql`).
 
 ---
@@ -108,7 +108,7 @@ The app opens directly on Feed. Start a song or YouTube video to create a room, 
 
 Each device keeps its own guest ID locally. The same ID is sent in the HTTP `X-Guest-Id` header and the Socket.IO guest handshake, keeping room hosts, chat senders and queue requesters consistent. It identifies a guest device and is not a login token. Media discovery and health checks do not require an identity header.
 
-Open **Settings** to change YouTube landscape chat behavior. This preference and recent searches are stored on the device. Guest IDs do not provide cross-device account synchronization.
+Open **Settings** to change your display name. Your display name and recent searches are stored on the device. Guest IDs do not provide cross-device account synchronization.
 
 The active account-oriented UC-01/UC-02 code, endpoints and configuration have been consolidated into this guest flow by team decision. The historical change log below records the earlier implementation and this scope revision.
 

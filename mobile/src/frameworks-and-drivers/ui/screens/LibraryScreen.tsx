@@ -4,6 +4,7 @@ import { Ionicons } from "@expo/vector-icons";
 import type { MediaItem, RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { formatDuration } from "../components/MediaDiscoverySections";
+import { colors } from "@frameworks/ui/theme/colors";
 
 export interface LibraryScreenProps {
   controller: RoomController;
@@ -128,7 +129,7 @@ export function LibraryScreen({
 
                 <View className="w-8 h-8 items-center justify-center">
                   {isStarting ? (
-                    <ActivityIndicator size="small" color="#FF6B4A" />
+                    <ActivityIndicator size="small" color={colors.primary.DEFAULT} />
                   ) : (
                     <Ionicons name="ellipsis-horizontal" size={18} color="#737373" />
                   )}

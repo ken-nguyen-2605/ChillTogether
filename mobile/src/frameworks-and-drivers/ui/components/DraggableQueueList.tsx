@@ -11,6 +11,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import type { QueueItem } from "@enterprise/entities";
+import { colors } from "@frameworks/ui/theme/colors";
 
 type RowPanGesture = ReturnType<typeof Gesture.Pan>;
 
@@ -63,7 +64,7 @@ function DraggableQueueRow({
         ],
         zIndex: 100,
         elevation: 10,
-        borderColor: "#FF6B4A",
+        borderColor: colors.primary.DEFAULT,
       };
     }
 

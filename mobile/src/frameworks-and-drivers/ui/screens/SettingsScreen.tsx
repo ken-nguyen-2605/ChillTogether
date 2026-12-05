@@ -1,21 +1,17 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import type { YoutubeLandscapeChatOption } from "@enterprise/entities";
-import type { RoomController } from "@interface/controllers/room.controller";
 import {
   MAX_DISPLAY_NAME_LENGTH,
   normalizeDisplayName,
 } from "../../repositories/local/display-name.store";
 
 export interface SettingsScreenProps {
-  controller: RoomController;
   displayName: string;
   onUpdateDisplayName: (nextName: string) => Promise<void>;
 }
 
 export function SettingsScreen({
-  controller,
   displayName,
   onUpdateDisplayName,
 }: SettingsScreenProps): React.JSX.Element {
@@ -25,8 +21,6 @@ export function SettingsScreen({
   const [isSavingName, setIsSavingName] = useState(false);
   const [nameSaved, setNameSaved] = useState(false);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [youtubeChatOption, setYoutubeChatOption] =
-    useState<YoutubeLandscapeChatOption>("OPTION_A_HIDE_VIDEO");
 
   if (syncedDisplayName !== displayName) {
     setSyncedDisplayName(displayName);
@@ -40,24 +34,6 @@ export function SettingsScreen({
       }
     };
   }, []);
-
-  useEffect(() => {
-    let active = true;
-    controller
-      .getYoutubeChatOption()
-      .then((option) => {
-        if (active) setYoutubeChatOption(option);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [controller]);
-
-  async function handleSelectOption(option: YoutubeLandscapeChatOption): Promise<void> {
-    setYoutubeChatOption(option);
-    await controller.setYoutubeChatOption(option).catch(() => {});
-  }
 
   async function handleSaveDisplayName(): Promise<void> {
     if (isSavingName) return;
@@ -103,9 +79,7 @@ export function SettingsScreen({
     >
       <View className="gap-1">
         <Text className="text-2xl font-bold text-white">Settings</Text>
-        <Text className="text-sm text-[#A3A3A3]">
-          Manage your display name and watch party preferences.
-        </Text>
+        <Text className="text-sm text-[#A3A3A3]">Manage your display name.</Text>
       </View>
 
       <View className="bg-[#141414] rounded-2xl p-4 gap-3">
@@ -177,60 +151,6 @@ export function SettingsScreen({
             <Text className="text-xs font-semibold text-[#86EFAC]">Display name updated</Text>
           </View>
         ) : null}
-      </View>
-
-      <View className="bg-[#141414] rounded-2xl p-4 gap-3">
-        <Text className="text-sm font-semibold text-white">Landscape Chat Behavior (YouTube)</Text>
-        <Pressable
-          className={`p-3.5 rounded-xl border flex-row items-center gap-3 ${
-            youtubeChatOption === "OPTION_A_HIDE_VIDEO"
-              ? "bg-[#1C1C1C] border-[#FF6B4A]/60"
-              : "bg-[#0F0F0F] border-[#222222]"
-          }`}
-          onPress={() => {
-            void handleSelectOption("OPTION_A_HIDE_VIDEO");
-          }}
-        >
-          <Ionicons
-            name={
-              youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "checkmark-circle" : "ellipse-outline"
-            }
-            size={20}
-            color={youtubeChatOption === "OPTION_A_HIDE_VIDEO" ? "#FF6B4A" : "#525252"}
-          />
-          <View className="flex-1">
-            <Text className="text-sm font-semibold text-white">Side-by-side chat</Text>
-            <Text className="text-xs text-[#A3A3A3] mt-0.5">
-              Stays in landscape and opens chat next to the video.
-            </Text>
-          </View>
-        </Pressable>
-        <Pressable
-          className={`p-3.5 rounded-xl border flex-row items-center gap-3 ${
-            youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT"
-              ? "bg-[#1C1C1C] border-[#FF6B4A]/60"
-              : "bg-[#0F0F0F] border-[#222222]"
-          }`}
-          onPress={() => {
-            void handleSelectOption("OPTION_B_AUTO_ROTATE_PORTRAIT");
-          }}
-        >
-          <Ionicons
-            name={
-              youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT"
-                ? "checkmark-circle"
-                : "ellipse-outline"
-            }
-            size={20}
-            color={youtubeChatOption === "OPTION_B_AUTO_ROTATE_PORTRAIT" ? "#FF6B4A" : "#525252"}
-          />
-          <View className="flex-1">
-            <Text className="text-sm font-semibold text-white">Rotate to portrait</Text>
-            <Text className="text-xs text-[#A3A3A3] mt-0.5">
-              Keeps the video visible at the top with the keyboard below.
-            </Text>
-          </View>
-        </Pressable>
       </View>
     </ScrollView>
   );

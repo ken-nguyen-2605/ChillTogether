@@ -1,4 +1,3 @@
-export type { IPreferencesRepository } from "./preferences.repository";
 export type { IChatRepository, SendChatMessageOptions } from "./chat.repository";
 export type { IMediaRepository, MediaDiscoveryResult } from "./media.repository";
 export type {

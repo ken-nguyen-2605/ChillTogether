@@ -21,12 +21,8 @@ import {
   type ChatMessage,
   type MediaItem,
   type QueueItem,
-  type YoutubeLandscapeChatOption,
 } from "@enterprise/entities";
-import type {
-  RoomViewModel,
-  YoutubeChatLayoutBehavior,
-} from "@interface/presenters/room.presenter";
+import type { RoomViewModel } from "@interface/presenters/room.presenter";
 import { extractYoutubeVideoId } from "../../media/media-url-utils";
 import { useFullscreenOrientation } from "../hooks/useFullscreenOrientation";
 import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
@@ -36,6 +32,7 @@ import { ChatComposer, DEFAULT_REACTION } from "../components/ChatComposer";
 import { RoomChatList } from "../components/RoomChatList";
 import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
+import { colors } from "@frameworks/ui/theme/colors";
 
 export interface RoomScreenProps {
   viewModel: RoomViewModel;
@@ -43,11 +40,6 @@ export interface RoomScreenProps {
   queue?: QueueItem[];
   currentUserId?: string;
   clockOffsetMs?: number;
-  youtubeChatOption?: YoutubeLandscapeChatOption;
-  onResolveLandscapeYoutubeChatTap?: (
-    isLandscape: boolean,
-    preference: YoutubeLandscapeChatOption,
-  ) => YoutubeChatLayoutBehavior;
   onTogglePlayPause: (currentPositionMs: number) => void;
   onSetPlayState?: (isPlaying: boolean, currentPositionMs: number) => void;
   onSeek: (targetPositionMs: number) => void;
@@ -79,8 +71,6 @@ export function RoomScreen({
   queue = [],
   currentUserId = "user_local",
   clockOffsetMs = 0,
-  youtubeChatOption = "OPTION_A_HIDE_VIDEO",
-  onResolveLandscapeYoutubeChatTap,
   onTogglePlayPause,
   onSetPlayState,
   onSeek,
@@ -373,7 +363,11 @@ export function RoomScreen({
     fullscreenOrientation.enterLandscape();
   }, [fullscreenOrientation]);
 
-  const handleLandscapeChatTap = useCallback(async (): Promise<void> => {
+  // UC-11: in landscape, chat opens in a panel beside the still-visible video (YouTube API policy
+  // requires the player to stay visible, unobscured and >= 200x200 while it plays). Focus the input
+  // right away: people open chat to react to what just happened. The player is pinned to the top of
+  // the stage, so the keyboard covers empty space rather than the video.
+  const handleLandscapeChatTap = useCallback((): void => {
     // Tapping Chat again closes the side panel.
     if (landscapeChatOverlayOpen) {
       Keyboard.dismiss();
@@ -381,52 +375,15 @@ export function RoomScreen({
       return;
     }
 
-    const behavior: YoutubeChatLayoutBehavior = onResolveLandscapeYoutubeChatTap
-      ? onResolveLandscapeYoutubeChatTap(isLandscape, youtubeChatOption)
-      : {
-          shouldRotateToPortrait: false,
-          showSideChatPanel: isLandscape,
-          focusKeyboardImmediately: !isLandscape,
-        };
-
-    if (behavior.shouldRotateToPortrait) {
-      await handleExitLandscape();
-      if (behavior.focusKeyboardImmediately) {
-        if (focusTimerRef.current) {
-          clearTimeout(focusTimerRef.current);
-        }
-        focusTimerRef.current = setTimeout(() => {
-          portraitChatInputRef.current?.focus();
-          focusTimerRef.current = null;
-        }, 450);
-      }
-      return;
+    setLandscapeChatOverlayOpen(true);
+    if (focusTimerRef.current) {
+      clearTimeout(focusTimerRef.current);
     }
-
-    if (behavior.showSideChatPanel) {
-      setLandscapeChatOverlayOpen(true);
-      if (behavior.focusKeyboardImmediately) {
-        if (focusTimerRef.current) {
-          clearTimeout(focusTimerRef.current);
-        }
-        focusTimerRef.current = setTimeout(() => {
-          landscapeChatInputRef.current?.focus();
-          focusTimerRef.current = null;
-        }, 120);
-      }
-      return;
-    }
-
-    if (behavior.focusKeyboardImmediately) {
-      portraitChatInputRef.current?.focus();
-    }
-  }, [
-    handleExitLandscape,
-    isLandscape,
-    landscapeChatOverlayOpen,
-    onResolveLandscapeYoutubeChatTap,
-    youtubeChatOption,
-  ]);
+    focusTimerRef.current = setTimeout(() => {
+      landscapeChatInputRef.current?.focus();
+      focusTimerRef.current = null;
+    }, 120);
+  }, [landscapeChatOverlayOpen]);
 
   const stageWidth = stageLayout.width > 0 ? stageLayout.width : windowWidth;
   const stageHeight =
@@ -624,7 +581,7 @@ export function RoomScreen({
           testID="room-sync-skeleton"
           className="aspect-video w-full items-center justify-center bg-black"
         >
-          <ActivityIndicator size="small" color="#FF6B4A" />
+          <ActivityIndicator size="small" color={colors.primary.DEFAULT} />
         </View>
       ) : viewModel.mode === "YOUTUBE" ? (
         <View className={isYoutubeLandscape ? "flex-1 flex-row bg-black" : undefined}>
@@ -721,7 +678,7 @@ export function RoomScreen({
                 className={`w-11 h-11 rounded-full items-center justify-center ${
                   showLandscapeChatOverlay
                     ? "bg-[#262626] active:bg-[#333333]"
-                    : "bg-[#FF6B4A] active:opacity-90"
+                    : "bg-primary active:opacity-90"
                 }`}
                 onPress={() => {
                   void handleLandscapeChatTap();
@@ -827,7 +784,7 @@ export function RoomScreen({
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={viewModel.isPlaying ? "Pause" : "Play"}
-                className="w-12 h-12 rounded-full bg-[#FF6B4A] items-center justify-center active:opacity-90"
+                className="w-12 h-12 rounded-full bg-primary items-center justify-center active:opacity-90"
                 disabled={viewModel.isEmptyRoom}
                 onPress={() => onTogglePlayPause(displayElapsedMs)}
               >
@@ -882,8 +839,8 @@ export function RoomScreen({
                     <Text className="flex-1 text-xs text-[#525252]" numberOfLines={1}>
                       Nothing queued
                     </Text>
-                    <Ionicons name="add" size={14} color="#FF6B4A" />
-                    <Text className="text-xs font-semibold text-[#FF6B4A]">Add song</Text>
+                    <Ionicons name="add" size={14} color={colors.primary.DEFAULT} />
+                    <Text className="text-xs font-semibold text-primary">Add song</Text>
                   </>
                 )}
               </Pressable>

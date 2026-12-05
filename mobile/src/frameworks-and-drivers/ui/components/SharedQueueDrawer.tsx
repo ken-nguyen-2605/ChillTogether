@@ -17,6 +17,7 @@ import type { MediaItem, QueueItem } from "@enterprise/entities";
 import { DraggableQueueList } from "./DraggableQueueList";
 import { formatDuration } from "./MediaDiscoverySections";
 import { QueueSearchSkeleton } from "./MediaDiscoverySkeleton";
+import { colors } from "@frameworks/ui/theme/colors";
 
 /**
  * Layer 4 (Frameworks & Drivers): Music-mode-only "Up Next" shared queue drawer
@@ -216,7 +217,7 @@ export function SharedQueueDrawer({
                       Songs you add play next for everyone in the room.
                     </Text>
                     <Pressable
-                      className="mt-1 min-h-[40px] px-4 rounded-xl bg-[#FF6B4A] flex-row items-center gap-1.5 active:opacity-90"
+                      className="mt-1 min-h-[40px] px-4 rounded-xl bg-primary flex-row items-center gap-1.5 active:opacity-90"
                       onPress={() => onChangeTab("ADD")}
                     >
                       <Ionicons name="add" size={16} color="#0A0A0A" />
@@ -239,7 +240,7 @@ export function SharedQueueDrawer({
                       className="mt-3 min-h-[44px] rounded-xl bg-[#1A1A1A] border border-[#2C2C2C] flex-row items-center justify-center gap-1.5"
                       onPress={() => onChangeTab("ADD")}
                     >
-                      <Ionicons name="add-circle" size={16} color="#FF6B4A" />
+                      <Ionicons name="add-circle" size={16} color={colors.primary.DEFAULT} />
                       <Text className="text-xs font-bold text-[#E5E5E5]">Add Another Song</Text>
                     </Pressable>
                   </>

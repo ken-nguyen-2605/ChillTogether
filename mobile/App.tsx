@@ -10,7 +10,6 @@ import {
   QueueItem,
   type RoomSession,
   type MediaItem,
-  type YoutubeLandscapeChatOption,
 } from "./src/enterprise-business-rules/entities";
 import {
   AddSongToQueueInteractor,
@@ -20,7 +19,6 @@ import {
   ChatWhilePlayingInteractor,
   GetRecentSearchesInteractor,
   GetSearchSuggestionsInteractor,
-  GetYoutubeChatOptionInteractor,
   JoinRoomByCodeInteractor,
   LoadCachedChatHistoryInteractor,
   ObserveRoomSyncInteractor,
@@ -30,7 +28,6 @@ import {
   ResyncRoomInteractor,
   SearchMediaInteractor,
   SendChatMessageInteractor,
-  SetYoutubeChatOptionInteractor,
   ShareInviteCodeInteractor,
   SyncPlayStateInteractor,
 } from "./src/application-business-rules/interactors";
@@ -64,6 +61,7 @@ import {
   MockRoomSyncRepository,
   MockSongQueueRepository,
 } from "@frameworks/repositories/mock";
+import { colors } from "./src/frameworks-and-drivers/ui/theme/colors";
 
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
 const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000");
@@ -81,7 +79,7 @@ const APP_THEME = {
     background: "#0A0A0A",
     card: "#121212",
     border: "#222222",
-    primary: "#FF6B4A",
+    primary: colors.primary.DEFAULT,
   },
 };
 
@@ -98,8 +96,6 @@ export default function App(): React.JSX.Element {
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
-  const [youtubeChatOption, setYoutubeChatOption] =
-    useState<YoutubeLandscapeChatOption>("OPTION_A_HIDE_VIDEO");
   const clockOffsetMsRef = useRef(0);
   const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
   const previousConnectionStatusRef = useRef<RoomConnectionStatus>("CONNECTED");
@@ -152,15 +148,13 @@ export default function App(): React.JSX.Element {
       loadChatHistory: new LoadCachedChatHistoryInteractor(chatRepo),
       chatWhilePlaying: new ChatWhilePlayingInteractor(chatRepo),
       changeRoomType: new ChangeRoomTypeInteractor(roomRepo, queueRepo),
-      getYoutubeChatOption: new GetYoutubeChatOptionInteractor(preferencesRepo),
-      setYoutubeChatOption: new SetYoutubeChatOptionInteractor(preferencesRepo),
     });
 
     return {
       controller: ctrl,
       presenter: new RoomPresenter(),
     };
-  }, [guestId, preferencesRepo]);
+  }, [guestId]);
 
   useEffect(() => {
     let active = true;
@@ -672,21 +666,6 @@ export default function App(): React.JSX.Element {
       .catch(() => {});
   }, [activeSession, controller]);
 
-  useEffect(() => {
-    let active = true;
-    controller
-      .getYoutubeChatOption()
-      .then((option) => {
-        if (active) {
-          setYoutubeChatOption(option);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [activeSession, controller]);
-
   const handleCopyInviteCode = useCallback(async (): Promise<boolean> => {
     if (!activeSession) {
       return false;
@@ -718,18 +697,11 @@ export default function App(): React.JSX.Element {
           <StatusBar barStyle="light-content" />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
-              <ActivityIndicator color="#FF6B4A" size="large" />
+              <ActivityIndicator color={colors.primary.DEFAULT} size="large" />
               <Text className="text-sm text-[#A3A3A3]">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (
-            <WelcomeNameScreen
-              initialYoutubeChatOption={youtubeChatOption}
-              onSelectYoutubeChatOption={async (option) => {
-                setYoutubeChatOption(option);
-                await controller.setYoutubeChatOption(option).catch(() => {});
-              }}
-              onSaveName={handleSaveDisplayName}
-            />
+            <WelcomeNameScreen onSaveName={handleSaveDisplayName} />
           ) : activeSession ? (
             <RoomScreen
               viewModel={presenter.presentRoom(
@@ -741,10 +713,6 @@ export default function App(): React.JSX.Element {
               queue={roomQueue}
               currentUserId={guestId}
               clockOffsetMs={clockOffsetMs}
-              youtubeChatOption={youtubeChatOption}
-              onResolveLandscapeYoutubeChatTap={(isLandscape, preference) =>
-                presenter.resolveLandscapeYoutubeChatTap(isLandscape, preference)
-              }
               onTogglePlayPause={handleTogglePlayPause}
               onSetPlayState={handleSetPlayState}
               onSeek={handleSeek}
