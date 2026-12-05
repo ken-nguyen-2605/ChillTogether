@@ -68,23 +68,27 @@ export function computeCurrentPlaybackPositionMs(
   return clampPlaybackPositionMs(room, basePosition + elapsedMs);
 }
 
-export function appendSongToQueue(
+/** Music rooms play songs/audio; YouTube (watch party) rooms play videos. */
+export function isMediaPlayableInMode(sessionType: SessionType, media: MediaItemDto): boolean {
+  const isAudio = media.type === 'SONG' || media.type === 'AUDIO';
+  return sessionType === 'MUSIC' ? isAudio : !isAudio;
+}
+
+export function appendToQueue(
   room: RoomRuntimeState,
   media: MediaItemDto | null,
   requesterId: string,
 ): { item: QueueItemDto; queue: QueueItemDto[] } {
-  if (room.sessionType !== 'MUSIC') {
-    throw new DomainError(
-      400,
-      'INVALID_ACTION',
-      'Queue operations are only valid in Music rooms.',
-    );
+  if (!media) {
+    throw new DomainError(400, 'INVALID_MEDIA_ID', 'Requested media_id was not found.');
   }
-  if (!media || (media.type !== 'SONG' && media.type !== 'AUDIO')) {
+  if (!isMediaPlayableInMode(room.sessionType, media)) {
     throw new DomainError(
       400,
       'INVALID_MEDIA_ID',
-      'Only audio/song items can be queued.',
+      room.sessionType === 'MUSIC'
+        ? 'Only songs can be queued in a Music room.'
+        : 'Only YouTube videos can be queued in a Watch Party room.',
     );
   }
 

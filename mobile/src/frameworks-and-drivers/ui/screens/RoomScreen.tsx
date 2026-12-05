@@ -33,6 +33,7 @@ import { RoomChatList } from "../components/RoomChatList";
 import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
 import { colors } from "@frameworks/ui/theme/colors";
+import { useTheme } from "../theme/ThemeProvider";
 
 export interface RoomScreenProps {
   viewModel: RoomViewModel;
@@ -88,6 +89,7 @@ export function RoomScreen({
   onRetryMessage,
   onLeaveRoom,
 }: RoomScreenProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isLandscape = windowWidth > windowHeight;
@@ -171,9 +173,6 @@ export function RoomScreen({
   }, []);
 
   function openQueueDrawer(tab: QueueDrawerTab): void {
-    if (!viewModel.showSongQueue) {
-      return;
-    }
     setQueueDrawerTab(tab);
     setIsQueueDrawerOpen(true);
   }
@@ -227,6 +226,45 @@ export function RoomScreen({
   });
 
   const nextQueueItem = queue.length > 0 ? queue[0] : null;
+  const queueNoun = viewModel.mode === "MUSIC" ? "song" : "video";
+
+  function renderUpNextRow(extraClassName: string): React.JSX.Element {
+    return (
+      <Pressable
+        testID="up-next-row"
+        accessibilityRole="button"
+        accessibilityLabel={
+          nextQueueItem
+            ? `Up next: ${nextQueueItem.title}. Open queue`
+            : `Queue is empty. Add a ${queueNoun}`
+        }
+        className={`${extraClassName} min-h-[40px] border-t border-line flex-row items-center gap-2 active:opacity-70`}
+        onPress={() => openQueueDrawer(nextQueueItem ? "QUEUE" : "ADD")}
+      >
+        <Ionicons name="list" size={15} color={theme.fgSubtle} />
+        <Text className="text-xs text-fg-subtle">Up next</Text>
+        {nextQueueItem ? (
+          <>
+            <Text className="flex-1 text-xs font-medium text-fg-soft" numberOfLines={1}>
+              {nextQueueItem.title}
+            </Text>
+            {queue.length > 1 ? (
+              <Text className="text-xs text-fg-subtle">+{queue.length - 1}</Text>
+            ) : null}
+            <Ionicons name="chevron-forward" size={14} color={theme.fgSubtle} />
+          </>
+        ) : (
+          <>
+            <Text className="flex-1 text-xs text-fg-faint" numberOfLines={1}>
+              Nothing queued
+            </Text>
+            <Ionicons name="add" size={14} color={colors.primary.DEFAULT} />
+            <Text className="text-xs font-semibold text-primary">Add {queueNoun}</Text>
+          </>
+        )}
+      </Pressable>
+    );
+  }
   const activeDurationMs = audioPlayer.durationMs;
   const activePositionMs = audioPlayer.positionMs;
   const displayElapsedMs = scrubPreviewMs ?? activePositionMs;
@@ -423,7 +461,7 @@ export function RoomScreen({
 
   return (
     <KeyboardAvoidingView
-      className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-[#0A0A0A]"}`}
+      className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-background"}`}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
       enabled={!isYoutubeLandscape}
       // The KAV frame already starts below the SafeAreaView's top padding (frame.y = insets.top),
@@ -443,11 +481,11 @@ export function RoomScreen({
               className="w-10 h-10 rounded-full items-center justify-center"
               onPress={onLeaveRoom}
             >
-              <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+              <Ionicons name="arrow-back" size={22} color={theme.fg} />
             </Pressable>
 
             <View className="flex-1 items-start">
-              <Text className="text-[16px] font-bold text-white" numberOfLines={1}>
+              <Text className="text-[16px] font-bold text-fg" numberOfLines={1}>
                 {viewModel.roomTitle}
               </Text>
               <View className="flex-row items-center gap-1.5">
@@ -455,7 +493,7 @@ export function RoomScreen({
                   className="w-1.5 h-1.5 rounded-full"
                   style={{ backgroundColor: syncDotColor }}
                 />
-                <Text className="text-[11px] text-[#A3A3A3]" numberOfLines={1}>
+                <Text className="text-[11px] text-fg-muted" numberOfLines={1}>
                   {headerSyncText}
                 </Text>
               </View>
@@ -474,10 +512,10 @@ export function RoomScreen({
                 disabled={!canShareInviteCode}
                 className={`h-9 px-2.5 rounded-full border flex-row items-center justify-center gap-1.5 ${
                   copiedNotice
-                    ? "bg-[#143326] border-[#22C55E]"
+                    ? "bg-success-surface border-[#22C55E]"
                     : canShareInviteCode
-                      ? "bg-[#1A1A1A] border-[#2C2C2C] active:bg-[#262626]"
-                      : "bg-[#161616] border-[#242424] opacity-50"
+                      ? "bg-surface-2 border-line active:bg-surface-3"
+                      : "bg-surface border-line opacity-50"
                 }`}
                 onPress={() => {
                   void handleCopyPress();
@@ -486,11 +524,11 @@ export function RoomScreen({
                 <Ionicons
                   name={copiedNotice ? "checkmark-circle" : "copy-outline"}
                   size={14}
-                  color={copiedNotice ? "#4ADE80" : "#E5E5E5"}
+                  color={copiedNotice ? theme.success : theme.fgSoft}
                 />
                 <Text
                   className={`text-[11px] font-extrabold tracking-wider ${
-                    copiedNotice ? "text-[#86EFAC]" : "text-white"
+                    copiedNotice ? "text-success" : "text-fg"
                   }`}
                 >
                   {copiedNotice ? "Copied!" : viewModel.inviteCode}
@@ -501,7 +539,7 @@ export function RoomScreen({
                 className="w-10 h-10 rounded-full items-center justify-center"
                 onPress={() => setShowMenu((prev) => !prev)}
               >
-                <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
+                <Ionicons name="ellipsis-horizontal" size={20} color={theme.fg} />
               </Pressable>
             </View>
           </View>
@@ -525,21 +563,21 @@ export function RoomScreen({
               />
               <View
                 style={{ position: "absolute", top: 50, right: 14, width: 188 }}
-                className="p-1.5 rounded-2xl bg-[#161616] border border-[#262626] gap-1"
+                className="p-1.5 rounded-2xl bg-surface border border-line gap-1"
               >
                 <Pressable
-                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#242424]"
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-surface-3"
                   disabled={!canShareInviteCode || isSharing}
                   onPress={() => {
                     setShowMenu(false);
                     void handleSharePress();
                   }}
                 >
-                  <Ionicons name="share-outline" size={16} color="#E5E5E5" />
-                  <Text className="text-xs font-semibold text-white">Share Code</Text>
+                  <Ionicons name="share-outline" size={16} color={theme.fgSoft} />
+                  <Text className="text-xs font-semibold text-fg">Share Code</Text>
                 </Pressable>
                 <Pressable
-                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#242424]"
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-surface-3"
                   disabled={!canSwitchMode}
                   onPress={() => {
                     setShowMenu(false);
@@ -549,9 +587,9 @@ export function RoomScreen({
                   <Ionicons
                     name={viewModel.mode === "MUSIC" ? "logo-youtube" : "musical-notes-outline"}
                     size={16}
-                    color="#FFFFFF"
+                    color={theme.fg}
                   />
-                  <Text className="text-xs font-semibold text-white">
+                  <Text className="text-xs font-semibold text-fg">
                     {isSwitchingMode
                       ? "Switching..."
                       : viewModel.mode === "MUSIC"
@@ -559,16 +597,16 @@ export function RoomScreen({
                         : "Music Mode"}
                   </Text>
                 </Pressable>
-                <View className="h-[1px] bg-[#242424] mx-2" />
+                <View className="h-[1px] bg-surface-3 mx-2" />
                 <Pressable
-                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#311722]"
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-danger-surface"
                   onPress={() => {
                     setShowMenu(false);
                     onLeaveRoom();
                   }}
                 >
-                  <Ionicons name="exit-outline" size={16} color="#FCA5A5" />
-                  <Text className="text-xs font-semibold text-[#FCA5A5]">Leave Room</Text>
+                  <Ionicons name="exit-outline" size={16} color={theme.danger} />
+                  <Text className="text-xs font-semibold text-danger">Leave Room</Text>
                 </Pressable>
               </View>
             </View>
@@ -606,6 +644,7 @@ export function RoomScreen({
                 onUserPlayStateChange={handleYoutubePlayStateChange}
                 onUserSeek={onSeek}
                 onPlayerError={handleYoutubePlayerError}
+                onEnded={onTrackEnded}
               />
             ) : viewModel.thumbnailUrl ? (
               <Image
@@ -614,10 +653,21 @@ export function RoomScreen({
                 resizeMode={isYoutubeLandscape ? "contain" : "cover"}
               />
             ) : (
-              <View className="w-full h-full items-center justify-center px-6 bg-[#141414]">
-                <Text className="text-xs text-[#A3A3A3] text-center">
-                  Pick a video or switch to Music to start watching together.
+              <View className="w-full h-full items-center justify-center px-6 gap-3 bg-surface">
+                <Text className="text-xs text-fg-muted text-center">
+                  Nothing playing. Pick a video to start watching together.
                 </Text>
+                <Pressable
+                  testID="empty-stage-search-video"
+                  accessibilityRole="button"
+                  className="min-h-[40px] px-4 rounded-xl bg-primary flex-row items-center gap-1.5 active:opacity-90"
+                  onPress={() => openQueueDrawer("ADD")}
+                >
+                  <Ionicons name="search" size={15} color={theme.primaryForeground} />
+                  <Text className="text-xs font-bold text-primary-foreground">
+                    Search for a video
+                  </Text>
+                </Pressable>
               </View>
             )}
           </View>
@@ -625,16 +675,16 @@ export function RoomScreen({
           {showLandscapeChatOverlay ? (
             <View
               testID="landscape-youtube-chat-panel"
-              className="bg-[#0A0A0A] border-l border-[#1F1F1F] px-3 pt-2"
+              className="bg-background border-l border-line px-3 pt-2"
               style={{
                 width: landscapeChatPanelWidth,
                 paddingBottom: landscapeChatKeyboardPadding > 0 ? landscapeChatKeyboardPadding : 8,
               }}
             >
               {/* Compact one-line header; the rail's chat button (top-right) closes the panel. */}
-              <View className="flex-row items-baseline gap-1.5 pb-1.5 border-b border-[#1F1F1F]">
-                <Text className="text-sm font-bold text-white">Chat</Text>
-                <Text className="text-[11px] text-[#A3A3A3]" numberOfLines={1}>
+              <View className="flex-row items-baseline gap-1.5 pb-1.5 border-b border-line">
+                <Text className="text-sm font-bold text-fg">Chat</Text>
+                <Text className="text-[11px] text-fg-muted" numberOfLines={1}>
                   · {listenerLabel}
                 </Text>
               </View>
@@ -665,7 +715,7 @@ export function RoomScreen({
           {isYoutubeLandscape ? (
             <View
               testID="landscape-control-rail"
-              className="items-center justify-between py-3 border-l border-[#1F1F1F]"
+              className="items-center justify-between py-3 border-l border-line"
               style={{ width: LANDSCAPE_RAIL_WIDTH }}
             >
               <Pressable
@@ -677,7 +727,7 @@ export function RoomScreen({
                 accessibilityState={{ expanded: showLandscapeChatOverlay }}
                 className={`w-11 h-11 rounded-full items-center justify-center ${
                   showLandscapeChatOverlay
-                    ? "bg-[#262626] active:bg-[#333333]"
+                    ? "bg-surface-3 active:bg-surface-3"
                     : "bg-primary active:opacity-90"
                 }`}
                 onPress={() => {
@@ -688,7 +738,7 @@ export function RoomScreen({
                 <Ionicons
                   name={showLandscapeChatOverlay ? "close" : "chatbubble-ellipses"}
                   size={showLandscapeChatOverlay ? 22 : 19}
-                  color={showLandscapeChatOverlay ? "#FFFFFF" : "#0A0A0A"}
+                  color={showLandscapeChatOverlay ? theme.fg : theme.primaryForeground}
                 />
               </Pressable>
 
@@ -696,12 +746,12 @@ export function RoomScreen({
                 testID="exit-landscape-button"
                 accessibilityRole="button"
                 accessibilityLabel="Exit Landscape"
-                className="w-11 h-11 rounded-full bg-[#1A1A1A] border border-white/15 items-center justify-center active:bg-[#262626]"
+                className="w-11 h-11 rounded-full bg-surface-2 border border-white/15 items-center justify-center active:bg-surface-3"
                 onPress={() => {
                   void handleExitLandscape();
                 }}
               >
-                <Ionicons name="contract-outline" size={20} color="#FFFFFF" />
+                <Ionicons name="contract-outline" size={20} color={theme.fg} />
               </Pressable>
             </View>
           ) : null}
@@ -709,11 +759,11 @@ export function RoomScreen({
           {!isYoutubeLandscape ? (
             <View className="px-4 pt-2.5 pb-1 flex-row items-center gap-3">
               <View className="flex-1 gap-0.5">
-                <Text className="text-[15px] font-semibold text-white" numberOfLines={1}>
+                <Text className="text-[15px] font-semibold text-fg" numberOfLines={1}>
                   {viewModel.playerTitle}
                 </Text>
                 {youtubeError ? (
-                  <Text className="text-xs text-[#FCA5A5]" numberOfLines={1}>
+                  <Text className="text-xs text-danger" numberOfLines={1}>
                     Playback error ({youtubeError})
                   </Text>
                 ) : null}
@@ -722,20 +772,24 @@ export function RoomScreen({
                 testID="enter-landscape-button"
                 accessibilityRole="button"
                 accessibilityLabel="Enter Landscape"
-                className="w-11 h-11 rounded-full bg-[#1A1A1A] border border-[#2C2C2C] items-center justify-center active:bg-[#262626]"
+                className="w-11 h-11 rounded-full bg-surface-2 border border-line items-center justify-center active:bg-surface-3"
                 hitSlop={4}
                 onPress={handleEnterLandscape}
               >
-                <Ionicons name="expand-outline" size={20} color="#F5F5F5" />
+                <Ionicons name="expand-outline" size={20} color={theme.fgSoft} />
               </Pressable>
             </View>
+          ) : null}
+
+          {!isYoutubeLandscape && !isKeyboardVisible ? (
+            <View className="px-4">{renderUpNextRow("")}</View>
           ) : null}
         </View>
       ) : (
         <View className="px-4">
-          <View className="bg-[#141414] rounded-2xl px-3.5 pt-3.5 pb-2 gap-3">
+          <View className="bg-surface rounded-2xl px-3.5 pt-3.5 pb-2 gap-3">
             <View className="flex-row items-center gap-3">
-              <View className="w-14 h-14 rounded-xl bg-[#1F1F1F] overflow-hidden items-center justify-center">
+              <View className="w-14 h-14 rounded-xl bg-surface-2 overflow-hidden items-center justify-center">
                 {viewModel.thumbnailUrl ? (
                   <Image
                     source={{ uri: viewModel.thumbnailUrl }}
@@ -743,14 +797,14 @@ export function RoomScreen({
                     resizeMode="cover"
                   />
                 ) : (
-                  <Ionicons name="musical-notes" size={22} color="#737373" />
+                  <Ionicons name="musical-notes" size={22} color={theme.fgSubtle} />
                 )}
               </View>
               <View className="flex-1 gap-0.5">
-                <Text className="text-[15px] font-semibold text-white" numberOfLines={2}>
+                <Text className="text-[15px] font-semibold text-fg" numberOfLines={2}>
                   {viewModel.playerTitle}
                 </Text>
-                <Text className="text-xs text-[#8A8A8A]">
+                <Text className="text-xs text-fg-subtle">
                   {formatDuration(displayElapsedMs)}
                   {activeDurationMs > 0 ? ` / ${formatDuration(activeDurationMs)}` : ""}
                   {audioPlayer.isLoading ? " · Loading..." : ""}
@@ -762,7 +816,7 @@ export function RoomScreen({
               positionMs={activePositionMs}
               durationMs={activeDurationMs}
               disabled={viewModel.isEmptyRoom}
-              trackBgClassName="bg-[#262626]"
+              trackBgClassName="bg-surface-3"
               onScrubPreview={setScrubPreviewMs}
               onSeekComplete={handleSeekComplete}
             />
@@ -779,7 +833,7 @@ export function RoomScreen({
                   onPreviousTrack?.();
                 }}
               >
-                <Ionicons name="play-skip-back" size={20} color="#A3A3A3" />
+                <Ionicons name="play-skip-back" size={20} color={theme.fgMuted} />
               </Pressable>
               <Pressable
                 accessibilityRole="button"
@@ -791,7 +845,7 @@ export function RoomScreen({
                 <Ionicons
                   name={viewModel.isPlaying ? "pause" : "play"}
                   size={22}
-                  color="#0A0A0A"
+                  color={theme.primaryForeground}
                   style={viewModel.isPlaying ? undefined : { marginLeft: 2 }}
                 />
               </Pressable>
@@ -806,52 +860,18 @@ export function RoomScreen({
                   onNextTrack?.();
                 }}
               >
-                <Ionicons name="play-skip-forward" size={20} color="#A3A3A3" />
+                <Ionicons name="play-skip-forward" size={20} color={theme.fgMuted} />
               </Pressable>
             </View>
 
-            {viewModel.showSongQueue && !isKeyboardVisible ? (
-              <Pressable
-                testID="up-next-row"
-                accessibilityRole="button"
-                accessibilityLabel={
-                  nextQueueItem
-                    ? `Up next: ${nextQueueItem.title}. Open queue`
-                    : "Queue is empty. Add a song"
-                }
-                className="-mx-3.5 px-3.5 min-h-[40px] border-t border-[#222222] flex-row items-center gap-2 active:opacity-70"
-                onPress={() => openQueueDrawer(nextQueueItem ? "QUEUE" : "ADD")}
-              >
-                <Ionicons name="list" size={15} color="#737373" />
-                <Text className="text-xs text-[#737373]">Up next</Text>
-                {nextQueueItem ? (
-                  <>
-                    <Text className="flex-1 text-xs font-medium text-[#D4D4D4]" numberOfLines={1}>
-                      {nextQueueItem.title}
-                    </Text>
-                    {queue.length > 1 ? (
-                      <Text className="text-xs text-[#737373]">+{queue.length - 1}</Text>
-                    ) : null}
-                    <Ionicons name="chevron-forward" size={14} color="#737373" />
-                  </>
-                ) : (
-                  <>
-                    <Text className="flex-1 text-xs text-[#525252]" numberOfLines={1}>
-                      Nothing queued
-                    </Text>
-                    <Ionicons name="add" size={14} color={colors.primary.DEFAULT} />
-                    <Text className="text-xs font-semibold text-primary">Add song</Text>
-                  </>
-                )}
-              </Pressable>
-            ) : null}
+            {!isKeyboardVisible ? renderUpNextRow("-mx-3.5 px-3.5") : null}
           </View>
         </View>
       )}
 
       {!isYoutubeLandscape ? (
         <View
-          className="flex-1 px-4 mt-2 border-t border-[#1A1A1A]"
+          className="flex-1 px-4 mt-2 border-t border-line"
           style={{ paddingBottom: chatBottomPadding }}
         >
           <RoomChatList
@@ -876,7 +896,7 @@ export function RoomScreen({
         </View>
       ) : null}
 
-      {viewModel.showSongQueue && onSearchQueueSongs && onAddSongToQueue ? (
+      {onSearchQueueSongs && onAddSongToQueue ? (
         <SharedQueueDrawer
           visible={isQueueDrawerOpen}
           activeTab={queueDrawerTab}
@@ -884,8 +904,10 @@ export function RoomScreen({
           queue={queue}
           currentUserId={currentUserId}
           onClose={() => setIsQueueDrawerOpen(false)}
-          onSearchSongs={onSearchQueueSongs}
-          onAddSong={onAddSongToQueue}
+          mode={viewModel.mode}
+          isStageEmpty={viewModel.isEmptyRoom}
+          onSearch={onSearchQueueSongs}
+          onAdd={onAddSongToQueue}
           onReorderQueue={onReorderQueue}
         />
       ) : null}

@@ -7,6 +7,7 @@ import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
 import { RoomCodeInput, toRoomCodeDisplay } from "../components/RoomCodeInput";
 import { MediaDiscoverySkeleton } from "../components/MediaDiscoverySkeleton";
 import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
+import { useTheme } from "../theme/ThemeProvider";
 
 /**
  * Layer 4 (Frameworks & Drivers): Feed screen supporting unified media discovery
@@ -34,6 +35,7 @@ export function HomeScreen({
   onEnteredRoom,
   onOpenSearch,
 }: HomeScreenProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const [inviteCode, setInviteCode] = useState("");
   const [isJoining, setIsJoining] = useState(false);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function HomeScreen({
 
   return (
     <ScrollView
-      className="flex-1 bg-[#0A0A0A]"
+      className="flex-1 bg-background"
       contentContainerClassName="px-5 pt-2 pb-8 gap-5"
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
@@ -92,7 +94,7 @@ export function HomeScreen({
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2.5">
           <BrandWaveIcon />
-          <Text className="text-[20px] font-bold text-white tracking-tight">ChillTogether</Text>
+          <Text className="text-[20px] font-bold text-fg tracking-tight">ChillTogether</Text>
         </View>
         <View className="flex-row items-center gap-2">
           {/* Notifications are not implemented yet — restore this button (and `setStatusMessage`
@@ -100,10 +102,10 @@ export function HomeScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notifications"
-            className="w-10 h-10 rounded-full bg-[#161616] items-center justify-center active:bg-[#262626]"
+            className="w-10 h-10 rounded-full bg-surface items-center justify-center active:bg-surface-3"
             onPress={() => setStatusMessage("You are all caught up.")}
           >
-            <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+            <Ionicons name="notifications-outline" size={20} color={theme.fg} />
           </Pressable>
           */}
           {onOpenSearch ? (
@@ -111,10 +113,10 @@ export function HomeScreen({
               testID="open-search-button"
               accessibilityRole="button"
               accessibilityLabel="Search"
-              className="w-10 h-10 rounded-full bg-[#161616] items-center justify-center active:bg-[#262626]"
+              className="w-10 h-10 rounded-full bg-surface items-center justify-center active:bg-surface-3"
               onPress={onOpenSearch}
             >
-              <Ionicons name="search-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="search-outline" size={20} color={theme.fg} />
             </Pressable>
           ) : null}
         </View>
@@ -143,16 +145,16 @@ export function HomeScreen({
             accessibilityState={{ disabled: isJoining }}
             disabled={isJoining}
             className={`min-w-[72px] h-[44px] px-4 rounded-xl items-center justify-center ${
-              isJoining ? "bg-[#262626]" : "bg-white active:opacity-90"
+              isJoining ? "bg-surface-3" : "bg-fg active:opacity-90"
             }`}
             onPress={() => {
               void handleJoinByCode();
             }}
           >
             {isJoining ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
+              <ActivityIndicator size="small" color={theme.fg} />
             ) : (
-              <Text className="text-[#0A0A0A] font-bold text-sm">Join</Text>
+              <Text className="text-background font-bold text-sm">Join</Text>
             )}
           </Pressable>
         </View>
@@ -160,17 +162,17 @@ export function HomeScreen({
         {joinError ? (
           <View
             testID="join-room-error"
-            className="bg-[#2A1215] border border-[#5C1D24] rounded-xl px-3.5 py-2.5 flex-row items-center gap-2"
+            className="bg-danger-surface border border-danger-line rounded-xl px-3.5 py-2.5 flex-row items-center gap-2"
           >
-            <Ionicons name="alert-circle-outline" size={16} color="#FCA5A5" />
-            <Text className="flex-1 text-xs font-medium text-[#FECACA]">{joinError}</Text>
+            <Ionicons name="alert-circle-outline" size={16} color={theme.danger} />
+            <Text className="flex-1 text-xs font-medium text-danger">{joinError}</Text>
           </View>
         ) : null}
       </View>
 
       {statusMessage ? (
-        <View className="bg-[#1A1A1A] rounded-xl px-3.5 py-2.5">
-          <Text className="text-[#E5E5E5] text-[13px]">{statusMessage}</Text>
+        <View className="bg-surface-2 rounded-xl px-3.5 py-2.5">
+          <Text className="text-fg-soft text-[13px]">{statusMessage}</Text>
         </View>
       ) : null}
 

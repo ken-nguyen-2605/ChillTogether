@@ -52,9 +52,6 @@ export class MockSongQueueRepository implements ISongQueueRepository {
     media: MediaItem,
     requesterId?: string,
   ): Promise<QueueItem[]> {
-    if (!media.supportsQueue()) {
-      throw new Error("Only songs can be added to the shared Music queue.");
-    }
     const current = this.queuesByGroup.get(groupId) ?? [];
     const updated = QueueItem.append(current, {
       id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,

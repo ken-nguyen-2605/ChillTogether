@@ -5,6 +5,8 @@ import {
   MAX_DISPLAY_NAME_LENGTH,
   normalizeDisplayName,
 } from "../../repositories/local/display-name.store";
+import { useTheme } from "../theme/ThemeProvider";
+import { AppearancePicker } from "../components/AppearancePicker";
 
 export interface SettingsScreenProps {
   displayName: string;
@@ -15,6 +17,7 @@ export function SettingsScreen({
   displayName,
   onUpdateDisplayName,
 }: SettingsScreenProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const [syncedDisplayName, setSyncedDisplayName] = useState(displayName);
   const [draftName, setDraftName] = useState(displayName);
   const [nameError, setNameError] = useState("");
@@ -73,38 +76,38 @@ export function SettingsScreen({
 
   return (
     <ScrollView
-      className="flex-1 bg-[#0A0A0A]"
+      className="flex-1 bg-background"
       contentContainerClassName="px-5 pt-3 pb-8 gap-4"
       showsVerticalScrollIndicator={false}
     >
       <View className="gap-1">
-        <Text className="text-2xl font-bold text-white">Settings</Text>
-        <Text className="text-sm text-[#A3A3A3]">Manage your display name.</Text>
+        <Text className="text-2xl font-bold text-fg">Settings</Text>
+        <Text className="text-sm text-fg-muted">Manage your display name and appearance.</Text>
       </View>
 
-      <View className="bg-[#141414] rounded-2xl p-4 gap-3">
+      <View className="bg-surface rounded-2xl p-4 gap-3">
         <View className="flex-row items-center gap-3">
-          <View className="w-12 h-12 rounded-2xl bg-[#262626] items-center justify-center">
-            <Text className="text-xl font-bold text-white">
+          <View className="w-12 h-12 rounded-2xl bg-surface-3 items-center justify-center">
+            <Text className="text-xl font-bold text-fg">
               {(displayName.trim() || "G").slice(0, 1).toUpperCase()}
             </Text>
           </View>
           <View className="flex-1 gap-0.5">
-            <Text className="text-base font-semibold text-white" numberOfLines={1}>
+            <Text className="text-base font-semibold text-fg" numberOfLines={1}>
               {displayName}
             </Text>
-            <Text className="text-xs text-[#A3A3A3]">Shown as your name in room chat</Text>
+            <Text className="text-xs text-fg-muted">Shown as your name in room chat</Text>
           </View>
         </View>
 
         <View className="flex-row items-center gap-2">
           <TextInput
             testID="settings-display-name-input"
-            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-[#1C1C1C] border border-[#262626] text-white text-[15px]"
+            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-surface-2 border border-line text-fg text-[15px]"
             style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
             textAlignVertical="center"
             placeholder="Enter your display name"
-            placeholderTextColor="#737373"
+            placeholderTextColor={theme.fgSubtle}
             autoCapitalize="words"
             autoCorrect={false}
             maxLength={MAX_DISPLAY_NAME_LENGTH}
@@ -123,17 +126,17 @@ export function SettingsScreen({
             testID="settings-display-name-save"
             disabled={!canSaveName}
             className={`min-h-[44px] px-4 rounded-xl items-center justify-center ${
-              canSaveName ? "bg-white" : "bg-[#262626]"
+              canSaveName ? "bg-fg" : "bg-surface-3"
             }`}
             onPress={() => {
               void handleSaveDisplayName();
             }}
           >
             {isSavingName ? (
-              <ActivityIndicator size="small" color="#0A0A0A" />
+              <ActivityIndicator size="small" color={theme.background} />
             ) : (
               <Text
-                className={`text-sm font-bold ${canSaveName ? "text-[#0A0A0A]" : "text-[#737373]"}`}
+                className={`text-sm font-bold ${canSaveName ? "text-background" : "text-fg-subtle"}`}
               >
                 Save
               </Text>
@@ -142,15 +145,23 @@ export function SettingsScreen({
         </View>
 
         {nameError ? (
-          <Text className="text-xs text-[#FCA5A5]" accessibilityRole="alert">
+          <Text className="text-xs text-danger" accessibilityRole="alert">
             {nameError}
           </Text>
         ) : nameSaved ? (
           <View className="flex-row items-center gap-1.5">
-            <Ionicons name="checkmark-circle" size={14} color="#4ADE80" />
-            <Text className="text-xs font-semibold text-[#86EFAC]">Display name updated</Text>
+            <Ionicons name="checkmark-circle" size={14} color={theme.success} />
+            <Text className="text-xs font-semibold text-success">Display name updated</Text>
           </View>
         ) : null}
+      </View>
+
+      <View className="bg-surface rounded-2xl p-4 gap-3">
+        <View className="gap-0.5">
+          <Text className="text-sm font-semibold text-fg">Appearance</Text>
+          <Text className="text-xs text-fg-muted">Choose a light or dark look for the app.</Text>
+        </View>
+        <AppearancePicker />
       </View>
     </ScrollView>
   );

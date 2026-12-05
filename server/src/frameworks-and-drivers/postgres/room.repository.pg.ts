@@ -310,8 +310,8 @@ export class PostgresRoomRepository implements IRoomRepository {
         [groupId],
       );
       const roomRow = roomRes.rows[0];
-      if (!roomRow || roomRow.session_type !== 'MUSIC') {
-        throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
+      if (!roomRow) {
+        throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
       }
 
       const queueRes = await client.query<QueueItemRow>(

@@ -61,9 +61,9 @@ export class RoomSession {
     return this.activeParticipantCount >= 1;
   }
 
-  /** Collaborative song queue is only available in Music rooms (FR-05 / UC-07). */
-  public supportsQueue(): boolean {
-    return this.mode === "MUSIC";
+  /** Both modes keep a collaborative queue of media matching the room mode (FR-05 / UC-07). */
+  public canQueue(media: MediaItem): boolean {
+    return media.isPlayableIn(this.mode);
   }
 
   /** Projects the authoritative playback timestamp at `nowMs` adjusted for clock offset. */

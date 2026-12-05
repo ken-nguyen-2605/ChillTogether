@@ -5,14 +5,11 @@ import {
   type ReorderSongQueueInput,
 } from "../usecases/reorder-song-queue.usecase";
 
-/** UC-08 Interactor: Reorders songs in the shared Music queue with optimistic update and rollback. */
+/** UC-08 Interactor: Reorders the shared room queue with optimistic update and rollback. */
 export class ReorderSongQueueInteractor implements ReorderSongQueueUseCase {
   constructor(private readonly queueRepo: ISongQueueRepository) {}
 
   async execute(input: ReorderSongQueueInput): Promise<QueueItem[]> {
-    if (!input.session.supportsQueue()) {
-      throw new Error("Queue reordering is only supported in Music mode.");
-    }
     if (
       !Number.isInteger(input.fromIndex) ||
       !Number.isInteger(input.toIndex) ||

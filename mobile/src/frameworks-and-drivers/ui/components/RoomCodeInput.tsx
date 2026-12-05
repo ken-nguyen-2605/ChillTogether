@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Animated, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@frameworks/ui/theme/colors";
+import { useTheme } from "../theme/ThemeProvider";
 
 /**
  * Layer 4 (Frameworks & Drivers): Room code text field that always *shows* uppercase.
@@ -63,17 +64,18 @@ export function RoomCodeInput({
   placeholder = "Enter 6-char room code",
   testID,
 }: RoomCodeInputProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const [isFocused, setIsFocused] = useState(false);
   const display = toRoomCodeDisplay(value);
 
   return (
-    <View className="flex-1 flex-row items-center h-[44px] bg-[#161616] rounded-xl px-3 gap-2">
-      <Ionicons name="key-outline" size={16} color="#737373" />
+    <View className="flex-1 flex-row items-center h-[44px] bg-surface rounded-xl px-3 gap-2">
+      <Ionicons name="key-outline" size={16} color={theme.fgSubtle} />
       <View className="flex-1 h-full justify-center">
         <View pointerEvents="none" className="flex-row items-center">
           {isFocused && display.length === 0 ? <BlinkingCaret /> : null}
           {display.length > 0 ? (
-            <Text className="text-white text-[15px] font-medium tracking-wider">
+            <Text className="text-fg text-[15px] font-medium tracking-wider">
               {Array.from(display).map((ch, index) => (
                 <Text key={index} className={/^[A-Z0-9]$/.test(ch) ? undefined : "text-[#FBBF24]"}>
                   {ch}
@@ -81,7 +83,7 @@ export function RoomCodeInput({
               ))}
             </Text>
           ) : (
-            <Text className="text-[15px] text-[#737373]">{placeholder}</Text>
+            <Text className="text-[15px] text-fg-subtle">{placeholder}</Text>
           )}
           {isFocused && display.length > 0 ? <BlinkingCaret /> : null}
         </View>

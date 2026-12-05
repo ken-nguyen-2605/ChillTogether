@@ -126,7 +126,7 @@ export class JoinRoomByCodeUseCase {
         server_timestamp_ms: nowMs,
       },
       active_participant_count: Math.max(1, room.activeParticipantCount),
-      queue: room.sessionType === 'MUSIC' ? room.queue : [],
+      queue: room.queue,
     };
   }
 }

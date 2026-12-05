@@ -2,7 +2,7 @@ import "./global.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState, StatusBar, StyleSheet, Text, View } from "react-native";
 import { keyValueStorage } from "./src/frameworks-and-drivers/repositories/local/key-value-storage";
-import { DarkTheme, NavigationContainer } from "@react-navigation/native";
+import { DarkTheme, DefaultTheme, NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -62,6 +62,7 @@ import {
   MockSongQueueRepository,
 } from "@frameworks/repositories/mock";
 import { colors } from "./src/frameworks-and-drivers/ui/theme/colors";
+import { ThemeProvider, useTheme } from "./src/frameworks-and-drivers/ui/theme/ThemeProvider";
 
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
 const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000");
@@ -72,18 +73,30 @@ function logRoomSync(event: string, data: Record<string, unknown>): void {
   }
 }
 
-const APP_THEME = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: "#0A0A0A",
-    card: "#121212",
-    border: "#222222",
-    primary: colors.primary.DEFAULT,
-  },
-};
-
 export default function App(): React.JSX.Element {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  );
+}
+
+function AppContent(): React.JSX.Element {
+  const { scheme, colors: themeColors } = useTheme();
+  const navigationTheme = useMemo(() => {
+    const base = scheme === "dark" ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: themeColors.background,
+        card: themeColors.surface,
+        border: themeColors.line,
+        text: themeColors.fg,
+        primary: themeColors.primary,
+      },
+    };
+  }, [scheme, themeColors]);
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [guestId, setGuestId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
@@ -379,7 +392,8 @@ export default function App(): React.JSX.Element {
   ]);
 
   useEffect(() => {
-    if (!activeGroupId || activeMode !== "MUSIC") {
+    // Re-subscribes on mode switch (activeMode dep): each mode starts with a fresh queue.
+    if (!activeGroupId || !activeMode) {
       return;
     }
     let cancelled = false;
@@ -467,9 +481,11 @@ export default function App(): React.JSX.Element {
   const handleSearchQueueSongs = useCallback(
     async (query: string): Promise<MediaItem[]> => {
       const discovery = await controller.searchCatalog(query);
-      return discovery.songs.filter((item) => item.supportsQueue());
+      const mode = activeMode ?? "MUSIC";
+      const candidates = mode === "MUSIC" ? discovery.songs : discovery.youtube;
+      return candidates.filter((item) => item.isPlayableIn(mode));
     },
-    [controller],
+    [activeMode, controller],
   );
 
   const handleAddSongToQueue = useCallback(
@@ -477,8 +493,12 @@ export default function App(): React.JSX.Element {
       if (!activeSession || !guestId) {
         return;
       }
-      if (!activeSession.supportsQueue() || !media.supportsQueue()) {
-        throw new Error("Only songs in a Music room can be added to the shared queue.");
+      if (!activeSession.canQueue(media)) {
+        throw new Error(
+          activeSession.mode === "MUSIC"
+            ? "Only songs can be added in a Music room."
+            : "Only YouTube videos can be added in a Watch Party.",
+        );
       }
 
       const previousQueue = roomQueue;
@@ -691,14 +711,17 @@ export default function App(): React.JSX.Element {
   }, [activeSession, controller]);
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: themeColors.background }]}>
       <SafeAreaProvider>
-        <SafeAreaView style={styles.root} edges={["top", "right", "left"]}>
-          <StatusBar barStyle="light-content" />
+        <SafeAreaView
+          style={[styles.root, { backgroundColor: themeColors.background }]}
+          edges={["top", "right", "left"]}
+        >
+          <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"} />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
               <ActivityIndicator color={colors.primary.DEFAULT} size="large" />
-              <Text className="text-sm text-[#A3A3A3]">Opening ChillTogether...</Text>
+              <Text className="text-sm text-fg-muted">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (
             <WelcomeNameScreen onSaveName={handleSaveDisplayName} />
@@ -743,7 +766,7 @@ export default function App(): React.JSX.Element {
               }}
             />
           ) : (
-            <NavigationContainer theme={APP_THEME}>
+            <NavigationContainer theme={navigationTheme}>
               <MainTabNavigator
                 controller={controller}
                 displayName={displayName}
@@ -763,6 +786,5 @@ export default function App(): React.JSX.Element {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#0A0A0A",
   },
 });

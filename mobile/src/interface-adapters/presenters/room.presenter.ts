@@ -18,7 +18,6 @@ export interface RoomViewModel {
   roomTitle: string;
   inviteCode: string;
   mode: "MUSIC" | "YOUTUBE";
-  showSongQueue: boolean;
   mediaId: string | null;
   playerTitle: string;
   isPlaying: boolean;
@@ -53,7 +52,6 @@ export class RoomPresenter {
         roomTitle: fallbackMode === "YOUTUBE" ? "Watch Party" : "Music Room",
         inviteCode: session?.inviteCode ?? "------",
         mode: fallbackMode,
-        showSongQueue: fallbackMode === "MUSIC",
         mediaId: session?.currentMedia?.id ?? null,
         playerTitle: session?.currentMedia?.title ?? "Connecting...",
         isPlaying: session?.isPlaying ?? false,
@@ -80,7 +78,6 @@ export class RoomPresenter {
       roomTitle: session.mode === "YOUTUBE" ? "Watch Party" : "Music Room",
       inviteCode: session.inviteCode,
       mode: session.mode,
-      showSongQueue: session.supportsQueue(),
       mediaId: session.currentMedia?.id ?? null,
       playerTitle: session.currentMedia?.title ?? "THE ROOM IS READY",
       isPlaying: session.isPlaying,

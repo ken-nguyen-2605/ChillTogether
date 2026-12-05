@@ -93,8 +93,8 @@ export class DynamoRoomRepository implements IRoomRepository {
 
   async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItemDto[]> {
     const existing = await this.findByGroupId(groupId);
-    if (!existing || existing.sessionType !== 'MUSIC') {
-      throw new DomainError(400, 'INVALID_ACTION', 'Queue operations are only valid in Music rooms.');
+    if (!existing) {
+      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
     }
     const reordered = reorderQueueItems(existing.queue, fromIndex, toIndex);
     existing.queue = reordered;

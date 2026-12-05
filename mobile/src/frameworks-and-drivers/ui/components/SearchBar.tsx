@@ -1,6 +1,7 @@
 import React from "react";
 import { Pressable, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
+import { useTheme } from "../theme/ThemeProvider";
 
 export interface SearchBarProps {
   value: string;
@@ -30,16 +31,17 @@ export function SearchBar({
   autoFocus = false,
   showClear = false,
 }: SearchBarProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   return (
-    <View className="flex-row items-center bg-[#161616] rounded-2xl px-3.5 h-[46px] gap-2.5">
-      <Ionicons name="search" size={18} color="#A3A3A3" />
+    <View className="flex-row items-center bg-surface rounded-2xl px-3.5 h-[46px] gap-2.5">
+      <Ionicons name="search" size={18} color={theme.fgMuted} />
       <TextInput
         ref={inputRef}
-        className="flex-1 h-full py-0 text-white text-[15px]"
+        className="flex-1 h-full py-0 text-fg text-[15px]"
         style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
         textAlignVertical="center"
         placeholder={placeholder}
-        placeholderTextColor="#737373"
+        placeholderTextColor={theme.fgSubtle}
         autoFocus={autoFocus}
         autoCorrect={false}
         returnKeyType="search"
@@ -58,7 +60,7 @@ export function SearchBar({
           hitSlop={8}
           onPress={onClear}
         >
-          <Ionicons name="close-circle" size={18} color="#737373" />
+          <Ionicons name="close-circle" size={18} color={theme.fgSubtle} />
         </Pressable>
       ) : null}
     </View>

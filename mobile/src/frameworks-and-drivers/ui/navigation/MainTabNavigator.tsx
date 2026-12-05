@@ -8,6 +8,7 @@ import { SearchScreen } from "../screens/SearchScreen";
 import { LibraryScreen } from "../screens/LibraryScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
 import { colors } from "@frameworks/ui/theme/colors";
+import { useTheme } from "../theme/ThemeProvider";
 
 export type MainTabParamList = {
   Feed: undefined;
@@ -48,15 +49,16 @@ export function MainTabNavigator({
   onUpdateDisplayName,
   onEnteredRoom,
 }: MainTabNavigatorProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
         tabBarActiveTintColor: colors.primary.DEFAULT,
-        tabBarInactiveTintColor: "#737373",
+        tabBarInactiveTintColor: theme.fgSubtle,
         tabBarStyle: {
-          backgroundColor: "#0F0F0F",
-          borderTopColor: "#1F1F1F",
+          backgroundColor: theme.background,
+          borderTopColor: theme.line,
           borderTopWidth: 1,
         },
         tabBarLabelStyle: {
