@@ -157,7 +157,8 @@ export function createServerEcs(args: ServerEcsInput): ServerEcsOutput {
   }
 
   const securityGroup = new aws.ec2.SecurityGroup(name('server-sg'), {
-    description: 'ChillTogether server: CloudFront -> 4000',
+    // EC2 only allows a-zA-Z0-9. _-:/()#,@[]+=&;{}!$* here (no ">").
+    description: 'ChillTogether server: port 4000 from CloudFront only',
     vpcId: vpc.id,
     ingress,
     egress: [{ protocol: '-1', fromPort: 0, toPort: 0, cidrBlocks: ['0.0.0.0/0'], ipv6CidrBlocks: ['::/0'] }],
