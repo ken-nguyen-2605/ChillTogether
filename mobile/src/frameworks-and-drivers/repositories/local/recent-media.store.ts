@@ -57,7 +57,7 @@ function deserializeMedia(raw: unknown): MediaItem | null {
 
 /**
  * Layer 4 (Frameworks & Drivers): Local storage for the 10 latest played/watched
- * songs and YouTube videos shown in the Library tab.
+ * songs and YouTube videos shown in the History tab.
  */
 export class RecentMediaStore {
   constructor(private readonly storage: RecentMediaStorage) {}

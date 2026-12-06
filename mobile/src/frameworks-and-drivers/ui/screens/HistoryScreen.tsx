@@ -7,7 +7,7 @@ import { formatDuration } from "../components/MediaDiscoverySections";
 import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
 
-export interface LibraryScreenProps {
+export interface HistoryScreenProps {
   controller: RoomController;
   recentMedia: MediaItem[];
   onEnteredRoom: (session: RoomSession) => void;
@@ -19,13 +19,13 @@ function createRoomGroupId(): string {
   return `grp_${Date.now()}`;
 }
 
-export function LibraryScreen({
+export function HistoryScreen({
   controller,
   recentMedia,
   onEnteredRoom,
   onClearHistory,
   onBrowseFeed,
-}: LibraryScreenProps): React.JSX.Element {
+}: HistoryScreenProps): React.JSX.Element {
   const { colors: theme } = useTheme();
   const [startingMediaId, setStartingMediaId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export function LibraryScreen({
     >
       <View className="flex-row items-end justify-between gap-2">
         <View className="flex-1 gap-1">
-          <Text className="text-2xl font-bold text-fg">Library</Text>
+          <Text className="text-2xl font-bold text-fg">History</Text>
           <Text className="text-sm text-fg-muted">
             Your 10 most recently played songs and watch parties.
           </Text>
@@ -80,8 +80,8 @@ export function LibraryScreen({
 
       {recentMedia.length === 0 ? (
         <View className="bg-surface rounded-2xl p-6 items-center gap-3 mt-2">
-          <Ionicons name="albums-outline" size={34} color={theme.fgSubtle} />
-          <Text className="text-fg font-semibold text-base">Nothing saved yet</Text>
+          <Ionicons name="time-outline" size={34} color={theme.fgSubtle} />
+          <Text className="text-fg font-semibold text-base">No history yet</Text>
           <Text className="text-fg-muted text-xs text-center">
             Start a song or YouTube video from Feed to build your history.
           </Text>

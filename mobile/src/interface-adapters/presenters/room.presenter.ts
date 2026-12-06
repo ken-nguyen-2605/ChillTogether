@@ -79,7 +79,7 @@ export class RoomPresenter {
       inviteCode: session.inviteCode,
       mode: session.mode,
       mediaId: session.currentMedia?.id ?? null,
-      playerTitle: session.currentMedia?.title ?? "THE ROOM IS READY",
+      playerTitle: session.currentMedia?.title ?? "Nothing playing",
       isPlaying: session.isPlaying,
       playbackPositionMs: session.playbackPositionMs,
       serverTimestampMs: session.serverTimestampMs,

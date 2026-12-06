@@ -15,6 +15,10 @@ export interface SearchSuggestionsPanelProps {
   onFillSuggestion: (term: string) => void;
   onRemoveRecent?: (term: string) => void;
   onClearRecents?: () => void;
+  /** Row background; must be opaque so swiped rows don't show the delete action through. */
+  rowBgClassName?: string;
+  /** Hint shown when there is no query and no history yet. */
+  idleSubtitle?: string;
 }
 
 function HighlightedSuggestionText({
@@ -48,6 +52,7 @@ function HighlightedSuggestionText({
 
 interface SuggestionRowProps {
   term: string;
+  rowBgClassName: string;
   query: string;
   icon: React.ComponentProps<typeof Ionicons>["name"];
   onSelect: (term: string) => void;
@@ -58,6 +63,7 @@ interface SuggestionRowProps {
 /** Whole row is the tap target (min 52px tall); the fill arrow gets its own 44px button. */
 function SuggestionRow({
   term,
+  rowBgClassName,
   query,
   icon,
   onSelect,
@@ -66,7 +72,7 @@ function SuggestionRow({
 }: SuggestionRowProps): React.JSX.Element {
   const { colors: theme } = useTheme();
   return (
-    <View className="flex-row items-center bg-background border-b border-line">
+    <View className={`flex-row items-center border-b border-line ${rowBgClassName}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Search for ${term}`}
@@ -95,12 +101,14 @@ function SuggestionRow({
 
 function RecentSearchRow({
   term,
+  rowBgClassName,
   query,
   onSelect,
   onFill,
   onRemove,
 }: {
   term: string;
+  rowBgClassName: string;
   query: string;
   onSelect: (term: string) => void;
   onFill: (term: string) => void;
@@ -111,6 +119,7 @@ function RecentSearchRow({
   const row = (
     <SuggestionRow
       term={term}
+      rowBgClassName={rowBgClassName}
       query={query}
       icon="time-outline"
       onSelect={onSelect}
@@ -170,6 +179,8 @@ export function SearchSuggestionsPanel({
   onFillSuggestion,
   onRemoveRecent,
   onClearRecents,
+  rowBgClassName = "bg-background",
+  idleSubtitle = "Type a song title or YouTube keyword and press Enter.",
 }: SearchSuggestionsPanelProps): React.JSX.Element {
   const { colors: theme } = useTheme();
   const hasSuggestions = matchingRecents.length > 0 || liveSuggestions.length > 0;
@@ -199,6 +210,7 @@ export function SearchSuggestionsPanel({
             <RecentSearchRow
               key={`recent_${term.toLowerCase()}`}
               term={term}
+              rowBgClassName={rowBgClassName}
               query={query}
               onSelect={onSelectSuggestion}
               onFill={onFillSuggestion}
@@ -210,6 +222,7 @@ export function SearchSuggestionsPanel({
             <SuggestionRow
               key={`suggest_${term.toLowerCase()}`}
               term={term}
+              rowBgClassName={rowBgClassName}
               query={query}
               icon="search-outline"
               onSelect={onSelectSuggestion}
@@ -226,7 +239,7 @@ export function SearchSuggestionsPanel({
           <Text className="text-fg-subtle text-xs text-center">
             {query.trim().length > 0
               ? `Tap Enter on your keyboard to search for "${query.trim()}".`
-              : "Type a song title or YouTube keyword and press Enter."}
+              : idleSubtitle}
           </Text>
         </View>
       )}

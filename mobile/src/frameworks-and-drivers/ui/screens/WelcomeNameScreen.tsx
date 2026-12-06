@@ -14,36 +14,40 @@ import {
   MAX_DISPLAY_NAME_LENGTH,
   normalizeDisplayName,
 } from "../../repositories/local/display-name.store";
-import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppearancePicker } from "../components/AppearancePicker";
+import { BrandMark } from "../components/BrandMark";
 
 export interface WelcomeNameScreenProps {
   onSaveName: (name: string) => Promise<void>;
 }
 
-const ONBOARDING_HIGHLIGHTS: readonly {
+const HIGHLIGHTS: readonly {
   icon: React.ComponentProps<typeof Ionicons>["name"];
   title: string;
   subtitle: string;
 }[] = [
   {
-    icon: "radio-outline",
-    title: "Synced Music & YouTube",
-    subtitle: "Play songs or watch YouTube together in real-time sync.",
+    icon: "musical-notes-outline",
+    title: "Music and YouTube rooms",
+    subtitle: "Listen or watch in sync, and switch modes anytime.",
   },
   {
-    icon: "key-outline",
-    title: "Instant 6-Char Room Codes",
-    subtitle: "Start a room and share a short code so friends join in seconds.",
+    icon: "people-outline",
+    title: "Join with a 6-character code",
+    subtitle: "No account needed, just a name.",
   },
   {
-    icon: "chatbubble-ellipses-outline",
-    title: "Live Chat & Shared Queue",
-    subtitle: "React, chat while media plays, and reorder the song queue together.",
+    icon: "chatbubble-outline",
+    title: "Chat and a shared queue",
+    subtitle: "Talk while it plays and line up what's next.",
   },
 ];
 
+/**
+ * Two-step first-launch onboarding: (1) what the app does + appearance, (2) display name.
+ * Layout follows the rest of the app: left-aligned headings, plain rows, one bottom action.
+ */
 export function WelcomeNameScreen({ onSaveName }: WelcomeNameScreenProps): React.JSX.Element {
   const { colors: theme } = useTheme();
   const [step, setStep] = useState<0 | 1>(0);
@@ -78,112 +82,87 @@ export function WelcomeNameScreen({ onSaveName }: WelcomeNameScreenProps): React
       className="flex-1 bg-background"
       behavior={Platform.OS === "ios" ? "padding" : "height"}
     >
-      {/* Top Bar: Step Dots + Skip */}
-      <View className="px-6 pt-3 pb-1 flex-row items-center justify-between">
-        <View className="w-12">
-          {step > 0 ? (
-            <Pressable hitSlop={8} className="py-1" onPress={() => setStep(0)}>
-              <Text className="text-xs font-semibold text-fg-muted">Back</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View className="flex-row items-center gap-2">
-          {[0, 1].map((idx) => (
-            <View
-              key={`dot_${idx}`}
-              className={`h-2 rounded-full ${step === idx ? "w-6 bg-primary" : "w-2 bg-surface-3"}`}
-            />
-          ))}
-        </View>
-
-        <View className="w-12 items-end">
-          {step < 1 ? (
-            <Pressable hitSlop={8} className="py-1" onPress={() => setStep(1)}>
-              <Text className="text-xs font-semibold text-primary">Skip</Text>
-            </Pressable>
-          ) : null}
-        </View>
+      {/* Top bar: back on step 2, step counter on the right */}
+      <View className="h-12 px-4 flex-row items-center justify-between">
+        {step === 1 ? (
+          <Pressable
+            testID="onboarding-back-button"
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            className="w-10 h-10 -ml-1 rounded-full items-center justify-center active:bg-surface"
+            onPress={() => setStep(0)}
+          >
+            <Ionicons name="chevron-back" size={22} color={theme.fg} />
+          </Pressable>
+        ) : (
+          <View className="w-10 h-10" />
+        )}
+        <Text className="text-xs font-semibold text-fg-subtle">{step + 1} of 2</Text>
       </View>
 
       <ScrollView
         className="flex-1"
-        contentContainerClassName="flex-grow justify-center px-6 py-6 gap-6"
+        contentContainerClassName="px-6 pt-4 pb-6"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
         {step === 0 ? (
-          <>
-            <View className="items-center gap-3">
-              <View className="w-16 h-16 rounded-3xl bg-primary/15 border border-primary/30 items-center justify-center">
-                <Ionicons name="musical-notes" size={30} color={colors.primary.DEFAULT} />
+          <View className="gap-8">
+            <View className="gap-5">
+              <BrandMark size="lg" />
+              <View className="gap-2">
+                <Text className="text-[30px] leading-[36px] font-bold tracking-tight text-fg">
+                  Listen and watch together, in sync.
+                </Text>
+                <Text className="text-[15px] leading-[22px] text-fg-muted">
+                  Play any song or YouTube video, share the room code, and everyone hears the same
+                  moment.
+                </Text>
               </View>
-              <Text className="text-[11px] font-bold tracking-[1.4px] text-primary uppercase">
-                WELCOME TO CHILLTOGETHER
-              </Text>
-              <Text className="text-2xl font-extrabold text-fg text-center">
-                Listen & watch together, effortlessly
-              </Text>
             </View>
 
-            <View className="gap-3">
-              {ONBOARDING_HIGHLIGHTS.map((item) => (
-                <View
-                  key={item.title}
-                  className="bg-surface border border-line rounded-2xl p-4 flex-row items-center gap-3.5"
-                >
-                  <View className="w-11 h-11 rounded-xl bg-primary/15 items-center justify-center">
-                    <Ionicons name={item.icon} size={20} color={colors.primary.DEFAULT} />
-                  </View>
+            <View className="gap-5">
+              {HIGHLIGHTS.map((item) => (
+                <View key={item.title} className="flex-row items-start gap-3.5">
+                  <Ionicons name={item.icon} size={22} color={theme.primary} />
                   <View className="flex-1 gap-0.5">
-                    <Text className="text-sm font-bold text-fg">{item.title}</Text>
-                    <Text className="text-xs text-fg-muted leading-4">{item.subtitle}</Text>
+                    <Text className="text-[15px] font-semibold text-fg">{item.title}</Text>
+                    <Text className="text-[13px] leading-[18px] text-fg-muted">
+                      {item.subtitle}
+                    </Text>
                   </View>
                 </View>
               ))}
             </View>
 
-            <View className="gap-2">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-fg-muted">
-                Appearance
-              </Text>
-              <AppearancePicker />
-            </View>
-
-            <Pressable
-              testID="onboarding-next-button"
-              className="h-[50px] rounded-2xl bg-primary flex-row items-center justify-center gap-2"
-              onPress={() => setStep(1)}
-            >
-              <Text className="text-base font-bold text-primary-foreground">Get Started</Text>
-              <Ionicons name="arrow-forward" size={18} color={theme.primaryForeground} />
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <View className="items-center gap-2.5">
-              <View className="w-14 h-14 rounded-2xl bg-primary/15 border border-primary/30 items-center justify-center">
-                <Ionicons name="person-outline" size={26} color={colors.primary.DEFAULT} />
+            <View className="flex-row items-center justify-between gap-4 pt-6 border-t border-line">
+              <Text className="text-[15px] font-semibold text-fg">Appearance</Text>
+              <View className="w-[184px]">
+                <AppearancePicker />
               </View>
-              <Text className="text-2xl font-bold text-fg text-center">
+            </View>
+          </View>
+        ) : (
+          <View className="gap-6">
+            <View className="gap-2">
+              <Text className="text-[28px] leading-[34px] font-bold tracking-tight text-fg">
                 What should friends call you?
               </Text>
-              <Text className="text-sm text-fg-muted text-center leading-5">
-                Saved locally on this device and shown whenever you chat in rooms. You can update it
-                anytime in Settings.
+              <Text className="text-[15px] leading-[22px] text-fg-muted">
+                Shown next to your messages in rooms. You can change it later in Settings.
               </Text>
             </View>
 
-            <View className="bg-surface border border-line rounded-2xl p-5 gap-3.5">
-              <Text className="text-xs font-semibold uppercase tracking-wider text-primary">
-                Your display name
-              </Text>
+            <View className="gap-2">
               <TextInput
                 testID="welcome-display-name-input"
-                className="h-[48px] py-0 px-4 rounded-xl bg-surface-2 border border-line text-fg text-[15px]"
+                className={`h-[52px] py-0 px-4 rounded-xl bg-surface border text-fg text-[17px] ${
+                  error ? "border-danger" : "border-line"
+                }`}
                 style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
                 textAlignVertical="center"
-                placeholder="e.g. Alex"
+                placeholder="Your name"
                 placeholderTextColor={theme.fgSubtle}
                 autoFocus
                 autoCapitalize="words"
@@ -199,35 +178,60 @@ export function WelcomeNameScreen({ onSaveName }: WelcomeNameScreenProps): React
                   void handleSubmit();
                 }}
               />
-
-              {error ? (
-                <Text className="text-xs text-danger" accessibilityRole="alert">
+              <View className="flex-row items-start justify-between gap-3 px-1">
+                <Text
+                  className="flex-1 text-xs text-danger"
+                  accessibilityRole={error ? "alert" : undefined}
+                >
                   {error}
                 </Text>
-              ) : null}
-
-              <Pressable
-                testID="welcome-display-name-submit"
-                disabled={!canSubmit}
-                className={`h-[48px] rounded-xl flex-row items-center justify-center gap-2 ${
-                  canSubmit ? "bg-primary" : "bg-primary/40"
-                }`}
-                onPress={() => {
-                  void handleSubmit();
-                }}
-              >
-                {isSaving ? (
-                  <ActivityIndicator size="small" color={theme.primaryForeground} />
-                ) : (
-                  <Text className="text-base font-bold text-primary-foreground">
-                    Start Listening
-                  </Text>
-                )}
-              </Pressable>
+                <Text className="text-xs text-fg-subtle">
+                  {name.length}/{MAX_DISPLAY_NAME_LENGTH}
+                </Text>
+              </View>
             </View>
-          </>
+          </View>
         )}
       </ScrollView>
+
+      {/* Bottom action stays above the keyboard */}
+      <View className="px-6 pt-2 pb-4">
+        {step === 0 ? (
+          <Pressable
+            testID="onboarding-next-button"
+            accessibilityRole="button"
+            className="h-[52px] rounded-2xl bg-primary items-center justify-center active:opacity-90"
+            onPress={() => setStep(1)}
+          >
+            <Text className="text-base font-bold text-primary-foreground">Get Started</Text>
+          </Pressable>
+        ) : (
+          <Pressable
+            testID="welcome-display-name-submit"
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !canSubmit }}
+            disabled={!canSubmit}
+            className={`h-[52px] rounded-2xl items-center justify-center ${
+              canSubmit ? "bg-primary active:opacity-90" : "bg-surface-2"
+            }`}
+            onPress={() => {
+              void handleSubmit();
+            }}
+          >
+            {isSaving ? (
+              <ActivityIndicator size="small" color={theme.primaryForeground} />
+            ) : (
+              <Text
+                className={`text-base font-bold ${
+                  canSubmit ? "text-primary-foreground" : "text-fg-subtle"
+                }`}
+              >
+                Start Listening
+              </Text>
+            )}
+          </Pressable>
+        )}
+      </View>
     </KeyboardAvoidingView>
   );
 }

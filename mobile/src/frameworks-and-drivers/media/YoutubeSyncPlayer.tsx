@@ -3,6 +3,7 @@ import { AppState, View } from "react-native";
 import YoutubeIframe, {
   PLAYER_STATES,
   type InitialPlayerParams,
+  type PlayerDimension,
   type YoutubeIframeRef,
 } from "./YoutubeIframe";
 import { computeExpectedPlaybackPositionMs } from "./media-url-utils";
@@ -20,8 +21,9 @@ export interface YoutubeSyncPlayerProps {
   serverTimestampMs: number;
   durationMs: number;
   clockOffsetMs: number;
-  width: number;
-  height: number;
+  /** Pixels, or a percentage of the parent (lets layout animations resize the player natively). */
+  width: PlayerDimension;
+  height: PlayerDimension;
   onUserPlayStateChange?: (isPlaying: boolean, positionMs: number) => void;
   onUserSeek?: (targetPositionMs: number) => void;
   onPlayerError?: (error: string) => void;

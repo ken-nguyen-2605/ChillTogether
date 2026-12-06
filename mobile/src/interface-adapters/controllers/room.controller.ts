@@ -6,7 +6,11 @@ import type {
   RoomMode,
   RoomSession,
 } from "@enterprise/entities";
-import type { MediaDiscoveryResult, TrackChangeDirection } from "@application/repositories";
+import type {
+  MediaDiscoveryResult,
+  MediaSearchType,
+  TrackChangeDirection,
+} from "@application/repositories";
 import type {
   AddSongToQueueUseCase,
   AutoCreateRoomUseCase,
@@ -61,8 +65,8 @@ export interface RoomControllerDeps {
 export class RoomController {
   constructor(private readonly deps: RoomControllerDeps) {}
 
-  searchCatalog(query: string): Promise<MediaDiscoveryResult> {
-    return this.deps.searchMedia.execute({ query });
+  searchCatalog(query: string, type?: MediaSearchType): Promise<MediaDiscoveryResult> {
+    return this.deps.searchMedia.execute(type ? { query, type } : { query });
   }
 
   getSearchSuggestions(query: string): Promise<string[]> {

@@ -1,13 +1,18 @@
-import type { Pool, PoolClient } from 'pg';
-import type { MediaItemDto, MessageType, QueueItemDto, SessionType } from '../../types/contracts.js';
+import type { Pool, PoolClient } from "pg";
+import type {
+  MediaItemDto,
+  MessageType,
+  QueueItemDto,
+  SessionType,
+} from "../../types/contracts.js";
 import {
   DomainError,
   reorderQueueItems,
   type ChatMessageEntity,
   type RoomRuntimeState,
-} from '../../enterprise-business-rules/entities/index.js';
-import type { IRoomRepository } from '../../application-business-rules/repositories/index.js';
-import { MemoryRoomRepository } from '../memory/room.repository.memory.js';
+} from "../../enterprise-business-rules/entities/index.js";
+import type { IRoomRepository } from "../../application-business-rules/repositories/index.js";
+import { MemoryRoomRepository } from "../memory/room.repository.memory.js";
 
 interface ActiveRoomRow {
   group_id: string;
@@ -30,6 +35,8 @@ interface QueueItemRow {
   title: string;
   requester_id: string;
   position: number | string;
+  thumbnail_url?: string | null;
+  duration_ms?: number | string | null;
 }
 
 interface RoomMessageRow {
@@ -47,7 +54,7 @@ function parseJsonValue<T>(value: T | string | null, fallback: T): T {
   if (value === null || value === undefined) {
     return fallback;
   }
-  if (typeof value === 'string') {
+  if (typeof value === "string") {
     try {
       return JSON.parse(value) as T;
     } catch {
@@ -64,10 +71,15 @@ function mapQueueItemRowToDto(row: QueueItemRow): QueueItemDto {
     title: row.title,
     requester_id: row.requester_id,
     position: Number(row.position) || 0,
+    thumbnail_url: row.thumbnail_url ?? null,
+    duration_ms: Number(row.duration_ms) || 0,
   };
 }
 
-function mapRowToRoomRuntimeState(row: ActiveRoomRow, queueRows?: QueueItemDto[]): RoomRuntimeState {
+function mapRowToRoomRuntimeState(
+  row: ActiveRoomRow,
+  queueRows?: QueueItemDto[],
+): RoomRuntimeState {
   return {
     sessionId: row.session_id,
     groupId: row.group_id,
@@ -78,8 +90,14 @@ function mapRowToRoomRuntimeState(row: ActiveRoomRow, queueRows?: QueueItemDto[]
     isPlaying: Boolean(row.is_playing),
     playbackPositionMs: Number(row.playback_pos_ms) || 0,
     updatedAtMs: new Date(row.updated_at).getTime(),
-    activeParticipantCount: Math.max(1, Number(row.active_participant_count) || 1),
-    queue: queueRows && queueRows.length > 0 ? queueRows : parseJsonValue<QueueItemDto[]>(row.queue, []),
+    activeParticipantCount: Math.max(
+      1,
+      Number(row.active_participant_count) || 1,
+    ),
+    queue:
+      queueRows && queueRows.length > 0
+        ? queueRows
+        : parseJsonValue<QueueItemDto[]>(row.queue, []),
   };
 }
 
@@ -142,6 +160,10 @@ export class PostgresRoomRepository implements IRoomRepository {
               created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
 
+            ALTER TABLE queue_items
+              ADD COLUMN IF NOT EXISTS thumbnail_url TEXT,
+              ADD COLUMN IF NOT EXISTS duration_ms BIGINT NOT NULL DEFAULT 0;
+
             CREATE INDEX IF NOT EXISTS idx_queue_items_group_pos
               ON queue_items (group_id, position);
 
@@ -167,7 +189,7 @@ export class PostgresRoomRepository implements IRoomRepository {
         } catch (err) {
           this.pgAvailable = false;
           console.warn(
-            `[PostgresRoomRepository] PostgreSQL unavailable (${err instanceof Error ? err.message : 'unknown error'}); falling back to in-memory room repository.`,
+            `[PostgresRoomRepository] PostgreSQL unavailable (${err instanceof Error ? err.message : "unknown error"}); falling back to in-memory room repository.`,
           );
           return false;
         }
@@ -184,9 +206,19 @@ export class PostgresRoomRepository implements IRoomRepository {
     for (let i = 0; i < queue.length; i += 1) {
       const item = queue[i];
       await client.query(
-        `INSERT INTO queue_items (id, group_id, media_id, title, requester_id, position)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
-        [item.id, groupId, item.media_id, item.title, item.requester_id, i],
+        `INSERT INTO queue_items
+           (id, group_id, media_id, title, requester_id, position, thumbnail_url, duration_ms)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+        [
+          item.id,
+          groupId,
+          item.media_id,
+          item.title,
+          item.requester_id,
+          i,
+          item.thumbnail_url ?? null,
+          item.duration_ms ?? 0,
+        ],
       );
     }
   }
@@ -206,13 +238,16 @@ export class PostgresRoomRepository implements IRoomRepository {
       return null;
     }
     const queueRes = await this.pool.query<QueueItemRow>(
-      `SELECT id, media_id, title, requester_id, position
+      `SELECT id, media_id, title, requester_id, position, thumbnail_url, duration_ms
        FROM queue_items
        WHERE group_id = $1
        ORDER BY position ASC`,
       [groupId],
     );
-    return mapRowToRoomRuntimeState(res.rows[0], queueRes.rows.map(mapQueueItemRowToDto));
+    return mapRowToRoomRuntimeState(
+      res.rows[0],
+      queueRes.rows.map(mapQueueItemRowToDto),
+    );
   }
 
   async findByInviteCode(inviteCode: string): Promise<RoomRuntimeState | null> {
@@ -230,13 +265,16 @@ export class PostgresRoomRepository implements IRoomRepository {
       return null;
     }
     const queueRes = await this.pool.query<QueueItemRow>(
-      `SELECT id, media_id, title, requester_id, position
+      `SELECT id, media_id, title, requester_id, position, thumbnail_url, duration_ms
        FROM queue_items
        WHERE group_id = $1
        ORDER BY position ASC`,
       [res.rows[0].group_id],
     );
-    return mapRowToRoomRuntimeState(res.rows[0], queueRes.rows.map(mapQueueItemRowToDto));
+    return mapRowToRoomRuntimeState(
+      res.rows[0],
+      queueRes.rows.map(mapQueueItemRowToDto),
+    );
   }
 
   async saveRoom(room: RoomRuntimeState): Promise<void> {
@@ -246,7 +284,7 @@ export class PostgresRoomRepository implements IRoomRepository {
     const participantCount = Math.max(1, room.activeParticipantCount);
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query("BEGIN");
       await client.query(
         `INSERT INTO active_rooms (
            group_id, session_id, invite_code, host_user_id, current_media_id, current_media,
@@ -279,26 +317,32 @@ export class PostgresRoomRepository implements IRoomRepository {
           new Date(room.updatedAtMs),
         ],
       );
-      await client.query('DELETE FROM queue_items WHERE group_id = $1', [room.groupId]);
+      await client.query("DELETE FROM queue_items WHERE group_id = $1", [
+        room.groupId,
+      ]);
       if (room.queue.length > 0) {
         await this.insertQueueItems(client, room.groupId, room.queue);
       }
-      await client.query('COMMIT');
+      await client.query("COMMIT");
     } catch (err) {
-      await client.query('ROLLBACK');
+      await client.query("ROLLBACK");
       throw err;
     } finally {
       client.release();
     }
   }
 
-  async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItemDto[]> {
+  async reorderQueue(
+    groupId: string,
+    fromIndex: number,
+    toIndex: number,
+  ): Promise<QueueItemDto[]> {
     if (!(await this.ensureSchema())) {
       return this.fallback.reorderQueue(groupId, fromIndex, toIndex);
     }
     const client = await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      await client.query("BEGIN");
       const roomRes = await client.query<{
         session_type: SessionType;
         queue: QueueItemDto[] | string | null;
@@ -311,11 +355,11 @@ export class PostgresRoomRepository implements IRoomRepository {
       );
       const roomRow = roomRes.rows[0];
       if (!roomRow) {
-        throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
+        throw new DomainError(404, "ROOM_NOT_FOUND", "Active room not found.");
       }
 
       const queueRes = await client.query<QueueItemRow>(
-        `SELECT id, media_id, title, requester_id, position
+        `SELECT id, media_id, title, requester_id, position, thumbnail_url, duration_ms
          FROM queue_items
          WHERE group_id = $1
          ORDER BY position ASC
@@ -328,7 +372,10 @@ export class PostgresRoomRepository implements IRoomRepository {
         const fallbackQueue = parseJsonValue<QueueItemDto[]>(roomRow.queue, []);
         if (fallbackQueue.length > 0) {
           await this.insertQueueItems(client, groupId, fallbackQueue);
-          currentQueue = fallbackQueue.map((item, idx) => ({ ...item, position: idx }));
+          currentQueue = fallbackQueue.map((item, idx) => ({
+            ...item,
+            position: idx,
+          }));
         }
       }
 
@@ -355,10 +402,10 @@ export class PostgresRoomRepository implements IRoomRepository {
         [groupId, JSON.stringify(reordered)],
       );
 
-      await client.query('COMMIT');
+      await client.query("COMMIT");
       return reordered;
     } catch (err) {
-      await client.query('ROLLBACK');
+      await client.query("ROLLBACK");
       throw err;
     } finally {
       client.release();
@@ -370,7 +417,10 @@ export class PostgresRoomRepository implements IRoomRepository {
     activeParticipantCount: number,
   ): Promise<RoomRuntimeState | null> {
     if (!(await this.ensureSchema())) {
-      return this.fallback.updateParticipantCount(groupId, activeParticipantCount);
+      return this.fallback.updateParticipantCount(
+        groupId,
+        activeParticipantCount,
+      );
     }
     if (activeParticipantCount <= 0) {
       await this.deleteRoom(groupId);
@@ -388,23 +438,30 @@ export class PostgresRoomRepository implements IRoomRepository {
       return null;
     }
     const queueRes = await this.pool.query<QueueItemRow>(
-      `SELECT id, media_id, title, requester_id, position
+      `SELECT id, media_id, title, requester_id, position, thumbnail_url, duration_ms
        FROM queue_items
        WHERE group_id = $1
        ORDER BY position ASC`,
       [groupId],
     );
-    return mapRowToRoomRuntimeState(res.rows[0], queueRes.rows.map(mapQueueItemRowToDto));
+    return mapRowToRoomRuntimeState(
+      res.rows[0],
+      queueRes.rows.map(mapQueueItemRowToDto),
+    );
   }
 
   async deleteRoom(groupId: string): Promise<void> {
     if (!(await this.ensureSchema())) {
       return this.fallback.deleteRoom(groupId);
     }
-    await this.pool.query('DELETE FROM active_rooms WHERE group_id = $1', [groupId]);
+    await this.pool.query("DELETE FROM active_rooms WHERE group_id = $1", [
+      groupId,
+    ]);
   }
 
-  async findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null> {
+  async findMessageByClientId(
+    clientMessageId: string,
+  ): Promise<ChatMessageEntity | null> {
     if (!(await this.ensureSchema())) {
       return this.fallback.findMessageByClientId(clientMessageId);
     }
@@ -439,7 +496,10 @@ export class PostgresRoomRepository implements IRoomRepository {
     );
   }
 
-  async listMessages(groupId: string, limit = 100): Promise<ChatMessageEntity[]> {
+  async listMessages(
+    groupId: string,
+    limit = 100,
+  ): Promise<ChatMessageEntity[]> {
     if (!(await this.ensureSchema())) {
       return this.fallback.listMessages(groupId, limit);
     }

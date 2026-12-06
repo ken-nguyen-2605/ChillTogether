@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
   MAX_DISPLAY_NAME_LENGTH,
@@ -11,11 +19,14 @@ import { AppearancePicker } from "../components/AppearancePicker";
 export interface SettingsScreenProps {
   displayName: string;
   onUpdateDisplayName: (nextName: string) => Promise<void>;
+  /** Development only: when provided, shows a row that resets local data to test onboarding. */
+  onResetLocalData?: () => Promise<void>;
 }
 
 export function SettingsScreen({
   displayName,
   onUpdateDisplayName,
+  onResetLocalData,
 }: SettingsScreenProps): React.JSX.Element {
   const { colors: theme } = useTheme();
   const [syncedDisplayName, setSyncedDisplayName] = useState(displayName);
@@ -69,15 +80,19 @@ export function SettingsScreen({
     }
   }
 
-  const canSaveName =
-    !isSavingName &&
-    draftName.trim().length > 0 &&
-    draftName.trim().replace(/\s+/g, " ") !== displayName;
+  const nameChanged = draftName.trim().replace(/\s+/g, " ") !== displayName;
+  const canSaveName = !isSavingName && draftName.trim().length > 0 && nameChanged;
+  const nameHelper = nameError
+    ? nameError
+    : nameSaved
+      ? "Display name updated"
+      : "Shown next to your messages in room chat.";
 
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerClassName="px-5 pt-3 pb-8 gap-4"
+      contentContainerClassName="px-5 pt-3 pb-10 gap-7"
+      keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
     >
       <View className="gap-1">
@@ -85,25 +100,13 @@ export function SettingsScreen({
         <Text className="text-sm text-fg-muted">Manage your display name and appearance.</Text>
       </View>
 
-      <View className="bg-surface rounded-2xl p-4 gap-3">
-        <View className="flex-row items-center gap-3">
-          <View className="w-12 h-12 rounded-2xl bg-surface-3 items-center justify-center">
-            <Text className="text-xl font-bold text-fg">
-              {(displayName.trim() || "G").slice(0, 1).toUpperCase()}
-            </Text>
-          </View>
-          <View className="flex-1 gap-0.5">
-            <Text className="text-base font-semibold text-fg" numberOfLines={1}>
-              {displayName}
-            </Text>
-            <Text className="text-xs text-fg-muted">Shown as your name in room chat</Text>
-          </View>
-        </View>
-
-        <View className="flex-row items-center gap-2">
+      {/* Profile */}
+      <View className="gap-2">
+        <Text className="px-1 text-[13px] font-semibold text-fg-muted">Display name</Text>
+        <View className="bg-surface rounded-2xl flex-row items-center pl-4 pr-2">
           <TextInput
             testID="settings-display-name-input"
-            className="flex-1 h-[44px] py-0 px-3.5 rounded-xl bg-surface-2 border border-line text-fg text-[15px]"
+            className="flex-1 h-[50px] py-0 text-fg text-[16px]"
             style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
             textAlignVertical="center"
             placeholder="Enter your display name"
@@ -122,47 +125,87 @@ export function SettingsScreen({
               void handleSaveDisplayName();
             }}
           />
-          <Pressable
-            testID="settings-display-name-save"
-            disabled={!canSaveName}
-            className={`min-h-[44px] px-4 rounded-xl items-center justify-center ${
-              canSaveName ? "bg-fg" : "bg-surface-3"
-            }`}
-            onPress={() => {
-              void handleSaveDisplayName();
-            }}
-          >
-            {isSavingName ? (
-              <ActivityIndicator size="small" color={theme.background} />
-            ) : (
+          {isSavingName ? (
+            <View className="w-14 h-9 items-center justify-center">
+              <ActivityIndicator size="small" color={theme.primary} />
+            </View>
+          ) : nameChanged ? (
+            <Pressable
+              testID="settings-display-name-save"
+              accessibilityRole="button"
+              disabled={!canSaveName}
+              hitSlop={6}
+              className="h-9 px-3 rounded-lg items-center justify-center active:bg-surface-2"
+              onPress={() => {
+                void handleSaveDisplayName();
+              }}
+            >
               <Text
-                className={`text-sm font-bold ${canSaveName ? "text-background" : "text-fg-subtle"}`}
+                className={`text-[15px] font-semibold ${
+                  canSaveName ? "text-primary" : "text-fg-subtle"
+                }`}
               >
                 Save
               </Text>
-            )}
-          </Pressable>
+            </Pressable>
+          ) : nameSaved ? (
+            <View className="w-10 h-9 items-center justify-center">
+              <Ionicons name="checkmark" size={20} color={theme.success} />
+            </View>
+          ) : null}
         </View>
+        <Text
+          className={`px-1 text-xs ${
+            nameError ? "text-danger" : nameSaved ? "text-success" : "text-fg-subtle"
+          }`}
+          accessibilityRole={nameError ? "alert" : undefined}
+        >
+          {nameHelper}
+        </Text>
+      </View>
 
-        {nameError ? (
-          <Text className="text-xs text-danger" accessibilityRole="alert">
-            {nameError}
-          </Text>
-        ) : nameSaved ? (
-          <View className="flex-row items-center gap-1.5">
-            <Ionicons name="checkmark-circle" size={14} color={theme.success} />
-            <Text className="text-xs font-semibold text-success">Display name updated</Text>
+      {/* Appearance */}
+      <View className="gap-2">
+        <Text className="px-1 text-[13px] font-semibold text-fg-muted">Appearance</Text>
+        <View className="bg-surface rounded-2xl px-4 py-3 flex-row items-center justify-between gap-4">
+          <Text className="text-[16px] text-fg">Theme</Text>
+          <View className="w-[184px]">
+            <AppearancePicker />
           </View>
-        ) : null}
+        </View>
+        <Text className="px-1 text-xs text-fg-subtle">Applies to every screen right away.</Text>
       </View>
 
-      <View className="bg-surface rounded-2xl p-4 gap-3">
-        <View className="gap-0.5">
-          <Text className="text-sm font-semibold text-fg">Appearance</Text>
-          <Text className="text-xs text-fg-muted">Choose a light or dark look for the app.</Text>
+      {/* Developer (development builds only) */}
+      {onResetLocalData ? (
+        <View className="gap-2">
+          <Text className="px-1 text-[13px] font-semibold text-fg-muted">Developer</Text>
+          <Pressable
+            testID="settings-reset-local-data"
+            accessibilityRole="button"
+            className="bg-surface rounded-2xl h-[50px] px-4 flex-row items-center gap-3 active:bg-surface-2"
+            onPress={() => {
+              Alert.alert("Reset local data?", "You will go back to onboarding.", [
+                { text: "Cancel", style: "cancel" },
+                {
+                  text: "Reset",
+                  style: "destructive",
+                  onPress: () => {
+                    void onResetLocalData();
+                  },
+                },
+              ]);
+            }}
+          >
+            <Ionicons name="refresh" size={18} color={theme.danger} />
+            <Text className="flex-1 text-[16px] text-danger">Reset local data</Text>
+          </Pressable>
+          <Text className="px-1 text-xs text-fg-subtle">
+            Clears your name, theme, history and chat cache on this device, then shows onboarding
+            again. Only visible in development builds.
+          </Text>
         </View>
-        <AppearancePicker />
-      </View>
+      ) : null}
     </ScrollView>
   );
 }

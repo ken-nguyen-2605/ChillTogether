@@ -21,6 +21,6 @@ export class SearchMediaInteractor implements SearchMediaUseCase {
         // History persistence should never block catalog search.
       }
     }
-    return this.mediaRepo.searchUnifiedCatalog(trimmed);
+    return this.mediaRepo.searchUnifiedCatalog(trimmed, input.type);
   }
 }

@@ -52,6 +52,8 @@ import { SqliteChatMessageStore } from "./src/frameworks-and-drivers/repositorie
 import { openExpoChatDatabase } from "./src/frameworks-and-drivers/repositories/local/expo-sqlite-chat.driver";
 import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
 import { DevicePreferencesRepository } from "./src/frameworks-and-drivers/repositories/local/device-preferences.repository";
+import { resetLocalAppData } from "./src/frameworks-and-drivers/repositories/local/local-data-reset";
+import { DEFAULT_THEME_PREFERENCE } from "./src/frameworks-and-drivers/repositories/local/theme-preference.store";
 import { MainTabNavigator } from "./src/frameworks-and-drivers/ui/navigation/MainTabNavigator";
 import { RoomScreen } from "./src/frameworks-and-drivers/ui/screens/RoomScreen";
 import { WelcomeNameScreen } from "./src/frameworks-and-drivers/ui/screens/WelcomeNameScreen";
@@ -82,7 +84,7 @@ export default function App(): React.JSX.Element {
 }
 
 function AppContent(): React.JSX.Element {
-  const { scheme, colors: themeColors } = useTheme();
+  const { scheme, colors: themeColors, setScheme } = useTheme();
   const navigationTheme = useMemo(() => {
     const base = scheme === "dark" ? DarkTheme : DefaultTheme;
     return {
@@ -197,6 +199,14 @@ function AppContent(): React.JSX.Element {
     },
     [displayNameStore],
   );
+
+  // Development only: wipe local profile/appearance/caches and return to onboarding.
+  const handleResetLocalData = useCallback(async (): Promise<void> => {
+    await resetLocalAppData();
+    setScheme(DEFAULT_THEME_PREFERENCE);
+    setRecentMedia([]);
+    setDisplayName(null);
+  }, [setScheme]);
 
   const handleClearRecentMedia = useCallback(async (): Promise<void> => {
     await recentMediaStore.clearRecentMedia();
@@ -480,8 +490,12 @@ function AppContent(): React.JSX.Element {
 
   const handleSearchQueueSongs = useCallback(
     async (query: string): Promise<MediaItem[]> => {
-      const discovery = await controller.searchCatalog(query);
       const mode = activeMode ?? "MUSIC";
+      // Only ask the server for this room's media type: a Music room never spends YouTube quota.
+      const discovery = await controller.searchCatalog(
+        query,
+        mode === "MUSIC" ? "SONG" : "YOUTUBE",
+      );
       const candidates = mode === "MUSIC" ? discovery.songs : discovery.youtube;
       return candidates.filter((item) => item.isPlayableIn(mode));
     },
@@ -510,6 +524,8 @@ function AppContent(): React.JSX.Element {
           mediaId: media.id,
           title: media.title,
           requesterId: guestId,
+          thumbnailUrl: media.thumbnailUrl,
+          durationMs: media.durationMs,
         }),
       );
 
@@ -745,6 +761,7 @@ function AppContent(): React.JSX.Element {
               onSearchQueueSongs={handleSearchQueueSongs}
               onAddSongToQueue={handleAddSongToQueue}
               onReorderQueue={handleReorderSongQueue}
+              searchSuggestionSource={controller}
               onSwitchMode={async () => {
                 const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
                 await controller.switchMode(activeSession.groupId, nextMode);
@@ -773,6 +790,7 @@ function AppContent(): React.JSX.Element {
                 recentMedia={recentMedia}
                 onClearRecentMedia={handleClearRecentMedia}
                 onUpdateDisplayName={handleSaveDisplayName}
+                onResetLocalData={__DEV__ ? handleResetLocalData : undefined}
                 onEnteredRoom={handleEnteredRoom}
               />
             </NavigationContainer>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Animated, Text, TextInput, View } from "react-native";
+import { Animated, Platform, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
@@ -12,6 +12,11 @@ import { useTheme } from "../theme/ThemeProvider";
  * then "f" again → "af" (shown as "AF"). Rewriting the value while typing (uppercasing /
  * stripping) is what made letters flash lowercase or disappear. An uppercased copy of the
  * raw text is drawn on top instead, with its own caret.
+ *
+ * On Android the raw field uses the `visible-password` keyboard: keyboards such as Samsung's
+ * paint their own style on text that is still being composed, which made the transparent raw
+ * text show through next to the overlay. That keyboard has no composition or suggestions (room
+ * codes are plain A–Z / 0–9 anyway), so the overlay stays the only visible text.
  */
 
 export const ROOM_CODE_LENGTH = 6;
@@ -99,6 +104,7 @@ export function RoomCodeInput({
           onBlur={() => setIsFocused(false)}
           editable={editable}
           maxLength={ROOM_CODE_LENGTH}
+          keyboardType={Platform.OS === "android" ? "visible-password" : "default"}
           autoCapitalize="characters"
           autoCorrect={false}
           autoComplete="off"

@@ -1,6 +1,10 @@
-import crypto from 'node:crypto';
-import type { MediaItemDto, QueueItemDto, SessionType } from '../../types/contracts.js';
-import { DomainError } from './domain-error.js';
+import crypto from "node:crypto";
+import type {
+  MediaItemDto,
+  QueueItemDto,
+  SessionType,
+} from "../../types/contracts.js";
+import { DomainError } from "./domain-error.js";
 
 /**
  * Layer 1 (Enterprise Business Rules): Room session and queue invariants.
@@ -28,30 +32,38 @@ export function isRoomAlive(room: RoomRuntimeState): boolean {
 }
 
 export function generateInviteCode(): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
   for (let i = 0; i < 6; i += 1) {
     code += alphabet[crypto.randomInt(0, alphabet.length)];
   }
   return code;
 }
 
-export function assertValidPlaybackControl(action: string, targetPositionMs: number): void {
+export function assertValidPlaybackControl(
+  action: string,
+  targetPositionMs: number,
+): void {
   if (
-    !['PLAY', 'PAUSE', 'SEEK'].includes(action) ||
+    !["PLAY", "PAUSE", "SEEK"].includes(action) ||
     !Number.isFinite(targetPositionMs) ||
     targetPositionMs < 0
   ) {
     throw new DomainError(
       400,
-      'INVALID_ACTION',
-      'Unsupported playback action or negative target position.',
+      "INVALID_ACTION",
+      "Unsupported playback action or negative target position.",
     );
   }
 }
 
-export function clampPlaybackPositionMs(room: RoomRuntimeState, positionMs: number): number {
-  const safePosition = Number.isFinite(positionMs) ? Math.max(0, Math.round(positionMs)) : 0;
+export function clampPlaybackPositionMs(
+  room: RoomRuntimeState,
+  positionMs: number,
+): number {
+  const safePosition = Number.isFinite(positionMs)
+    ? Math.max(0, Math.round(positionMs))
+    : 0;
   const durationMs = room.currentMedia?.duration_ms ?? 0;
   return durationMs > 0 ? Math.min(safePosition, durationMs) : safePosition;
 }
@@ -69,9 +81,12 @@ export function computeCurrentPlaybackPositionMs(
 }
 
 /** Music rooms play songs/audio; YouTube (watch party) rooms play videos. */
-export function isMediaPlayableInMode(sessionType: SessionType, media: MediaItemDto): boolean {
-  const isAudio = media.type === 'SONG' || media.type === 'AUDIO';
-  return sessionType === 'MUSIC' ? isAudio : !isAudio;
+export function isMediaPlayableInMode(
+  sessionType: SessionType,
+  media: MediaItemDto,
+): boolean {
+  const isAudio = media.type === "SONG" || media.type === "AUDIO";
+  return sessionType === "MUSIC" ? isAudio : !isAudio;
 }
 
 export function appendToQueue(
@@ -80,15 +95,19 @@ export function appendToQueue(
   requesterId: string,
 ): { item: QueueItemDto; queue: QueueItemDto[] } {
   if (!media) {
-    throw new DomainError(400, 'INVALID_MEDIA_ID', 'Requested media_id was not found.');
+    throw new DomainError(
+      400,
+      "INVALID_MEDIA_ID",
+      "Requested media_id was not found.",
+    );
   }
   if (!isMediaPlayableInMode(room.sessionType, media)) {
     throw new DomainError(
       400,
-      'INVALID_MEDIA_ID',
-      room.sessionType === 'MUSIC'
-        ? 'Only songs can be queued in a Music room.'
-        : 'Only YouTube videos can be queued in a Watch Party room.',
+      "INVALID_MEDIA_ID",
+      room.sessionType === "MUSIC"
+        ? "Only songs can be queued in a Music room."
+        : "Only YouTube videos can be queued in a Watch Party room.",
     );
   }
 
@@ -98,11 +117,13 @@ export function appendToQueue(
   }));
 
   const item: QueueItemDto = {
-    id: `q_${crypto.randomBytes(4).toString('hex')}`,
+    id: `q_${crypto.randomBytes(4).toString("hex")}`,
     media_id: media.id,
     title: media.title,
-    requester_id: requesterId || 'usr_anonymous',
+    requester_id: requesterId || "usr_anonymous",
     position: normalizedExisting.length,
+    thumbnail_url: media.thumbnail_url ?? null,
+    duration_ms: media.duration_ms ?? 0,
   };
 
   return {
@@ -122,7 +143,11 @@ export function reorderQueueItems(
     fromIndex >= queue.length ||
     toIndex >= queue.length
   ) {
-    throw new DomainError(400, 'INVALID_ACTION', 'Queue reorder indices are out of bounds.');
+    throw new DomainError(
+      400,
+      "INVALID_ACTION",
+      "Queue reorder indices are out of bounds.",
+    );
   }
 
   const reordered = [...queue];

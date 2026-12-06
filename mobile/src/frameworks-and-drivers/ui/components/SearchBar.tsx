@@ -14,6 +14,9 @@ export interface SearchBarProps {
   placeholder?: string;
   autoFocus?: boolean;
   showClear?: boolean;
+  /** Pill background; use a contrasting token when the bar sits on a `bg-surface` sheet. */
+  bgClassName?: string;
+  testID?: string;
 }
 
 /**
@@ -30,13 +33,16 @@ export function SearchBar({
   placeholder = "Search songs or YouTube videos...",
   autoFocus = false,
   showClear = false,
+  bgClassName = "bg-surface",
+  testID,
 }: SearchBarProps): React.JSX.Element {
   const { colors: theme } = useTheme();
   return (
-    <View className="flex-row items-center bg-surface rounded-2xl px-3.5 h-[46px] gap-2.5">
+    <View className={`flex-row items-center rounded-2xl px-3.5 h-[46px] gap-2.5 ${bgClassName}`}>
       <Ionicons name="search" size={18} color={theme.fgMuted} />
       <TextInput
         ref={inputRef}
+        testID={testID}
         className="flex-1 h-full py-0 text-fg text-[15px]"
         style={{ paddingVertical: 0, lineHeight: undefined, includeFontPadding: false }}
         textAlignVertical="center"

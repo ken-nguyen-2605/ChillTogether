@@ -20,6 +20,8 @@ export enum PLAYER_STATES {
   VIDEO_CUED = "video cued",
 }
 
+export type PlayerDimension = number | `${number}%`;
+
 export interface YoutubeIframeRef {
   getCurrentTime: () => Promise<number>;
   seekTo: (seconds: number, allowSeekAhead?: boolean) => void;
@@ -34,8 +36,9 @@ export interface InitialPlayerParams {
 }
 
 interface YoutubeIframeProps {
-  width: number;
-  height: number;
+  /** Pixels, or a percentage of the parent (lets layout animations resize the player natively). */
+  width: PlayerDimension;
+  height: PlayerDimension;
   videoId: string;
   play: boolean;
   onReady?: () => void;

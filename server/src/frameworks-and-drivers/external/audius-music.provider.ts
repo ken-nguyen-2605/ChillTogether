@@ -1,12 +1,12 @@
-import type { MediaItemDto } from '../../types/contracts.js';
-import type { IMusicProvider } from '../../application-business-rules/services/index.js';
+import type { MediaItemDto } from "../../types/contracts.js";
+import type { IMusicProvider } from "../../application-business-rules/services/index.js";
 
-const DEFAULT_AUDIUS_API_BASE_URL = 'https://api.audius.co/v1';
-const DEFAULT_APP_NAME = 'ChillTogether';
-const DEFAULT_LIMIT = 15;
+const DEFAULT_AUDIUS_API_BASE_URL = "https://api.audius.co/v1";
+const DEFAULT_APP_NAME = "ChillTogether";
+const DEFAULT_LIMIT = 25;
 const REQUEST_TIMEOUT_MS = 5000;
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const AUDIUS_ID_PREFIX = 'aud_';
+const AUDIUS_ID_PREFIX = "aud_";
 
 interface CacheEntry<T> {
   value: T;
@@ -18,9 +18,9 @@ interface AudiusUser {
 }
 
 interface AudiusArtwork {
-  '150x150'?: string;
-  '480x480'?: string;
-  '1000x1000'?: string;
+  "150x150"?: string;
+  "480x480"?: string;
+  "1000x1000"?: string;
 }
 
 interface AudiusAccess {
@@ -61,7 +61,7 @@ export interface AudiusMusicProviderOptions {
  * (e.g., `MUSIC_PROVIDER=none`).
  */
 export class NoopMusicProvider implements IMusicProvider {
-  readonly providerName = 'none';
+  readonly providerName = "none";
 
   async searchSongs(): Promise<MediaItemDto[]> {
     return [];
@@ -82,22 +82,29 @@ export class NoopMusicProvider implements IMusicProvider {
  * rather than generic `/tracks/{id}/stream` redirects that may hit degraded nodes.
  */
 export class AudiusMusicProvider implements IMusicProvider {
-  readonly providerName = 'audius';
+  readonly providerName = "audius";
 
   private readonly baseUrl: string;
   private readonly appName: string;
   private readonly timeoutMs: number;
   private readonly listCache = new Map<string, CacheEntry<MediaItemDto[]>>();
-  private readonly trackCache = new Map<string, CacheEntry<MediaItemDto | null>>();
+  private readonly trackCache = new Map<
+    string,
+    CacheEntry<MediaItemDto | null>
+  >();
 
   constructor(options: AudiusMusicProviderOptions = {}) {
     const rawBase = (options.baseUrl ?? DEFAULT_AUDIUS_API_BASE_URL).trim();
-    this.baseUrl = (rawBase || DEFAULT_AUDIUS_API_BASE_URL).replace(/\/+$/, '');
-    this.appName = (options.appName ?? DEFAULT_APP_NAME).trim() || DEFAULT_APP_NAME;
+    this.baseUrl = (rawBase || DEFAULT_AUDIUS_API_BASE_URL).replace(/\/+$/, "");
+    this.appName =
+      (options.appName ?? DEFAULT_APP_NAME).trim() || DEFAULT_APP_NAME;
     this.timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
   }
 
-  async searchSongs(query: string, maxResults = DEFAULT_LIMIT): Promise<MediaItemDto[]> {
+  async searchSongs(
+    query: string,
+    maxResults = DEFAULT_LIMIT,
+  ): Promise<MediaItemDto[]> {
     const cleaned = query.trim();
     if (!cleaned) {
       return this.getTrendingSongs(maxResults);
@@ -112,9 +119,9 @@ export class AudiusMusicProvider implements IMusicProvider {
 
     const fetchLimit = Math.min(limit * 2, 30);
     const url = new URL(`${this.baseUrl}/tracks/search`);
-    url.searchParams.set('query', cleaned);
-    url.searchParams.set('limit', String(fetchLimit));
-    url.searchParams.set('app_name', this.appName);
+    url.searchParams.set("query", cleaned);
+    url.searchParams.set("limit", String(fetchLimit));
+    url.searchParams.set("app_name", this.appName);
 
     const tracks = await this.fetchTrackList(url);
     const items = tracks
@@ -137,8 +144,8 @@ export class AudiusMusicProvider implements IMusicProvider {
 
     const fetchLimit = Math.min(limit * 2, 30);
     const url = new URL(`${this.baseUrl}/tracks/trending`);
-    url.searchParams.set('limit', String(fetchLimit));
-    url.searchParams.set('app_name', this.appName);
+    url.searchParams.set("limit", String(fetchLimit));
+    url.searchParams.set("app_name", this.appName);
 
     const tracks = await this.fetchTrackList(url);
     const items = tracks
@@ -167,7 +174,7 @@ export class AudiusMusicProvider implements IMusicProvider {
     }
 
     const url = new URL(`${this.baseUrl}/tracks/${encodeURIComponent(rawId)}`);
-    url.searchParams.set('app_name', this.appName);
+    url.searchParams.set("app_name", this.appName);
 
     try {
       const res = await fetch(url, {
@@ -175,7 +182,9 @@ export class AudiusMusicProvider implements IMusicProvider {
       });
       if (!res.ok) {
         if (res.status !== 404) {
-          console.warn(`[audius-provider] track lookup failed HTTP ${res.status} for ${mediaId}`);
+          console.warn(
+            `[audius-provider] track lookup failed HTTP ${res.status} for ${mediaId}`,
+          );
         }
         return null;
       }
@@ -186,7 +195,10 @@ export class AudiusMusicProvider implements IMusicProvider {
       setCachedValue(this.trackCache, mediaId, mapped);
       return mapped;
     } catch (error) {
-      console.warn(`[audius-provider] track lookup error for ${mediaId}:`, error);
+      console.warn(
+        `[audius-provider] track lookup error for ${mediaId}:`,
+        error,
+      );
       return null;
     }
   }
@@ -197,7 +209,9 @@ export class AudiusMusicProvider implements IMusicProvider {
         signal: AbortSignal.timeout(this.timeoutMs),
       });
       if (!res.ok) {
-        console.warn(`[audius-provider] request failed HTTP ${res.status}: ${url.pathname}`);
+        console.warn(
+          `[audius-provider] request failed HTTP ${res.status}: ${url.pathname}`,
+        );
         return [];
       }
 
@@ -234,22 +248,23 @@ function mapAudiusTrackToMediaItem(track: AudiusTrack): MediaItemDto | null {
     track.is_streamable === false ||
     track.access?.stream === false ||
     !streamUrl ||
-    (!streamUrl.startsWith('https://') && !streamUrl.startsWith('http://'))
+    (!streamUrl.startsWith("https://") && !streamUrl.startsWith("http://"))
   ) {
     return null;
   }
 
   const artistName = track.user?.name?.trim();
   const displayTitle = formatDisplayTitle(title, artistName);
-  const durationSeconds = typeof track.duration === 'number' && Number.isFinite(track.duration)
-    ? track.duration
-    : 0;
+  const durationSeconds =
+    typeof track.duration === "number" && Number.isFinite(track.duration)
+      ? track.duration
+      : 0;
   const thumbnailUrl = extractThumbnailUrl(track.artwork);
 
   return {
     id: `${AUDIUS_ID_PREFIX}${id}`,
     title: displayTitle,
-    type: 'SONG',
+    type: "SONG",
     stream_url: streamUrl,
     hls_url: streamUrl,
     duration_ms: Math.max(0, Math.round(durationSeconds * 1000)),
@@ -269,19 +284,22 @@ function formatDisplayTitle(title: string, artistName?: string): string {
 
 function extractThumbnailUrl(artwork?: AudiusArtwork | null): string | null {
   const candidate =
-    artwork?.['480x480']?.trim() ||
-    artwork?.['150x150']?.trim() ||
-    artwork?.['1000x1000']?.trim();
+    artwork?.["480x480"]?.trim() ||
+    artwork?.["150x150"]?.trim() ||
+    artwork?.["1000x1000"]?.trim();
   if (!candidate) {
     return null;
   }
-  if (candidate.startsWith('https://') || candidate.startsWith('http://')) {
+  if (candidate.startsWith("https://") || candidate.startsWith("http://")) {
     return candidate;
   }
   return null;
 }
 
-function getCachedValue<T>(cache: Map<string, CacheEntry<T>>, key: string): T | undefined {
+function getCachedValue<T>(
+  cache: Map<string, CacheEntry<T>>,
+  key: string,
+): T | undefined {
   const entry = cache.get(key);
   if (!entry) {
     return undefined;
@@ -293,7 +311,11 @@ function getCachedValue<T>(cache: Map<string, CacheEntry<T>>, key: string): T | 
   return entry.value;
 }
 
-function setCachedValue<T>(cache: Map<string, CacheEntry<T>>, key: string, value: T): void {
+function setCachedValue<T>(
+  cache: Map<string, CacheEntry<T>>,
+  key: string,
+  value: T,
+): void {
   cache.set(key, {
     value,
     expiresAt: Date.now() + CACHE_TTL_MS,
