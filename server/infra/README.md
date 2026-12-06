@@ -47,9 +47,12 @@ the first time. Put the API URL from the run summary in `mobile/eas.json` as `EX
 | IAM role `ChillTogetherPulumiDeploy` | Trust: this repo's `main` branch only. Created from `github-deploy-role/*.json`, see below |
 | Repo secret `YOUTUBE_API_KEY` | GitHub → Settings → Secrets and variables → Actions |
 | Repo secret `PULUMI_ACCESS_TOKEN` | Create at https://app.pulumi.com/account/tokens, then `gh secret set PULUMI_ACCESS_TOKEN` |
+| Repo variable `YOUTUBE_REGION_CODE` (`VN`) | GitHub → Settings → Secrets and variables → Actions → Variables |
 
 The workflow passes `YOUTUBE_API_KEY` to Pulumi as a secret config value; Pulumi stores it in an
-SSM SecureString parameter and ECS injects it into the container.
+SSM SecureString parameter and ECS injects it into the container. `YOUTUBE_REGION_CODE` is passed
+as the plain `youtubeRegionCode` config value and becomes the container's `YOUTUBE_REGION_CODE`.
+Changing either one takes effect on the next `up` run.
 
 Recreating the deploy role (e.g. in another account; update the account ID in both files first):
 
@@ -124,7 +127,7 @@ for the two shell commands.
 | `availabilityZone` | `<region>a` | AZ for the instance (default subnet of the default VPC) |
 | `dynamoOnDemand` | `false` | `true` switches the table to PAY_PER_REQUEST (no throttling, billed per request) |
 | `musicProvider` | `audius` | `audius` or `none` |
-| `youtubeRegionCode` | _(empty)_ | Two-letter region for the trending list, e.g. `VN` |
+| `youtubeRegionCode` | _(empty)_ | Two-letter region for the trending list, e.g. `VN`. In CI it comes from the `YOUTUBE_REGION_CODE` repo variable |
 | `sshKeyName` + `sshAllowedCidr` | _(unset)_ | Existing EC2 key pair name and your IP (e.g. `1.2.3.4/32`) to allow SSH |
 
 ## If you stop and start the instance
