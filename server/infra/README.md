@@ -63,6 +63,12 @@ The role can manage ECR, DynamoDB, ECS, EC2, CloudWatch Logs, and CloudFront, pl
 SSM parameters whose names start with `chilltogether`. Because it can create IAM roles, treat it
 as highly privileged: only `main` of this private repo can assume it.
 
+The repo uses GitHub's immutable OIDC subject format, so the trust policy matches
+`repo:ken-nguyen-2605@168355583/ChillTogether@1460072755:ref:refs/heads/main` (owner and repo IDs
+included), not `repo:ken-nguyen-2605/ChillTogether:...`. Check the current format with
+`gh api repos/ken-nguyen-2605/ChillTogether/actions/oidc/customization/sub`. A mismatch shows up
+in the workflow as "Not authorized to perform sts:AssumeRoleWithWebIdentity".
+
 ## Deploy from your machine (optional)
 
 Needs the Pulumi CLI (`pulumi login`), AWS credentials, Docker, and pnpm. The Pulumi AWS provider

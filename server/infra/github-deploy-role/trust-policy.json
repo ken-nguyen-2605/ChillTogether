@@ -10,7 +10,7 @@
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:ken-nguyen-2605/ChillTogether:ref:refs/heads/main"
+          "token.actions.githubusercontent.com:sub": "repo:ken-nguyen-2605@168355583/ChillTogether@1460072755:ref:refs/heads/main"
         }
       }
     }
