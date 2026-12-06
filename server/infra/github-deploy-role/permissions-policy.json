@@ -1,0 +1,47 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "StackServices",
+      "Effect": "Allow",
+      "Action": ["ecr:*", "dynamodb:*", "ecs:*", "ec2:*", "logs:*", "cloudfront:*"],
+      "Resource": "*"
+    },
+    {
+      "Sid": "StackIamRoles",
+      "Effect": "Allow",
+      "Action": "iam:*",
+      "Resource": [
+        "arn:aws:iam::293130160389:role/chilltogether-*",
+        "arn:aws:iam::293130160389:instance-profile/chilltogether-*"
+      ]
+    },
+    {
+      "Sid": "EcsServiceLinkedRole",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": { "iam:AWSServiceName": "ecs.amazonaws.com" }
+      }
+    },
+    {
+      "Sid": "StackSsmParameters",
+      "Effect": "Allow",
+      "Action": "ssm:*",
+      "Resource": "arn:aws:ssm:ap-southeast-1:293130160389:parameter/chilltogether/*"
+    },
+    {
+      "Sid": "PublicAmiLookup",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameter", "ssm:GetParameters"],
+      "Resource": "arn:aws:ssm:ap-southeast-1::parameter/aws/service/*"
+    },
+    {
+      "Sid": "SsmDescribe",
+      "Effect": "Allow",
+      "Action": "ssm:DescribeParameters",
+      "Resource": "*"
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+name: Deploy Server
+
+# Manual "Run workflow" button: runs Pulumi for the single `prod` stack in server/infra
+# (ECR image build + push, DynamoDB, ECS on EC2, CloudFront).
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: Pulumi command
+        type: choice
+        default: up
+        options:
+          - preview
+          - up
+          - destroy
+      confirm_destroy:
+        description: Type "destroy" to confirm (only needed for the destroy command)
+        type: string
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC -> AWS IAM role, no stored AWS keys
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-southeast-1
+  AWS_DEPLOY_ROLE_ARN: arn:aws:iam::293130160389:role/ChillTogetherPulumiDeploy
+  PULUMI_STACK: ken-nguyen-2605-org/chilltogether-server/prod
+
+jobs:
+  pulumi:
+    name: pulumi ${{ inputs.command }}
+    # The AWS role only trusts the main branch.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check inputs and secrets
+        env:
+          COMMAND: ${{ inputs.command }}
+          CONFIRM: ${{ inputs.confirm_destroy }}
+          HAS_PULUMI_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN != '' }}
+          HAS_YOUTUBE_KEY: ${{ secrets.YOUTUBE_API_KEY != '' }}
+        run: |
+          if [ "$COMMAND" = "destroy" ] && [ "$CONFIRM" != "destroy" ]; then
+            echo "::error::Type destroy in the confirm_destroy box to run pulumi destroy."
+            exit 1
+          fi
+          if [ "$HAS_PULUMI_TOKEN" != "true" ]; then
+            echo "::error::Missing repository secret PULUMI_ACCESS_TOKEN."
+            exit 1
+          fi
+          if [ "$COMMAND" != "destroy" ] && [ "$HAS_YOUTUBE_KEY" != "true" ]; then
+            echo "::error::Missing repository secret YOUTUBE_API_KEY."
+            exit 1
+          fi
+
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          cache-dependency-path: server/infra/pnpm-lock.yaml
+
+      - name: Install Pulumi program dependencies
+        working-directory: server/infra
+        run: pnpm install --frozen-lockfile
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_DEPLOY_ROLE_ARN }}
+          role-session-name: chilltogether-deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: pulumi ${{ inputs.command }}
+        id: pulumi
+        uses: pulumi/actions@v7
+        with:
+          command: ${{ inputs.command }}
+          stack-name: ${{ env.PULUMI_STACK }}
+          work-dir: server/infra
+          # Sync state with AWS first (e.g. a new public DNS after the instance was stopped/started).
+          refresh: true
+          comment-on-summary: true
+          config-map: |
+            {youtubeApiKey: {value: "${{ secrets.YOUTUBE_API_KEY }}", secret: true}}
+        env:
+          PULUMI_ACCESS_TOKEN: ${{ secrets.PULUMI_ACCESS_TOKEN }}
+
+      - name: Show endpoints
+        if: inputs.command == 'up'
+        env:
+          API_URL: ${{ steps.pulumi.outputs.apiUrl }}
+          HEALTH_URL: ${{ steps.pulumi.outputs.healthUrl }}
+          LOGS_COMMAND: ${{ steps.pulumi.outputs.logsCommand }}
+        run: |
+          {
+            echo "### ChillTogether server deployed"
+            echo ""
+            echo "- API URL (mobile \`EXPO_PUBLIC_API_URL\`): $API_URL"
+            echo "- Health: $HEALTH_URL"
+            echo "- Logs: \`$LOGS_COMMAND\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "Health check:"
+          curl -sS --max-time 20 "$HEALTH_URL" || echo "(CloudFront may still be deploying; try again in a few minutes)"

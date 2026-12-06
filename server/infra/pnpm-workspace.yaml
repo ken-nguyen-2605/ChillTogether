@@ -1,0 +1,6 @@
+# Standalone Pulumi project (not part of the root workspace).
+# Skip install scripts: @pulumi/docker-build only pre-downloads its Pulumi plugin,
+# which `pulumi up` downloads on demand anyway.
+allowBuilds:
+  "@pulumi/docker-build": false
+  protobufjs: false
