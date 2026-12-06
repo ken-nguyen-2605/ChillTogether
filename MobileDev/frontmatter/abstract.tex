@@ -1,21 +1,29 @@
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-ChillTogether is a proposed mobile application for social music and video streaming with
-real-time group interaction. It brings persistent chat together with shared music
-sessions and synchronized watch parties, addressing mobile app switching and playback
-drift on unstable networks.
+ChillTogether is a mobile application for social music and video streaming with real-time
+group interaction. Friends start a room by playing a song or a YouTube video, share a
+six-character invite code, and then listen or watch in sync while chatting in the same
+screen. The app removes the need to switch between a streaming app and a messaging app,
+and it corrects playback drift on unstable mobile networks.
 
-This report follows the seven-criterion mobile-app specification rubric: executive
-summary and problem analysis; requirements and prioritization; mobile non-functional
-requirements; system architecture; data/API design; UI/UX and mockups; and end-to-end
-traceability with document governance. It includes user stories and Given-When-Then
-acceptance criteria, use-case specifications, impact/effort reasoning, measurable
-acceptance targets, architecture and sequence diagrams, an ERD, API contracts, local
-storage schema, screen flows, component states, and an RTM.
+The application is implemented as a pnpm/Turborepo monorepo. The mobile client uses
+React Native (Expo SDK~58) with TypeScript, NativeWind design tokens for Light and Dark
+themes, expo-audio for music, an embedded YouTube IFrame player, Socket.IO for real-time
+events, and SQLite for an offline-tolerant chat cache. It follows a four-layer Clean
+Architecture. The backend is a TypeScript service with REST and Socket.IO interfaces: it runs
+as one Express process locally and is deployed to AWS Lambda, API Gateway (HTTP and
+WebSocket), and DynamoDB through Pulumi. Users join as guests with a display name, and
+no account is required.
 
-Survey figures and technical targets are reported as proposal-level evidence or
-acceptance targets, not as independently verified findings. No app implementation,
-user interviews, benchmark results, or clickable prototype were supplied.
+This report follows the seven-criterion mobile-app specification rubric: executive summary
+and problem analysis; requirements and prioritization; mobile non-functional requirements;
+system architecture; data and API design; UI/UX design; and end-to-end traceability with
+document governance. It was revised to match the implemented source code. The revision
+covers user stories, use-case specifications with Given-When-Then acceptance criteria, the
+implemented architecture and sequence diagrams, the deployed data model and API contracts,
+the local storage schema, the delivered screens, and an RTM linked to the automated tests.
+Survey figures and latency targets remain acceptance targets unless explicitly marked as
+measured.
 
-\textbf{Keywords:} ChillTogether, mobile development, HLS, WebSocket, shared playback,
-Watch Party, requirements specification.
+\textbf{Keywords:} ChillTogether, mobile development, React Native, Expo, Socket.IO,
+synchronized playback, Watch Party, Clean Architecture, AWS Lambda.

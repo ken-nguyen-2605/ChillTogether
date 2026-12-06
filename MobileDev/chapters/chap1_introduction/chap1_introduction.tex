@@ -1,7 +1,7 @@
 \chapter{Executive Summary and Problem Analysis}
 \label{chap:executive-summary}
 
-\noindent\textbf{Executive summary.} ChillTogether is a proposed mobile social-streaming application that puts persistent group chat, shared music playback, and synchronized video watch parties in one place. It targets the gap between sending links in a chat app and coordinating playback in a separate media app. Its value proposition is one mobile-first shared space with room-state synchronization, offline access to recent chat, background audio, and PiP video. This chapter records the proposal's evidence and distinguishes it from independently verified research.
+\noindent\textbf{Executive summary.} ChillTogether is a mobile social-streaming application that puts room chat, shared music playback, and synchronized YouTube watch parties in one place. It targets the gap between sending links in a chat app and coordinating playback in a separate media app. Its value proposition is one mobile-first shared space with room-state synchronization, a shared queue, offline access to recent chat, and background audio. A working implementation (React Native/Expo client, TypeScript backend on AWS) now exists, and the rest of this report describes the system as built. This chapter keeps the original problem analysis and separates proposal-stage evidence from verified results.
 
 \section{Problem Statement and Background}
 People increasingly want to listen to music or watch video together while studying,
@@ -12,7 +12,7 @@ can make playback drift. Existing group features may address only music or rely 
 third-party activities, temporary rooms, or complex interfaces.
 
 The market gap identified by the proposal is an integrated, lightweight mobile
-experience combining persistent group conversation with both music and video playback,
+experience combining group conversation with both music and video playback,
 shared controls, and explicit recovery from network loss. ChillTogether's core value is to
 keep conversation and synchronized media in one continuous mobile flow; this is a
 product hypothesis to validate, not a proven market outcome.
@@ -35,7 +35,7 @@ recover gracefully when a participant's mobile Wi-Fi or 4G connection drops.
 \item[Ngoc Anh, 21, economics student.] She watches music videos or vlogs with a
 long-distance partner and wants to react and chat without losing the video while
 browsing older messages. She primarily uses a phone, alternates between portrait chat
-and landscape viewing, and needs PiP or a mini-player when navigating away.
+and landscape viewing, and needs chat to stay usable while the video plays in landscape.
 \end{description}
 
 \section{Requirements Elicitation and Market Research Evidence}
@@ -55,12 +55,12 @@ before implementation.
 \centering\small
 \begin{tabularx}{\textwidth}{@{}p{2.4cm}XXXX@{}}
 \toprule
-\textbf{Dimension} & \textbf{Spotify Jam} & \textbf{Discord Activities} & \textbf{Rave} & \textbf{ChillTogether proposal} \\
+\textbf{Dimension} & \textbf{Spotify Jam} & \textbf{Discord Activities} & \textbf{Rave} & \textbf{ChillTogether (implemented)} \\
 \midrule
-Media & Shared music & Activities depend on supported services & Co-viewing depends on supported sources & Music and video playback \\
-Conversation & Proposal identifies no persistent in-session chat & General-purpose community chat & Room-based chat & Persistent group chat attached to media \\
-Mobile focus & Music playback is central & Proposal flags complexity/resource concerns & Proposal flags interface/loading concerns & Mobile-first, background audio, PiP \\
-Sync & Shared listening feature & Service/network dependent & Source/connection dependent & Timestamped WSS state and recovery \\
+Media & Shared music & Activities depend on supported services & Co-viewing depends on supported sources & Music (Audius) and YouTube playback \\
+Conversation & Proposal identifies no persistent in-session chat & General-purpose community chat & Room-based chat & Room chat attached to media, cached on device \\
+Mobile focus & Music playback is central & Proposal flags complexity/resource concerns & Proposal flags interface/loading concerns & Mobile-first, background audio, landscape chat panel \\
+Sync & Shared listening feature & Service/network dependent & Source/connection dependent & Server-timestamped Socket.IO state, clock-offset drift correction, reconnect resync \\
 \bottomrule
 \end{tabularx}
 \caption{Preliminary competitor comparison from the proposal}
@@ -72,9 +72,9 @@ Sync & Shared listening feature & Service/network dependent & Source/connection 
 \centering\small
 \begin{tabularx}{\textwidth}{@{}p{2.1cm}X p{2.1cm}X@{}}
 \toprule
-\textbf{Strengths} & One flow for persistent chat, group music, and video; mobile lifecycle and reconnect are explicit. & \textbf{Weaknesses} & Content licensing/provider access is unresolved; reliable synchronization and cross-platform media behavior are technically demanding. \\
+\textbf{Strengths} & One flow for room chat, group music, and YouTube; guest access with invite codes; reconnect and drift correction are implemented. & \textbf{Weaknesses} & Depends on third-party catalogs (Audius, YouTube) and their policies; no accounts, so rooms and history are not tied to a persistent identity. \\
 \midrule
-\textbf{Opportunities} & Validate demand among study groups and long-distance friends; expand queue collaboration and accessibility. & \textbf{Threats} & Third-party platform changes, licensing restrictions, mobile network variability, and established competitors. \\
+\textbf{Opportunities} & Validate demand among study groups and long-distance friends; add accounts, floating reactions, and accessibility improvements. & \textbf{Threats} & Third-party platform changes, licensing restrictions, mobile network variability, and established competitors. \\
 \bottomrule
 \end{tabularx}
 \caption{Proposal-based SWOT; items are hypotheses for validation}
