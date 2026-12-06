@@ -9,6 +9,7 @@ import { SearchBar } from "../components/SearchBar";
 import { SearchSuggestionsPanel } from "../components/SearchSuggestionsPanel";
 import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
 import { useSearchSuggestions } from "../hooks/useSearchSuggestions";
+import { useTheme } from "../theme/ThemeProvider";
 
 export interface SearchScreenProps {
   controller: RoomController;
@@ -29,6 +30,7 @@ export function SearchScreen({
   focusId,
   onBack,
 }: SearchScreenProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const inputRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const [query, setQuery] = useState(initialQuery ?? "");
   const [isSuggesting, setIsSuggesting] = useState(!submitId);
@@ -128,7 +130,7 @@ export function SearchScreen({
 
   return (
     <ScrollView
-      className="flex-1 bg-[#0A0A0A]"
+      className="flex-1 bg-background"
       contentContainerClassName="px-5 pt-3 pb-8 gap-4"
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
@@ -139,16 +141,16 @@ export function SearchScreen({
             testID="search-back-button"
             accessibilityRole="button"
             accessibilityLabel="Back to Feed"
-            className="w-10 h-10 -ml-2 rounded-full items-center justify-center active:bg-[#161616]"
+            className="w-10 h-10 -ml-2 rounded-full items-center justify-center active:bg-surface"
             onPress={() => {
               Keyboard.dismiss();
               onBack();
             }}
           >
-            <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+            <Ionicons name="arrow-back" size={22} color={theme.fg} />
           </Pressable>
         ) : null}
-        <Text className="text-2xl font-bold text-white">Search</Text>
+        <Text className="text-2xl font-bold text-fg">Search</Text>
       </View>
 
       <SearchBar
@@ -194,11 +196,11 @@ export function SearchScreen({
               return (
                 <Pressable
                   key={chip.key}
-                  className={`px-4 py-2 rounded-full ${active ? "bg-white" : "bg-[#161616]"}`}
+                  className={`px-4 py-2 rounded-full ${active ? "bg-fg" : "bg-surface"}`}
                   onPress={() => setFilterType(chip.key)}
                 >
                   <Text
-                    className={`text-xs font-semibold ${active ? "text-[#0A0A0A]" : "text-[#A3A3A3]"}`}
+                    className={`text-xs font-semibold ${active ? "text-background" : "text-fg-muted"}`}
                   >
                     {chip.label}
                   </Text>
@@ -208,8 +210,8 @@ export function SearchScreen({
           </View>
 
           {statusMessage ? (
-            <View className="bg-[#1A1A1A] rounded-xl px-3.5 py-2.5">
-              <Text className="text-[#E5E5E5] text-[13px]">{statusMessage}</Text>
+            <View className="bg-surface-2 rounded-xl px-3.5 py-2.5">
+              <Text className="text-fg-soft text-[13px]">{statusMessage}</Text>
             </View>
           ) : null}
 

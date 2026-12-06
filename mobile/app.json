@@ -6,6 +6,7 @@
     "version": "0.1.0",
     "orientation": "default",
     "userInterfaceStyle": "dark",
+    "icon": "./assets/icon.png",
     "platforms": [
       "ios",
       "android",
@@ -27,7 +28,12 @@
         "android.permission.MODIFY_AUDIO_SETTINGS",
         "android.permission.FOREGROUND_SERVICE",
         "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
-      ]
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "monochromeImage": "./assets/adaptive-icon-monochrome.png",
+        "backgroundColor": "#0A0A0A"
+      }
     },
     "plugins": [
       "expo-sqlite",
@@ -45,6 +51,9 @@
     },
     "updates": {
       "url": "https://u.expo.dev/f7e55ad9-60d6-4ff1-8819-3a1d3438251b"
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
     }
   }
 }

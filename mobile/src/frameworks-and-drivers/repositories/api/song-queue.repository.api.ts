@@ -52,9 +52,6 @@ export class ApiSongQueueRepository implements ISongQueueRepository {
     media: MediaItem,
     requesterId?: string,
   ): Promise<QueueItem[]> {
-    if (!media.supportsQueue()) {
-      throw new Error("Only songs can be added to the shared Music queue.");
-    }
     const resp = await this.socket.emitWithAck<{ queue: RawQueueItemDto[] }>("queue:add", {
       group_id: groupId,
       media_id: media.id,

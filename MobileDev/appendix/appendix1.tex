@@ -2,36 +2,62 @@
 \label{app:supporting-evidence}
 
 \section{Evidence register}
-\begin{longtable}{@{}p{3.2cm}p{4.5cm}p{6cm}@{}}
+\begin{longtable}{@{}p{3.0cm}p{4.6cm}p{\dimexpr\textwidth-7.6cm-4\tabcolsep\relax}@{}}
 \caption{Evidence status and follow-up}\label{tab:evidence-register}\\
 \toprule
-\textbf{Evidence item} & \textbf{What the supplied proposal states} & \textbf{Status/follow-up} \\
+\textbf{Evidence item} & \textbf{What exists} & \textbf{Status / follow-up} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Evidence item} & \textbf{What the supplied proposal states} & \textbf{Status/follow-up} \\
+\textbf{Evidence item} & \textbf{What exists} & \textbf{Status / follow-up} \\
 \midrule
 \endhead
-Student survey & Quick survey of 50; 84\% share links, 35\% immediate viewing, 78\% want in-chat sync. & Questionnaire, recruitment, dates, and raw data absent; revalidate and do not generalize. \\
-Interviews & No interview findings or quotes included. & Conduct and document interviews if required; do not fabricate quotations. \\
-Competitors & Qualitative comparison of Spotify Jam, Discord Activities, and Rave. & Proposal-level desk comparison, not a current benchmark; verify against products before claims. \\
-Implementation & Proposed technologies and features only. & No app build, test execution, or measured outcome supplied. \\
-Prototype & Screen descriptions and palette supplied. & Static mockups included in report; clickable prototype link still needed. \\
+Student survey & Proposal: quick survey of 50; 84\% share links, 35\% watch immediately, 78\% want in-chat sync. & Questionnaire, dates, and raw data absent; do not generalize. \\
+Interviews & None. & Do not fabricate quotations. \\
+Competitors & Qualitative desk comparison (Chapter~\ref{chap:executive-summary}). & Not a current benchmark. \\
+Implementation & Working mobile app and backend in the project repository (pnpm + Turborepo monorepo). & Runs locally with Expo and the Node.js server; AWS stack defined with Pulumi. \\
+Automated tests & 34 tests in five suites (Table~\ref{tab:automated-tests}); CI runs them on pull requests. & 32 pass, 2 skipped (need \texttt{TEST\_DATABASE\_URL}), 0 fail on 6 December 2026. \\
+Screens & Implemented screens (Chapter~\ref{chap:uiux}) and Assignment 01 Figma mockups. & Some screenshots still pending. \\
+Measurements & None yet. & Latency, drift, battery, memory: see TC-11, TC-13. \\
+\bottomrule
+\end{longtable}
+
+\section{Automated test evidence}
+Each suite runs with Node's built-in test runner through \texttt{tsx}
+(\texttt{pnpm --filter <package> run <script>}). The GitHub Actions \textit{Quality Check}
+workflow runs lint, format check, type check, and these suites for both packages; in CI a
+PostgreSQL service is provided, so the two persistence tests also run there.
+
+\begin{longtable}{@{}p{1.0cm}p{3.6cm}p{\dimexpr\textwidth-7.8cm-8\tabcolsep\relax}p{1.2cm}p{1.6cm}@{}}
+\caption{Automated test suites and results (local run, 6 December 2026)}\label{tab:automated-tests}\\
+\toprule
+\textbf{ID} & \textbf{Suite (script)} & \textbf{What it checks} & \textbf{Tests} & \textbf{Result} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Suite (script)} & \textbf{What it checks} & \textbf{Tests} & \textbf{Result} \\
+\midrule
+\endhead
+AT-01 & mobile \texttt{test:guest} & Guest ID stays stable across concurrent calls and restarts; invalid stored IDs are replaced; storage failure falls back to memory; requests send one identity and surface server errors. & 4 & 4 pass \\
+AT-02 & mobile \texttt{test:chat} & SQLite keeps the latest 100 sent messages per room plus pending ones; legacy table migration; offline PENDING messages flush idempotently on reconnect; 4xx becomes FAILED and retries with the same \texttt{client\_message\_id}; two clients sync chat and reactions against a real server; display name rules; recent media keeps the latest 10. & 7 & 7 pass \\
+AT-03 & server \texttt{test:guest} & Guests discover media and use room routes without an account; two guest sockets stay consistent for host, chat, queue, and mode; Lambda routes accept the same identity; PostgreSQL persistence. & 4 & 3 pass, 1 skipped \\
+AT-04 & server \path{test:room-mode} & Mode switch resets media/queue/history but keeps room and chat; repeated, invalid, and failed switches; NEXT/PREV and autoplay; joiners keep the playback position; Watch Party queue (first video plays at once, songs rejected); last video clears the stage. & 12 & 12 pass \\
+AT-05 & server \texttt{test:chat} & Messages persist once and broadcast once (also under concurrent duplicates); empty, oversized, and invalid messages are rejected; history limit 1--100 in order; REST + Socket.IO end to end; PostgreSQL persistence. & 7 & 6 pass, 1 skipped \\
+\midrule
+ & \textbf{Total} & & \textbf{34} & \textbf{32 pass, 2 skipped} \\
 \bottomrule
 \end{longtable}
 
 \section{Acceptance target checklist}
-The primary numerical targets to verify are WSS chat/control latency at most 150 ms,
-first frame at most 1.5 s, music offset at most 200 ms, drift-trigger threshold 300 ms
-(Music) and 600 ms (YouTube Watch Party with adaptive seek-lead compensation), Watch
-Party steady/seek drift at most 600 ms, reconnect within 5 s, battery at most 8\%/hour
-for background audio and 15\%/hour for video at 50\% brightness. The additional screen,
-API, crash, memory, and CPU budgets in Chapter 3 are provisional and need an agreed
-test-device matrix.
+The numerical targets to measure on reference devices are: chat/control delivery at most 150 ms;
+first frame at most 1.5 s; Music drift at most 500 ms (correction above 300 ms); Watch Party drift
+at most 600 ms (guarded seeks with adaptive lead compensation); realignment within 5 s after
+reconnecting; battery at most 8\%/hour for background audio and 15\%/hour for video at 50\%
+brightness. Memory and CPU budgets in Chapter~\ref{chap:nfr} are provisional.
 
-\section{Verification test cases}
-\begin{longtable}{@{}p{1.2cm}p{4cm}p{7.5cm}p{1.5cm}@{}}
-\caption{Acceptance test cases (planned)}\label{tab:test-cases}\\
+\section{Manual acceptance test cases}
+\begin{longtable}{@{}p{1.0cm}p{3.0cm}p{\dimexpr\textwidth-6.8cm-6\tabcolsep\relax}p{2.0cm}@{}}
+\caption{Manual acceptance test cases (two devices unless stated)}\label{tab:test-cases}\\
 \toprule
 \textbf{ID} & \textbf{Scenario} & \textbf{Procedure and expected result} & \textbf{Trace} \\
 \midrule
@@ -40,16 +66,18 @@ test-device matrix.
 \textbf{ID} & \textbf{Scenario} & \textbf{Procedure and expected result} & \textbf{Trace} \\
 \midrule
 \endhead
-TC-01 & Authentication & Sign in; reject invalid credentials and expired refresh token. & FR-01 \\
-TC-02 & Search/playback & Search catalog and play authorized HLS; measure first frame at most 1.5 s. & FR-02, NFR-P04 \\
-TC-03 & Realtime chat & Send text/emoji between clients; measure event delivery and message persistence. & FR-03, NFR-P03 \\
-TC-04 & Group music & Host play/pause; measure control latency at most 150 ms and drift at most 200 ms. & FR-04, NFR-P03/NFR-P05 \\
-TC-05 & Queue permissions & Authorized member adds item; unauthorized user receives rejection; clients agree on order. & FR-04 \\
-TC-06 & Watch Party seek & Seek to 05:30; verify client error at most 600 ms with correct server timestamp and no redundant re-buffering loops. & FR-05, NFR-P05 \\
-TC-07 & Late join/reconnect & Join active room or restore network; align to room snapshot within 5 s of network return. & NFR-O02 \\
-TC-08 & Offline history & Disconnect after sync; show latest 100 messages with cached label. & NFR-O01 \\
-TC-09 & Background/PiP & Lock screen during audio and navigate away during video; verify OS controls/PiP. & US3 \\
-TC-10 & Security/permissions & Test non-member/unauthorized control, token storage, and just-in-time permission denial. & NFR-S01/NFR-S02 \\
-TC-11 & Device/resource & Test minimum OS versions, orientation, battery, CPU, and memory on named devices. & NFR-D01/NFR-D02 \\
+TC-01 & Onboarding & Fresh install: pick Light, enter an empty name (error), a 33-character name (error), then a valid name; Feed opens in Light and the name appears on chat messages. & FR-01, FR-09 \\
+TC-02 & Search \& play & Search ``lofi''; Top Result, Songs, and YouTube appear; tap a song; a Music room opens with an invite code and the item appears in History. & FR-02 \\
+TC-03 & Share \& join & Tap the code chip (``Copied!''), use Share Code; on device B enter the code; B joins at the same position. Wrong code shows ``Room not found or session ended.'' & FR-03 \\
+TC-04 & Music sync & A pauses, plays, and seeks; B follows; record drift (target $\le 500$ ms). & FR-04, NFR-P05 \\
+TC-05 & Watch Party sync & Seek to 05:30 on A; B aligns within $\le 600$ ms without repeated buffering. & FR-04, NFR-P05 \\
+TC-06 & Queue & Add two items, reorder by drag on B, let the current item end; the first queued item plays on both. In a Watch Party with nothing playing, the play button on a result starts the video; \texttt{Next} skips to the first queued video; a song cannot be added. & FR-05 \\
+TC-07 & Chat offline & Turn off network on A, send a message (``Queued offline''), restore network; the message arrives once on B. & FR-06, NFR-O01 \\
+TC-08 & Mode switch & A switches to YouTube Mode; B changes layout within 1 s; chat history stays; switching back does not restore the old queue. & FR-07 \\
+TC-09 & Landscape chat & In a Watch Party, rotate or tap Enter Landscape; tap Chat; the panel opens beside the video with the keyboard; the video is not covered. & FR-08 \\
+TC-10 & Appearance & Switch Light/Dark in Settings; every tab and the room update at once; restart keeps the choice. & FR-09 \\
+TC-11 & Latency & Measure tap-to-screen, REST, event delivery, and first frame on the agreed network profile. & NFR-P01--P04 \\
+TC-12 & Reconnect & During playback disable network for 10 s on B; header shows ``Reconnecting''; after restoring, B realigns within 5 s. & NFR-O02 \\
+TC-13 & Device \& resources & Background audio with screen locked; battery, memory, and CPU over 30 minutes on named devices. & NFR-D01--D02 \\
 \bottomrule
 \end{longtable}

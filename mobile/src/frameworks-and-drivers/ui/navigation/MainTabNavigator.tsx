@@ -5,13 +5,15 @@ import type { MediaItem, RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
-import { LibraryScreen } from "../screens/LibraryScreen";
+import { HistoryScreen } from "../screens/HistoryScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
+import { colors } from "@frameworks/ui/theme/colors";
+import { useTheme } from "../theme/ThemeProvider";
 
 export type MainTabParamList = {
   Feed: undefined;
   Search: { initialQuery?: string; submitId?: number; focusId?: number } | undefined;
-  Library: undefined;
+  History: undefined;
   Settings: undefined;
 };
 
@@ -23,6 +25,8 @@ export interface MainTabNavigatorProps {
   recentMedia: MediaItem[];
   onClearRecentMedia: () => Promise<void>;
   onUpdateDisplayName: (nextName: string) => Promise<void>;
+  /** Development only: clears local data and returns to onboarding. */
+  onResetLocalData?: () => Promise<void>;
   onEnteredRoom: (session: RoomSession, initialClockOffsetMs?: number) => void;
 }
 
@@ -35,7 +39,7 @@ const TAB_ICONS: Record<
 > = {
   Feed: { active: "home", inactive: "home-outline" },
   Search: { active: "search", inactive: "search-outline" },
-  Library: { active: "albums", inactive: "albums-outline" },
+  History: { active: "time", inactive: "time-outline" },
   Settings: { active: "settings", inactive: "settings-outline" },
 };
 
@@ -45,17 +49,19 @@ export function MainTabNavigator({
   recentMedia,
   onClearRecentMedia,
   onUpdateDisplayName,
+  onResetLocalData,
   onEnteredRoom,
 }: MainTabNavigatorProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: "#FF6B4A",
-        tabBarInactiveTintColor: "#737373",
+        tabBarActiveTintColor: colors.primary.DEFAULT,
+        tabBarInactiveTintColor: theme.fgSubtle,
         tabBarStyle: {
-          backgroundColor: "#0F0F0F",
-          borderTopColor: "#1F1F1F",
+          backgroundColor: theme.background,
+          borderTopColor: theme.line,
           borderTopWidth: 1,
         },
         tabBarLabelStyle: {
@@ -102,9 +108,9 @@ export function MainTabNavigator({
           />
         )}
       </Tab.Screen>
-      <Tab.Screen name="Library">
+      <Tab.Screen name="History">
         {({ navigation }) => (
-          <LibraryScreen
+          <HistoryScreen
             controller={controller}
             recentMedia={recentMedia}
             onEnteredRoom={onEnteredRoom}
@@ -116,9 +122,9 @@ export function MainTabNavigator({
       <Tab.Screen name="Settings">
         {() => (
           <SettingsScreen
-            controller={controller}
             displayName={displayName}
             onUpdateDisplayName={onUpdateDisplayName}
+            onResetLocalData={onResetLocalData}
           />
         )}
       </Tab.Screen>

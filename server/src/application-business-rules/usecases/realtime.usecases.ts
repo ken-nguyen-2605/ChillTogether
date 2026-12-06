@@ -3,6 +3,7 @@ import type {
   ChatMessageDto,
   ChatSendPayload,
   ControlActionPayload,
+  MediaItemDto,
   QueueAddPayload,
   QueueItemDto,
   QueueReorderPayload,
@@ -16,11 +17,12 @@ import type {
 } from '../../types/contracts.js';
 import {
   DomainError,
-  appendSongToQueue,
+  appendToQueue,
   assertValidChatMessage,
   assertValidPlaybackControl,
   clampPlaybackPositionMs,
   computeCurrentPlaybackPositionMs,
+  isMediaPlayableInMode,
   isRoomAlive,
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
@@ -91,7 +93,7 @@ export class HandleRoomJoinUseCase {
         ...toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
         active_participant_count: Math.max(1, room.activeParticipantCount),
       },
-      queue: room.sessionType === 'MUSIC' ? room.queue : [],
+      queue: room.queue,
     };
   }
 }
@@ -166,10 +168,23 @@ export class HandleQueueAddUseCase {
     }
 
     const media = await this.mediaRepo.findById(input.payload.media_id);
-    const { item, queue } = appendSongToQueue(room, media, input.userId);
+    const { item, queue } = appendToQueue(room, media, input.userId);
 
     const nowMs = Date.now();
-    room.queue = queue;
+    // Nothing is playing (fresh mode switch, or the last YouTube video ended): start the added
+    // item right away instead of parking it in the queue.
+    const startsImmediately = !room.currentMedia && media !== null;
+    if (startsImmediately) {
+      room.currentMedia = media;
+      room.isPlaying = true;
+      room.playbackPositionMs = 0;
+      room.updatedAtMs = nowMs;
+      room.queue = queue
+        .filter((entry) => entry.id !== item.id)
+        .map((entry, idx) => ({ ...entry, position: idx }));
+    } else {
+      room.queue = queue;
+    }
     await this.roomRepo.saveRoom(room);
 
     const broadcastPayload: QueueUpdatedPayload = {
@@ -179,6 +194,13 @@ export class HandleQueueAddUseCase {
       server_timestamp_ms: nowMs,
     };
     await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', broadcastPayload);
+    if (startsImmediately) {
+      await this.broadcaster.broadcastToRoom(
+        room.groupId,
+        'session:state_updated',
+        toStateUpdate(room, input.userId, 'PLAY', nowMs),
+      );
+    }
     return { ok: true, queue: room.queue, added_item: item };
   }
 }
@@ -303,6 +325,8 @@ export class HandleRoomModeSwitchUseCase {
       isPlaying: false,
       playbackPositionMs: 0,
       queue: [],
+      // History holds media of the previous mode; PREV must not jump back across modes.
+      history: [],
       updatedAtMs: event.server_timestamp_ms,
     });
 
@@ -361,6 +385,40 @@ export class HandleTrackChangeUseCase {
       room.isPlaying = true;
       room.updatedAtMs = nowMs;
     } else {
+      let nextMedia: MediaItemDto | null = null;
+      if (room.queue.length > 0) {
+        const remainingQueue = [...room.queue];
+        while (remainingQueue.length > 0 && !nextMedia) {
+          const nextItem = remainingQueue.shift()!;
+          const candidate = await this.mediaRepo.findById(nextItem.media_id);
+          if (candidate && isMediaPlayableInMode(room.sessionType, candidate)) {
+            nextMedia = candidate;
+          }
+        }
+        room.queue = remainingQueue.map((item, idx) => ({ ...item, position: idx }));
+        queueChanged = true;
+      }
+
+      // Watch party with nothing queued: a manual NEXT keeps the current video, while a finished
+      // video (expected_media_id set by auto-advance) clears the stage so everyone sees the
+      // "search for a video" prompt instead of a random song.
+      const isWatchParty = room.sessionType !== 'MUSIC';
+      if (!nextMedia && isWatchParty && !input.payload.expected_media_id) {
+        if (queueChanged) {
+          await this.roomRepo.saveRoom(room);
+          await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', {
+            group_id: room.groupId,
+            queue: room.queue,
+            server_timestamp_ms: nowMs,
+          } satisfies QueueUpdatedPayload);
+        }
+        return {
+          ok: true,
+          state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
+          queue: room.queue,
+        };
+      }
+
       if (room.currentMedia) {
         history.push(room.currentMedia);
         if (history.length > 20) {
@@ -368,18 +426,7 @@ export class HandleTrackChangeUseCase {
         }
       }
 
-      let nextMedia = null;
-      if (room.sessionType === 'MUSIC' && room.queue.length > 0) {
-        const remainingQueue = [...room.queue];
-        while (remainingQueue.length > 0 && !nextMedia) {
-          const nextItem = remainingQueue.shift()!;
-          nextMedia = await this.mediaRepo.findById(nextItem.media_id);
-        }
-        room.queue = remainingQueue.map((item, idx) => ({ ...item, position: idx }));
-        queueChanged = true;
-      }
-
-      if (!nextMedia) {
+      if (!nextMedia && !isWatchParty) {
         const candidates = (await this.mediaRepo.searchCatalog('', 'SONG')).filter(
           (item) => item.type === 'SONG' || item.type === 'AUDIO',
         );

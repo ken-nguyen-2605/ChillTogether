@@ -3,6 +3,7 @@ import { AppState, View } from "react-native";
 import YoutubeIframe, {
   PLAYER_STATES,
   type InitialPlayerParams,
+  type PlayerDimension,
   type YoutubeIframeRef,
 } from "./YoutubeIframe";
 import { computeExpectedPlaybackPositionMs } from "./media-url-utils";
@@ -20,11 +21,14 @@ export interface YoutubeSyncPlayerProps {
   serverTimestampMs: number;
   durationMs: number;
   clockOffsetMs: number;
-  width: number;
-  height: number;
+  /** Pixels, or a percentage of the parent (lets layout animations resize the player natively). */
+  width: PlayerDimension;
+  height: PlayerDimension;
   onUserPlayStateChange?: (isPlaying: boolean, positionMs: number) => void;
   onUserSeek?: (targetPositionMs: number) => void;
   onPlayerError?: (error: string) => void;
+  /** Fired once per video when playback reaches the end (drives queue auto-advance). */
+  onEnded?: () => void;
 }
 
 const POLL_INTERVAL_MS = 1000;
@@ -99,6 +103,7 @@ function YoutubeSyncPlayerComponent({
   onUserPlayStateChange,
   onUserSeek,
   onPlayerError,
+  onEnded,
 }: YoutubeSyncPlayerProps): React.JSX.Element {
   const playerRef = useRef<YoutubeIframeRef | null>(null);
   const [readyVideoId, setReadyVideoId] = useState<string | null>(null);
@@ -127,7 +132,9 @@ function YoutubeSyncPlayerComponent({
     onUserPlayStateChange,
     onUserSeek,
     onPlayerError,
+    onEnded,
   });
+  const endedVideoIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     syncParamsRef.current = {
@@ -144,8 +151,9 @@ function YoutubeSyncPlayerComponent({
       onUserPlayStateChange,
       onUserSeek,
       onPlayerError,
+      onEnded,
     };
-  }, [onUserPlayStateChange, onUserSeek, onPlayerError]);
+  }, [onUserPlayStateChange, onUserSeek, onPlayerError, onEnded]);
 
   const clearPendingPause = useCallback(() => {
     if (pendingPauseTimerRef.current) {
@@ -567,6 +575,15 @@ function YoutubeSyncPlayerComponent({
         suppressRemainingMs,
       });
 
+      if (state === PLAYER_STATES.ENDED) {
+        clearPendingPause();
+        if (endedVideoIdRef.current !== videoId) {
+          endedVideoIdRef.current = videoId;
+          callbacksRef.current.onEnded?.();
+        }
+        return;
+      }
+
       if (state === PLAYER_STATES.BUFFERING) {
         clearPendingPause();
         return;
@@ -574,6 +591,7 @@ function YoutubeSyncPlayerComponent({
 
       if (state === PLAYER_STATES.PLAYING) {
         clearPendingPause();
+        endedVideoIdRef.current = null;
 
         if (pendingDriftSeekRef.current) {
           const clampedLag = Math.min(
@@ -709,7 +727,7 @@ function YoutubeSyncPlayerComponent({
         }, PAUSE_DEBOUNCE_MS);
       }
     },
-    [clearPendingPause],
+    [clearPendingPause, videoId],
   );
 
   const handleError = useCallback((err: string) => {

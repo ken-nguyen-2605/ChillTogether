@@ -20,7 +20,7 @@ export function SyncSeekBar({
   positionMs,
   durationMs,
   disabled = false,
-  trackBgClassName = "bg-white/25",
+  trackBgClassName = "bg-surface-3",
   onScrubStart,
   onScrubPreview,
   onSeekComplete,
@@ -101,10 +101,10 @@ export function SyncSeekBar({
         className={`h-1.5 w-full rounded-full ${trackBgClassName} justify-center`}
         pointerEvents="none"
       >
-        <View className="h-full bg-[#FF6B4A] rounded-full" style={{ width: widthPercent }} />
+        <View className="h-full bg-primary rounded-full" style={{ width: widthPercent }} />
         {durationMs > 0 ? (
           <View
-            className={`absolute rounded-full bg-white shadow ${
+            className={`absolute rounded-full bg-fg shadow ${
               isScrubbing ? "w-4 h-4 -ml-2" : "w-3 h-3 -ml-1.5"
             }`}
             style={{ left: widthPercent }}

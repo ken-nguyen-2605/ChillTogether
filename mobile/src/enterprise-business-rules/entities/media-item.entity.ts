@@ -2,6 +2,8 @@
  * Layer 1 (Enterprise Business Rules): MediaItem entity discriminated by SONG vs YOUTUBE.
  */
 
+import type { RoomMode } from "./room-session.entity";
+
 export type MediaType = "SONG" | "YOUTUBE";
 
 export interface MediaItemProps {
@@ -36,8 +38,8 @@ export class MediaItem {
     this.thumbnailUrl = props.thumbnailUrl;
   }
 
-  /** Songs support collaborative queuing; YouTube items play directly without a queue. */
-  public supportsQueue(): boolean {
-    return this.type === "SONG";
+  /** Music rooms play songs; YouTube (watch party) rooms play videos. */
+  public isPlayableIn(mode: RoomMode): boolean {
+    return mode === "MUSIC" ? this.type === "SONG" : this.type === "YOUTUBE";
   }
 }

@@ -1,4 +1,8 @@
-import type { IMediaRepository, MediaDiscoveryResult } from "@application/repositories";
+import type {
+  IMediaRepository,
+  MediaDiscoveryResult,
+  MediaSearchType,
+} from "@application/repositories";
 import { mapMediaDtoToEntity, type RawMediaDto } from "@interface/mappers/dto-mappers";
 import { ApiClient } from "../../network/api-client";
 import { fetchYoutubeAutocomplete } from "../../network/youtube-suggest";
@@ -9,13 +13,14 @@ import { fetchYoutubeAutocomplete } from "../../network/youtube-suggest";
 export class ApiMediaRepository implements IMediaRepository {
   constructor(private readonly api: ApiClient) {}
 
-  async searchUnifiedCatalog(query: string): Promise<MediaDiscoveryResult> {
+  async searchUnifiedCatalog(query: string, type?: MediaSearchType): Promise<MediaDiscoveryResult> {
     const encoded = encodeURIComponent(query.trim());
+    const typeParam = type ? `&type=${type}` : "";
     const dto = await this.api.request<{
       top_result: RawMediaDto | null;
       songs: RawMediaDto[];
       youtube: RawMediaDto[];
-    }>(`/api/v1/media?query=${encoded}`);
+    }>(`/api/v1/media?query=${encoded}${typeParam}`);
 
     return {
       topResult: dto.top_result ? mapMediaDtoToEntity(dto.top_result) : null,

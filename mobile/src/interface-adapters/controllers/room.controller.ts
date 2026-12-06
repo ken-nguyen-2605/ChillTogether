@@ -5,9 +5,12 @@ import type {
   QueueItem,
   RoomMode,
   RoomSession,
-  YoutubeLandscapeChatOption,
 } from "@enterprise/entities";
-import type { MediaDiscoveryResult, TrackChangeDirection } from "@application/repositories";
+import type {
+  MediaDiscoveryResult,
+  MediaSearchType,
+  TrackChangeDirection,
+} from "@application/repositories";
 import type {
   AddSongToQueueUseCase,
   AutoCreateRoomUseCase,
@@ -17,7 +20,6 @@ import type {
   ChatWhilePlayingUseCase,
   GetRecentSearchesUseCase,
   GetSearchSuggestionsUseCase,
-  GetYoutubeChatOptionUseCase,
   JoinRoomByCodeOutput,
   JoinRoomByCodeUseCase,
   LoadCachedChatHistoryUseCase,
@@ -33,7 +35,6 @@ import type {
   SearchMediaUseCase,
   SendChatMessageUseCase,
   SendLiveChatMessageInput,
-  SetYoutubeChatOptionUseCase,
   ShareInviteCodeOutput,
   ShareInviteCodeUseCase,
   SongQueueSubscription,
@@ -59,15 +60,13 @@ export interface RoomControllerDeps {
   loadChatHistory: LoadCachedChatHistoryUseCase;
   chatWhilePlaying?: ChatWhilePlayingUseCase;
   changeRoomType: ChangeRoomTypeUseCase;
-  getYoutubeChatOption: GetYoutubeChatOptionUseCase;
-  setYoutubeChatOption: SetYoutubeChatOptionUseCase;
 }
 
 export class RoomController {
   constructor(private readonly deps: RoomControllerDeps) {}
 
-  searchCatalog(query: string): Promise<MediaDiscoveryResult> {
-    return this.deps.searchMedia.execute({ query });
+  searchCatalog(query: string, type?: MediaSearchType): Promise<MediaDiscoveryResult> {
+    return this.deps.searchMedia.execute(type ? { query, type } : { query });
   }
 
   getSearchSuggestions(query: string): Promise<string[]> {
@@ -218,13 +217,5 @@ export class RoomController {
 
   switchMode(groupId: string, targetMode: RoomMode): Promise<void> {
     return this.deps.changeRoomType.execute({ groupId, targetMode });
-  }
-
-  getYoutubeChatOption(): Promise<YoutubeLandscapeChatOption> {
-    return this.deps.getYoutubeChatOption.execute();
-  }
-
-  setYoutubeChatOption(option: YoutubeLandscapeChatOption): Promise<void> {
-    return this.deps.setYoutubeChatOption.execute({ option });
   }
 }

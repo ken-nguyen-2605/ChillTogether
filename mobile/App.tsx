@@ -2,7 +2,7 @@ import "./global.css";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, AppState, StatusBar, StyleSheet, Text, View } from "react-native";
 import { keyValueStorage } from "./src/frameworks-and-drivers/repositories/local/key-value-storage";
-import { DarkTheme, NavigationContainer } from "@react-navigation/native";
+import { DarkTheme, DefaultTheme, NavigationContainer } from "@react-navigation/native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -10,7 +10,6 @@ import {
   QueueItem,
   type RoomSession,
   type MediaItem,
-  type YoutubeLandscapeChatOption,
 } from "./src/enterprise-business-rules/entities";
 import {
   AddSongToQueueInteractor,
@@ -20,7 +19,6 @@ import {
   ChatWhilePlayingInteractor,
   GetRecentSearchesInteractor,
   GetSearchSuggestionsInteractor,
-  GetYoutubeChatOptionInteractor,
   JoinRoomByCodeInteractor,
   LoadCachedChatHistoryInteractor,
   ObserveRoomSyncInteractor,
@@ -30,7 +28,6 @@ import {
   ResyncRoomInteractor,
   SearchMediaInteractor,
   SendChatMessageInteractor,
-  SetYoutubeChatOptionInteractor,
   ShareInviteCodeInteractor,
   SyncPlayStateInteractor,
 } from "./src/application-business-rules/interactors";
@@ -55,6 +52,8 @@ import { SqliteChatMessageStore } from "./src/frameworks-and-drivers/repositorie
 import { openExpoChatDatabase } from "./src/frameworks-and-drivers/repositories/local/expo-sqlite-chat.driver";
 import { SqliteSearchHistoryRepository } from "./src/frameworks-and-drivers/repositories/local/search-history.repository.sqlite";
 import { DevicePreferencesRepository } from "./src/frameworks-and-drivers/repositories/local/device-preferences.repository";
+import { resetLocalAppData } from "./src/frameworks-and-drivers/repositories/local/local-data-reset";
+import { DEFAULT_THEME_PREFERENCE } from "./src/frameworks-and-drivers/repositories/local/theme-preference.store";
 import { MainTabNavigator } from "./src/frameworks-and-drivers/ui/navigation/MainTabNavigator";
 import { RoomScreen } from "./src/frameworks-and-drivers/ui/screens/RoomScreen";
 import { WelcomeNameScreen } from "./src/frameworks-and-drivers/ui/screens/WelcomeNameScreen";
@@ -64,6 +63,8 @@ import {
   MockRoomSyncRepository,
   MockSongQueueRepository,
 } from "@frameworks/repositories/mock";
+import { colors } from "./src/frameworks-and-drivers/ui/theme/colors";
+import { ThemeProvider, useTheme } from "./src/frameworks-and-drivers/ui/theme/ThemeProvider";
 
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
 const API_BASE_URL = resolveApiBaseUrl(process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:4000");
@@ -74,18 +75,30 @@ function logRoomSync(event: string, data: Record<string, unknown>): void {
   }
 }
 
-const APP_THEME = {
-  ...DarkTheme,
-  colors: {
-    ...DarkTheme.colors,
-    background: "#0A0A0A",
-    card: "#121212",
-    border: "#222222",
-    primary: "#FF6B4A",
-  },
-};
-
 export default function App(): React.JSX.Element {
+  return (
+    <ThemeProvider>
+      <AppContent />
+    </ThemeProvider>
+  );
+}
+
+function AppContent(): React.JSX.Element {
+  const { scheme, colors: themeColors, setScheme } = useTheme();
+  const navigationTheme = useMemo(() => {
+    const base = scheme === "dark" ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        ...base.colors,
+        background: themeColors.background,
+        card: themeColors.surface,
+        border: themeColors.line,
+        text: themeColors.fg,
+        primary: themeColors.primary,
+      },
+    };
+  }, [scheme, themeColors]);
   const [activeSession, setActiveSession] = useState<RoomSession | null>(null);
   const [guestId, setGuestId] = useState<string | null>(null);
   const [displayName, setDisplayName] = useState<string | null>(null);
@@ -98,8 +111,6 @@ export default function App(): React.JSX.Element {
   const [roomQueue, setRoomQueue] = useState<QueueItem[]>([]);
   const [connectionStatus, setConnectionStatus] = useState<RoomConnectionStatus>("CONNECTED");
   const [clockOffsetMs, setClockOffsetMs] = useState(0);
-  const [youtubeChatOption, setYoutubeChatOption] =
-    useState<YoutubeLandscapeChatOption>("OPTION_A_HIDE_VIDEO");
   const clockOffsetMsRef = useRef(0);
   const syncSubscriptionRef = useRef<RoomSyncSubscription | null>(null);
   const previousConnectionStatusRef = useRef<RoomConnectionStatus>("CONNECTED");
@@ -152,15 +163,13 @@ export default function App(): React.JSX.Element {
       loadChatHistory: new LoadCachedChatHistoryInteractor(chatRepo),
       chatWhilePlaying: new ChatWhilePlayingInteractor(chatRepo),
       changeRoomType: new ChangeRoomTypeInteractor(roomRepo, queueRepo),
-      getYoutubeChatOption: new GetYoutubeChatOptionInteractor(preferencesRepo),
-      setYoutubeChatOption: new SetYoutubeChatOptionInteractor(preferencesRepo),
     });
 
     return {
       controller: ctrl,
       presenter: new RoomPresenter(),
     };
-  }, [guestId, preferencesRepo]);
+  }, [guestId]);
 
   useEffect(() => {
     let active = true;
@@ -190,6 +199,14 @@ export default function App(): React.JSX.Element {
     },
     [displayNameStore],
   );
+
+  // Development only: wipe local profile/appearance/caches and return to onboarding.
+  const handleResetLocalData = useCallback(async (): Promise<void> => {
+    await resetLocalAppData();
+    setScheme(DEFAULT_THEME_PREFERENCE);
+    setRecentMedia([]);
+    setDisplayName(null);
+  }, [setScheme]);
 
   const handleClearRecentMedia = useCallback(async (): Promise<void> => {
     await recentMediaStore.clearRecentMedia();
@@ -385,7 +402,8 @@ export default function App(): React.JSX.Element {
   ]);
 
   useEffect(() => {
-    if (!activeGroupId || activeMode !== "MUSIC") {
+    // Re-subscribes on mode switch (activeMode dep): each mode starts with a fresh queue.
+    if (!activeGroupId || !activeMode) {
       return;
     }
     let cancelled = false;
@@ -472,10 +490,16 @@ export default function App(): React.JSX.Element {
 
   const handleSearchQueueSongs = useCallback(
     async (query: string): Promise<MediaItem[]> => {
-      const discovery = await controller.searchCatalog(query);
-      return discovery.songs.filter((item) => item.supportsQueue());
+      const mode = activeMode ?? "MUSIC";
+      // Only ask the server for this room's media type: a Music room never spends YouTube quota.
+      const discovery = await controller.searchCatalog(
+        query,
+        mode === "MUSIC" ? "SONG" : "YOUTUBE",
+      );
+      const candidates = mode === "MUSIC" ? discovery.songs : discovery.youtube;
+      return candidates.filter((item) => item.isPlayableIn(mode));
     },
-    [controller],
+    [activeMode, controller],
   );
 
   const handleAddSongToQueue = useCallback(
@@ -483,8 +507,12 @@ export default function App(): React.JSX.Element {
       if (!activeSession || !guestId) {
         return;
       }
-      if (!activeSession.supportsQueue() || !media.supportsQueue()) {
-        throw new Error("Only songs in a Music room can be added to the shared queue.");
+      if (!activeSession.canQueue(media)) {
+        throw new Error(
+          activeSession.mode === "MUSIC"
+            ? "Only songs can be added in a Music room."
+            : "Only YouTube videos can be added in a Watch Party.",
+        );
       }
 
       const previousQueue = roomQueue;
@@ -496,6 +524,8 @@ export default function App(): React.JSX.Element {
           mediaId: media.id,
           title: media.title,
           requesterId: guestId,
+          thumbnailUrl: media.thumbnailUrl,
+          durationMs: media.durationMs,
         }),
       );
 
@@ -672,21 +702,6 @@ export default function App(): React.JSX.Element {
       .catch(() => {});
   }, [activeSession, controller]);
 
-  useEffect(() => {
-    let active = true;
-    controller
-      .getYoutubeChatOption()
-      .then((option) => {
-        if (active) {
-          setYoutubeChatOption(option);
-        }
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, [activeSession, controller]);
-
   const handleCopyInviteCode = useCallback(async (): Promise<boolean> => {
     if (!activeSession) {
       return false;
@@ -712,24 +727,20 @@ export default function App(): React.JSX.Element {
   }, [activeSession, controller]);
 
   return (
-    <GestureHandlerRootView style={styles.root}>
+    <GestureHandlerRootView style={[styles.root, { backgroundColor: themeColors.background }]}>
       <SafeAreaProvider>
-        <SafeAreaView style={styles.root} edges={["top", "right", "left"]}>
-          <StatusBar barStyle="light-content" />
+        <SafeAreaView
+          style={[styles.root, { backgroundColor: themeColors.background }]}
+          edges={["top", "right", "left"]}
+        >
+          <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"} />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
-              <ActivityIndicator color="#FF6B4A" size="large" />
-              <Text className="text-sm text-[#A3A3A3]">Opening ChillTogether...</Text>
+              <ActivityIndicator color={colors.primary.DEFAULT} size="large" />
+              <Text className="text-sm text-fg-muted">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (
-            <WelcomeNameScreen
-              initialYoutubeChatOption={youtubeChatOption}
-              onSelectYoutubeChatOption={async (option) => {
-                setYoutubeChatOption(option);
-                await controller.setYoutubeChatOption(option).catch(() => {});
-              }}
-              onSaveName={handleSaveDisplayName}
-            />
+            <WelcomeNameScreen onSaveName={handleSaveDisplayName} />
           ) : activeSession ? (
             <RoomScreen
               viewModel={presenter.presentRoom(
@@ -741,10 +752,6 @@ export default function App(): React.JSX.Element {
               queue={roomQueue}
               currentUserId={guestId}
               clockOffsetMs={clockOffsetMs}
-              youtubeChatOption={youtubeChatOption}
-              onResolveLandscapeYoutubeChatTap={(isLandscape, preference) =>
-                presenter.resolveLandscapeYoutubeChatTap(isLandscape, preference)
-              }
               onTogglePlayPause={handleTogglePlayPause}
               onSetPlayState={handleSetPlayState}
               onSeek={handleSeek}
@@ -754,6 +761,7 @@ export default function App(): React.JSX.Element {
               onSearchQueueSongs={handleSearchQueueSongs}
               onAddSongToQueue={handleAddSongToQueue}
               onReorderQueue={handleReorderSongQueue}
+              searchSuggestionSource={controller}
               onSwitchMode={async () => {
                 const nextMode = activeSession.mode === "MUSIC" ? "YOUTUBE" : "MUSIC";
                 await controller.switchMode(activeSession.groupId, nextMode);
@@ -775,13 +783,14 @@ export default function App(): React.JSX.Element {
               }}
             />
           ) : (
-            <NavigationContainer theme={APP_THEME}>
+            <NavigationContainer theme={navigationTheme}>
               <MainTabNavigator
                 controller={controller}
                 displayName={displayName}
                 recentMedia={recentMedia}
                 onClearRecentMedia={handleClearRecentMedia}
                 onUpdateDisplayName={handleSaveDisplayName}
+                onResetLocalData={__DEV__ ? handleResetLocalData : undefined}
                 onEnteredRoom={handleEnteredRoom}
               />
             </NavigationContainer>
@@ -795,6 +804,5 @@ export default function App(): React.JSX.Element {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#0A0A0A",
   },
 });

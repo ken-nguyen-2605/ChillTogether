@@ -1,4 +1,4 @@
-import type { MediaItemDto } from '../../types/contracts.js';
+import type { MediaItemDto } from "../../types/contracts.js";
 
 interface CacheEntry<T> {
   value: T;
@@ -9,7 +9,10 @@ const CACHE_TTL_MS = 5 * 60_000;
 const searchCache = new Map<string, CacheEntry<MediaItemDto[]>>();
 const suggestionCache = new Map<string, CacheEntry<string[]>>();
 
-function getCached<T>(cache: Map<string, CacheEntry<T>>, key: string): T | null {
+function getCached<T>(
+  cache: Map<string, CacheEntry<T>>,
+  key: string,
+): T | null {
   const entry = cache.get(key);
   if (!entry) {
     return null;
@@ -38,11 +41,11 @@ function setCached<T>(
 
 export function decodeHtmlEntities(text: string): string {
   return text
-    .replace(/&amp;/g, '&')
+    .replace(/&amp;/g, "&")
     .replace(/&quot;/g, '"')
     .replace(/&#39;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>');
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">");
 }
 
 export function parseIso8601DurationToMs(iso?: string): number {
@@ -88,19 +91,26 @@ interface YoutubeVideosApiResponse {
   }>;
 }
 
+/** Results per call. search.list costs 100 quota units whatever maxResults is (max 50). */
+const YOUTUBE_PAGE_SIZE = 25;
+
 /**
- * Fetches trending YouTube Music videos for the Home discovery feed in a single call
- * (videos.list?chart=mostPopular). Uses a 5-minute TTL cache and returns [] on failure.
+ * Fetches trending YouTube videos (all categories) for discovery and the empty Watch Party search
+ * in a single call (videos.list?chart=mostPopular, 1 quota unit). Set YOUTUBE_REGION_CODE (e.g.
+ * "VN") to localise the chart. Uses a 5-minute TTL cache and returns [] on failure.
  */
 export async function getTrendingYoutubeVideos(
   apiKey: string,
-  maxResults = 10,
+  maxResults = YOUTUBE_PAGE_SIZE,
 ): Promise<MediaItemDto[]> {
   if (!apiKey) {
     return [];
   }
 
-  const cacheKey = `__trending__:${maxResults}`;
+  const regionCode = (process.env.YOUTUBE_REGION_CODE ?? "")
+    .trim()
+    .toUpperCase();
+  const cacheKey = `__trending__:${regionCode}:${maxResults}`;
   const cached = getCached(searchCache, cacheKey);
   if (cached) {
     return cached;
@@ -108,15 +118,20 @@ export async function getTrendingYoutubeVideos(
 
   try {
     const params = new URLSearchParams({
-      part: 'snippet,contentDetails',
-      chart: 'mostPopular',
-      videoCategoryId: '10',
+      part: "snippet,contentDetails",
+      chart: "mostPopular",
       maxResults: String(maxResults),
       key: apiKey,
     });
-    const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?${params.toString()}`, {
-      signal: AbortSignal.timeout(4000),
-    });
+    if (regionCode) {
+      params.set("regionCode", regionCode);
+    }
+    const res = await fetch(
+      `https://www.googleapis.com/youtube/v3/videos?${params.toString()}`,
+      {
+        signal: AbortSignal.timeout(4000),
+      },
+    );
     if (!res.ok) {
       return [];
     }
@@ -129,11 +144,15 @@ export async function getTrendingYoutubeVideos(
         const thumbs = item.snippet?.thumbnails;
         return {
           id: `yt_${videoId}`,
-          title: decodeHtmlEntities(item.snippet?.title ?? 'YouTube Video'),
-          type: 'YOUTUBE',
+          title: decodeHtmlEntities(item.snippet?.title ?? "YouTube Video"),
+          type: "YOUTUBE",
           stream_url: `https://www.youtube.com/watch?v=${videoId}`,
           duration_ms: parseIso8601DurationToMs(item.contentDetails?.duration),
-          thumbnail_url: thumbs?.high?.url ?? thumbs?.medium?.url ?? thumbs?.default?.url ?? null,
+          thumbnail_url:
+            thumbs?.high?.url ??
+            thumbs?.medium?.url ??
+            thumbs?.default?.url ??
+            null,
         };
       });
 
@@ -151,7 +170,7 @@ export async function getTrendingYoutubeVideos(
 export async function searchYoutubeVideos(
   query: string,
   apiKey: string,
-  maxResults = 8,
+  maxResults = YOUTUBE_PAGE_SIZE,
 ): Promise<MediaItemDto[]> {
   const normalized = query.trim().toLowerCase();
   if (!normalized || !apiKey) {
@@ -166,8 +185,8 @@ export async function searchYoutubeVideos(
 
   try {
     const searchParams = new URLSearchParams({
-      part: 'snippet',
-      type: 'video',
+      part: "snippet",
+      type: "video",
       maxResults: String(maxResults),
       q: query.trim(),
       key: apiKey,
@@ -181,18 +200,20 @@ export async function searchYoutubeVideos(
     }
 
     const searchData = (await searchRes.json()) as YoutubeSearchApiResponse;
-    const rawItems = (searchData.items ?? []).filter((item) => Boolean(item.id?.videoId));
+    const rawItems = (searchData.items ?? []).filter((item) =>
+      Boolean(item.id?.videoId),
+    );
     if (rawItems.length === 0) {
       setCached(searchCache, cacheKey, [], 100);
       return [];
     }
 
-    const videoIds = rawItems.map((item) => item.id!.videoId!).join(',');
+    const videoIds = rawItems.map((item) => item.id!.videoId!).join(",");
     const durationByVideoId = new Map<string, number>();
 
     try {
       const videosParams = new URLSearchParams({
-        part: 'contentDetails',
+        part: "contentDetails",
         id: videoIds,
         key: apiKey,
       });
@@ -220,11 +241,15 @@ export async function searchYoutubeVideos(
       const thumbs = item.snippet?.thumbnails;
       return {
         id: `yt_${videoId}`,
-        title: decodeHtmlEntities(item.snippet?.title ?? 'YouTube Video'),
-        type: 'YOUTUBE',
+        title: decodeHtmlEntities(item.snippet?.title ?? "YouTube Video"),
+        type: "YOUTUBE",
         stream_url: `https://www.youtube.com/watch?v=${videoId}`,
         duration_ms: durationByVideoId.get(videoId) ?? 0,
-        thumbnail_url: thumbs?.high?.url ?? thumbs?.medium?.url ?? thumbs?.default?.url ?? null,
+        thumbnail_url:
+          thumbs?.high?.url ??
+          thumbs?.medium?.url ??
+          thumbs?.default?.url ??
+          null,
       };
     });
 
@@ -239,7 +264,10 @@ export async function searchYoutubeVideos(
  * Fetches live YouTube autocomplete suggestions from suggestqueries.google.com
  * with a 5-minute TTL cache and 1.5s timeout.
  */
-export async function fetchYoutubeSuggestions(query: string, maxResults = 8): Promise<string[]> {
+export async function fetchYoutubeSuggestions(
+  query: string,
+  maxResults = 8,
+): Promise<string[]> {
   const normalized = query.trim().toLowerCase();
   if (!normalized) {
     return [];
@@ -252,8 +280,8 @@ export async function fetchYoutubeSuggestions(query: string, maxResults = 8): Pr
 
   try {
     const params = new URLSearchParams({
-      client: 'firefox',
-      ds: 'yt',
+      client: "firefox",
+      ds: "yt",
       q: query.trim(),
     });
     const res = await fetch(
@@ -265,9 +293,13 @@ export async function fetchYoutubeSuggestions(query: string, maxResults = 8): Pr
     }
 
     const parsed = (await res.json()) as unknown;
-    const rawList = Array.isArray(parsed) && Array.isArray(parsed[1]) ? parsed[1] : [];
+    const rawList =
+      Array.isArray(parsed) && Array.isArray(parsed[1]) ? parsed[1] : [];
     const suggestions = rawList
-      .filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0)
+      .filter(
+        (entry): entry is string =>
+          typeof entry === "string" && entry.trim().length > 0,
+      )
       .map((entry) => entry.trim())
       .slice(0, maxResults);
 

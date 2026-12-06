@@ -1,52 +1,77 @@
 \chapter{Non-Functional Requirements and Mobile Constraints}
 \label{chap:nfr}
-All limits below are acceptance targets, not measured results. The proposal-sourced
-values are identified; rubric-completion budgets are provisional engineering targets.
+The limits below are \textbf{acceptance targets}. Each row also names the mechanism that the
+implemented system uses to meet the target. Values marked \textit{(proposal)} come from the
+original proposal; the others are engineering budgets. No figure in this chapter is a measured
+result unless it is explicitly labelled as measured.
 
 \section{Performance and Reliability}
-\begin{longtable}{@{}p{1.35cm}p{3.6cm}p{8.2cm}@{}}
+\begin{longtable}{@{}p{1.35cm}p{3.0cm}p{\dimexpr\textwidth-4.35cm-4\tabcolsep\relax}@{}}
 \caption{Measurable performance and reliability targets}\label{tab:performance}\\
 \toprule
-\textbf{ID} & \textbf{Metric} & \textbf{Target and test method} \\
+\textbf{ID} & \textbf{Metric} & \textbf{Target, implementation mechanism, and test method} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{ID} & \textbf{Metric} & \textbf{Target and test method} \\
+\textbf{ID} & \textbf{Metric} & \textbf{Target, implementation mechanism, and test method} \\
 \midrule
 \endhead
-NFR-P01 & Screen transition & Under 300 ms P95 from tap to stable local screen on reference devices (provisional rubric target). \\
-NFR-P02 & REST response & Under 2 s P95 for non-streaming API calls on baseline network; excludes HLS transfer (provisional). \\
-NFR-P03 & Realtime event & At most 150 ms for chat/control WSS delivery on specified 4G/Wi-Fi test profile (proposal target). \\
-NFR-P04 & First frame & At most 1.5 s from play action to first audio/video frame on same profile (proposal target). \\
-NFR-P05 & Synchronization & Music drift correction triggers above 300 ms (steady offset at most 200 ms, seek bound 500 ms). Because the YouTube IFrame Player API does not expose 0.95x/1.05x speed nudging and hard seeks incur keyframe/WKWebView jitter, Watch Party triggers guarded hard seeks above 600 ms with 450 ms initial adaptive buffer-lag lead compensation (capped at 1200 ms), 4 s settle cooldown, 600 ms pause debounce, and max 1 follow-up seek. \\
-NFR-P06 & Crash reliability & Crash-free sessions at least 99.9\% over a 7-day acceptance run; provisional target, report device/OS and denominator. \\
+NFR-P01 & Screen transition & Under 300 ms P95 from tap to a stable local screen. Rooms open immediately with a skeleton (\path{room-sync-skeleton}) while the snapshot loads. \\
+NFR-P02 & REST response & Under 2 s P95 for non-streaming calls. Search results from YouTube and Audius are cached for 5 minutes on the server; suggestion calls time out after 1.5 s and degrade to an empty list. \\
+NFR-P03 & Realtime event & At most 150 ms (proposal) for chat and control delivery over Socket.IO (local server) or API Gateway WebSocket (AWS). \\
+NFR-P04 & First frame & At most 1.5 s (proposal) from the play action to the first audio or video frame. \\
+NFR-P05 & Synchronization & \textbf{Music:} the client estimates its clock offset with NTP-style \texttt{sync:ping} exchanges, projects the expected position from the server timestamp, and seeks when drift exceeds 300 ms (\texttt{DRIFT\_CORRECTION\_THRESHOLD\_MS}); bound $\le 500$ ms. \textbf{Watch Party:} the YouTube IFrame player cannot be nudged with 0.95$\times$/1.05$\times$ playback rates, and hard seeks cause buffering jitter. It therefore seeks only above 600 ms, adds an adaptive buffer-lag lead (initial 450 ms, capped at 1200 ms), waits a 4 s cooldown after each correction, and debounces pause events by 600 ms. \\
+NFR-P06 & Crash reliability & At least 99.9\% crash-free sessions over a 7-day acceptance run (provisional). Report the device, OS, and session count. \\
 \bottomrule
 \end{longtable}
 
 \section{Offline Behavior and Network Handling}
-\textbf{NFR-O01:} cache-first reads provide group summaries, personal playlists/history,
-and the latest 100 messages per group. Label cached/stale data; do not imply it is live
-room state. Pending outbound messages require acknowledgment and idempotent retry.
-\textbf{NFR-O02:} on Watch Party disconnect, show reconnecting and retain a safe buffered
-frame; after connectivity returns, fetch authoritative room state and realign within
-5 seconds. HLS adaptive bitrate should step down from 1080p to 720p/480p when throughput
-falls. Measure recovery success over repeated interruptions.
+\textbf{NFR-O01 (chat cache):} the client caches the latest 100 messages per room in SQLite
+(\texttt{MAX\_LOCAL\_CHAT\_HISTORY\_PER\_GROUP}) and shows them before the network responds.
+Outbound messages are stored first with status \texttt{PENDING}, then marked \texttt{SENT} or
+\texttt{FAILED}. Each carries a client-generated \texttt{client\_message\_id}, so retries are
+idempotent: the server unique index on \texttt{client\_message\_id} prevents duplicates.
+Recent searches (max.\ 15) and recently played media (max.\ 10) are also kept on the device.
+
+\textbf{NFR-O02 (reconnect):} when the socket disconnects, the room header changes from
+``Syncing'' to ``Reconnecting'' and local playback continues from the buffer. On reconnect, or
+when the app returns to the foreground, the client re-joins the room, reloads the authoritative
+snapshot (state, media, queue, mode), re-sends pending messages, and realigns playback with the
+NFR-P05 rules. Target: realigned within 5 s after connectivity returns.
 
 \section{Security, Privacy, and Compliance}
-\textbf{NFR-S01:} HTTPS with TLS 1.3 for REST and WSS for realtime; store access/refresh
-tokens in Android Keystore or iOS Keychain; signed media URLs expire after 2 hours.
-Encrypt sensitive production data at rest as a provisional requirement, use least
-privilege, and enforce group membership/host authorization server-side.
-\textbf{NFR-S02:} minimize profile/chat collection; define retention, deletion, and
-incident response before release. Request POST\_NOTIFICATIONS for alerts, foreground
-media service capability for background playback, and image/camera permissions only
-when a user selects an avatar or sends an image. Review platform policies and applicable
-privacy requirements before release; this specification does not claim compliance.
+\textbf{NFR-S01 (identity and transport):} the release uses guest identities, not accounts.
+The client generates a random guest ID of the form \texttt{guest\_...}, stores it in
+SecureStore (Keychain/Keystore on device; \texttt{localStorage} on web), and sends it as the
+\texttt{X-Guest-Id} header and the socket \texttt{guest\_id}. The server validates the format
+(\texttt{\^{}guest\_[a-z0-9\_-]\{8,64\}\$}) on every room and chat request and rejects invalid
+IDs with \texttt{400 INVALID\_REQUEST}. The deployed APIs are served over HTTPS and WSS through
+API Gateway. A guest ID is an anonymous identifier, not proof of identity. Signed-in accounts and
+server-side authorization by role are future work (Chapter~\ref{chap:traceability-governance}).
+
+\textbf{NFR-S02 (input and data):} chat content is trimmed and limited to 1000 characters; the
+display name is limited to 32 characters; media IDs and room modes are validated against the
+domain rules (for example, only songs are accepted in a Music room). DynamoDB items for
+connections and cached media expire after 24 hours through the table's TTL attribute. The app
+collects no e-mail, password, location, or contact data. A retention and deletion policy for
+chat history must still be defined before a public release; this specification does not claim
+legal compliance.
+
+\textbf{NFR-S03 (permissions):} Android requests foreground-service media-playback permissions
+for background audio. The app requests no camera, photo, or notification permission.
 
 \section{Device and Resource Constraints}
-\textbf{NFR-D01:} Android 9.0/API 28+ and iOS 15.0+; responsive portrait/landscape and
-60--120 Hz displays. \textbf{NFR-D02:} proposal battery targets are at most 8\%/hour
-for background audio and 15\%/hour for Watch Party at 50\% brightness. Provisional
-budgets are below 250 MB steady audio/chat memory, below 350 MB video-session memory,
-and sustained CPU below 30\% of one core. Profile against documented reference devices
-and revise these budgets if baseline evidence requires it.
+\textbf{NFR-D01:} the app targets the minimum Android and iOS versions supported by Expo SDK~58
+(confirm the exact versions in the Expo SDK~58 release notes). It supports portrait and
+landscape (\texttt{"orientation": "default"}) and Light and Dark themes. YouTube playback keeps
+the player at least $200\times200$ pt and never overlays it, as the YouTube IFrame API policy
+requires.
+
+\textbf{NFR-D02:} proposal battery targets are at most 8\%/hour for background audio and
+15\%/hour for Watch Party at 50\% brightness. Provisional budgets are below 250 MB memory for
+audio and chat, below 350 MB for video sessions, and sustained CPU below 30\% of one core.
+Profile these on documented reference devices and revise the budgets if the baseline requires it.
+
+\textbf{NFR-D03 (backend scale and cost):} the AWS deployment uses on-demand resources: Lambda
+functions (Node.js 22, 256 MB, 15 s timeout) and a pay-per-request DynamoDB table, so idle
+cost is near zero and capacity scales with traffic.

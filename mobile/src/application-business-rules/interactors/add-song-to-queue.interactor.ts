@@ -6,18 +6,19 @@ import {
 } from "../usecases/add-song-to-queue.usecase";
 
 /**
- * UC-07 Interactor: Enforces Music-mode and `MediaItem.supportsQueue()` invariants,
- * appends the song to the collaborative Music queue, and returns the ordered queue (< 400 ms).
+ * UC-07 Interactor: Enforces that the media matches the room mode (`RoomSession.canQueue`),
+ * appends it to the collaborative room queue, and returns the ordered queue (< 400 ms).
  */
 export class AddSongToQueueInteractor implements AddSongToQueueUseCase {
   constructor(private readonly queueRepo: ISongQueueRepository) {}
 
   async execute(input: AddSongToQueueInput): Promise<QueueItem[]> {
-    if (!input.session.supportsQueue()) {
-      throw new Error("Shared queue is only available in Music mode.");
-    }
-    if (!input.media.supportsQueue()) {
-      throw new Error("Only songs can be added to the shared Music queue.");
+    if (!input.session.canQueue(input.media)) {
+      throw new Error(
+        input.session.mode === "MUSIC"
+          ? "Only songs can be added in a Music room."
+          : "Only YouTube videos can be added in a Watch Party.",
+      );
     }
     const updated = await this.queueRepo.addSongToQueue(
       input.session.groupId,

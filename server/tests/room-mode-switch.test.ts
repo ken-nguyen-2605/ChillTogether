@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import {
+  HandleQueueAddUseCase,
   HandleRoomJoinUseCase,
   HandleRoomModeSwitchUseCase,
   HandleTrackChangeUseCase,
@@ -360,4 +361,141 @@ test('updating participant count or reordering queue preserves live playback pos
     joinerSnapshot.sync_state.playback_position_ms >= 39_500,
     `Expected live playback position >= 39500ms, got ${joinerSnapshot.sync_state.playback_position_ms}ms`,
   );
+});
+
+function makeVideo(id: string): MediaItemDto {
+  return {
+    id,
+    title: `Video ${id}`,
+    type: 'YOUTUBE',
+    stream_url: `https://www.youtube.com/watch?v=${id}`,
+    duration_ms: 0,
+    thumbnail_url: null,
+  };
+}
+
+async function setupWatchParty(catalog: MediaItemDto[]) {
+  const room = makeRoom();
+  room.sessionType = 'YOUTUBE';
+  room.currentMedia = null;
+  room.isPlaying = false;
+  room.queue = [];
+  const repo = new MemoryRoomRepository();
+  await repo.saveRoom(room);
+  const catalogById = new Map(catalog.map((item) => [item.id, item]));
+  const mediaRepo: IMediaCatalogRepository = {
+    findById: async (id) => catalogById.get(id) ?? null,
+    searchCatalog: async () => catalog,
+  };
+  const broadcastToRoom = mock.fn(
+    async (_groupId: string, _event: string, _payload: unknown) => {},
+  );
+  const broadcaster = { broadcastToRoom };
+  return {
+    room,
+    repo,
+    broadcastToRoom,
+    addToQueue: new HandleQueueAddUseCase(repo, mediaRepo, broadcaster),
+    changeTrack: new HandleTrackChangeUseCase(repo, mediaRepo, broadcaster),
+  };
+}
+
+test('watch party queue: first video starts immediately, later ones queue, songs are rejected', async () => {
+  const song: MediaItemDto = { ...makeVideo('song_x'), type: 'SONG' };
+  const { room, repo, broadcastToRoom, addToQueue } = await setupWatchParty([
+    makeVideo('v1'),
+    makeVideo('v2'),
+    song,
+  ]);
+
+  const first = await addToQueue.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, media_id: 'v1' },
+  });
+  assert.deepEqual(first.queue, []);
+  const afterFirst = await repo.findByGroupId(room.groupId);
+  assert.equal(afterFirst?.currentMedia?.id, 'v1');
+  assert.equal(afterFirst?.isPlaying, true);
+  const stateEvent = broadcastToRoom.mock.calls.find(
+    (call) => call.arguments[1] === 'session:state_updated',
+  );
+  assert.equal(
+    (stateEvent?.arguments[2] as { current_media: MediaItemDto }).current_media.id,
+    'v1',
+  );
+
+  const second = await addToQueue.execute({
+    userId: 'member_2',
+    payload: { group_id: room.groupId, media_id: 'v2' },
+  });
+  assert.deepEqual(
+    second.queue.map((item) => item.media_id),
+    ['v2'],
+  );
+  assert.equal((await repo.findByGroupId(room.groupId))?.currentMedia?.id, 'v1');
+
+  await assert.rejects(
+    addToQueue.execute({
+      userId: 'member_2',
+      payload: { group_id: room.groupId, media_id: song.id },
+    }),
+    { code: 'INVALID_MEDIA_ID' },
+  );
+});
+
+test('watch party track change: plays the queue, clears the stage when the last video ends', async () => {
+  const { room, repo, addToQueue, changeTrack } = await setupWatchParty([
+    makeVideo('v1'),
+    makeVideo('v2'),
+  ]);
+  await addToQueue.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, media_id: 'v1' },
+  });
+  await addToQueue.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, media_id: 'v2' },
+  });
+
+  const advanced = await changeTrack.execute({
+    userId: 'host_1',
+    payload: {
+      group_id: room.groupId,
+      direction: 'NEXT',
+      expected_media_id: 'v1',
+    },
+  });
+  assert.equal(advanced.state.current_media?.id, 'v2');
+  assert.deepEqual(advanced.queue, []);
+
+  // Manual NEXT with nothing queued keeps the current video playing.
+  const manual = await changeTrack.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, direction: 'NEXT' },
+  });
+  assert.equal(manual.state.current_media?.id, 'v2');
+
+  // The last video finishing clears the stage instead of autoplaying a random song.
+  const ended = await changeTrack.execute({
+    userId: 'host_1',
+    payload: {
+      group_id: room.groupId,
+      direction: 'NEXT',
+      expected_media_id: 'v2',
+    },
+  });
+  assert.equal(ended.state.current_media, null);
+  assert.equal(ended.state.is_playing, false);
+  assert.equal((await repo.findByGroupId(room.groupId))?.currentMedia, null);
+});
+
+test('switching modes clears PREV history so it cannot replay media from the other mode', async () => {
+  const room = makeRoom();
+  room.history = [{ ...room.currentMedia!, id: 'old_song' }];
+  const { repo, usecase } = await setup(room);
+  await usecase.execute({
+    userId: 'host_1',
+    payload: { group_id: room.groupId, target_mode: 'YOUTUBE' },
+  });
+  assert.deepEqual((await repo.findByGroupId(room.groupId))?.history, []);
 });

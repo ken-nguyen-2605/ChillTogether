@@ -51,8 +51,15 @@ CREATE TABLE IF NOT EXISTS queue_items (
   title VARCHAR(255) NOT NULL,
   requester_id VARCHAR(128) NOT NULL,
   position INT NOT NULL CHECK (position >= 0),
+  thumbnail_url TEXT,
+  duration_ms BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Existing databases created before thumbnails were stored on queue rows.
+ALTER TABLE queue_items
+  ADD COLUMN IF NOT EXISTS thumbnail_url TEXT,
+  ADD COLUMN IF NOT EXISTS duration_ms BIGINT NOT NULL DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_queue_items_group_pos
   ON queue_items (group_id, position);

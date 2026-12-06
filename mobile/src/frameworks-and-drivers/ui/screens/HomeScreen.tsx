@@ -1,12 +1,14 @@
-import React, { useState } from "react";
-import { ActivityIndicator, Keyboard, Pressable, ScrollView, Text, View } from "react-native";
+import React from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { INVITE_CODE_PATTERN, type RoomSession } from "@enterprise/entities";
+import type { RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
+import { BrandMark } from "../components/BrandMark";
 import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
-import { RoomCodeInput, toRoomCodeDisplay } from "../components/RoomCodeInput";
+import { RoomCodeJoinBar } from "../components/RoomCodeJoinBar";
 import { MediaDiscoverySkeleton } from "../components/MediaDiscoverySkeleton";
 import { useMediaDiscovery } from "../hooks/useMediaDiscovery";
+import { useTheme } from "../theme/ThemeProvider";
 
 /**
  * Layer 4 (Frameworks & Drivers): Feed screen supporting unified media discovery
@@ -19,24 +21,12 @@ export interface HomeScreenProps {
   onOpenSearch?: () => void;
 }
 
-function BrandWaveIcon(): React.JSX.Element {
-  return (
-    <View className="w-9 h-9 rounded-xl bg-[#FF6B4A] items-center justify-center flex-row gap-[3px]">
-      <View className="w-[3px] h-2.5 rounded-full bg-white" />
-      <View className="w-[3px] h-4 rounded-full bg-white" />
-      <View className="w-[3px] h-3 rounded-full bg-white" />
-    </View>
-  );
-}
-
 export function HomeScreen({
   controller,
   onEnteredRoom,
   onOpenSearch,
 }: HomeScreenProps): React.JSX.Element {
-  const [inviteCode, setInviteCode] = useState("");
-  const [isJoining, setIsJoining] = useState(false);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const { colors: theme } = useTheme();
   const {
     submittedQuery,
     catalog,
@@ -46,44 +36,9 @@ export function HomeScreen({
     selectMediaAndStartRoom,
   } = useMediaDiscovery(controller, onEnteredRoom);
 
-  function handleInviteCodeChange(text: string): void {
-    // Keep letters (incl. IME-composed ones like "à") exactly as typed so Telex/VNI composition
-    // isn't interrupted; only drop spaces/punctuation (e.g. from a pasted "ABC-123").
-    setInviteCode(/[^\p{L}\p{N}]/u.test(text) ? text.replace(/[^\p{L}\p{N}]/gu, "") : text);
-    if (joinError) {
-      setJoinError(null);
-    }
-  }
-
-  async function handleJoinByCode(): Promise<void> {
-    if (isJoining) {
-      return;
-    }
-    const normalized = toRoomCodeDisplay(inviteCode.trim());
-    if (!INVITE_CODE_PATTERN.test(normalized)) {
-      setJoinError(
-        normalized.length < 6
-          ? "Room codes are 6 characters."
-          : "Room codes only use letters A–Z and numbers 0–9.",
-      );
-      return;
-    }
-    setJoinError(null);
-    setIsJoining(true);
-    try {
-      const { session, clockOffsetMs } = await controller.joinRoom(normalized);
-      setInviteCode("");
-      onEnteredRoom(session, clockOffsetMs);
-    } catch (err) {
-      setJoinError(err instanceof Error ? err.message : "Room not found or session ended.");
-    } finally {
-      setIsJoining(false);
-    }
-  }
-
   return (
     <ScrollView
-      className="flex-1 bg-[#0A0A0A]"
+      className="flex-1 bg-background"
       contentContainerClassName="px-5 pt-2 pb-8 gap-5"
       keyboardShouldPersistTaps="handled"
       showsVerticalScrollIndicator={false}
@@ -91,8 +46,8 @@ export function HomeScreen({
       {/* Top App Bar */}
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2.5">
-          <BrandWaveIcon />
-          <Text className="text-[20px] font-bold text-white tracking-tight">ChillTogether</Text>
+          <BrandMark />
+          <Text className="text-[20px] font-bold text-fg tracking-tight">ChillTogether</Text>
         </View>
         <View className="flex-row items-center gap-2">
           {/* Notifications are not implemented yet — restore this button (and `setStatusMessage`
@@ -100,10 +55,10 @@ export function HomeScreen({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Notifications"
-            className="w-10 h-10 rounded-full bg-[#161616] items-center justify-center active:bg-[#262626]"
+            className="w-10 h-10 rounded-full bg-surface items-center justify-center active:bg-surface-3"
             onPress={() => setStatusMessage("You are all caught up.")}
           >
-            <Ionicons name="notifications-outline" size={20} color="#FFFFFF" />
+            <Ionicons name="notifications-outline" size={20} color={theme.fg} />
           </Pressable>
           */}
           {onOpenSearch ? (
@@ -111,66 +66,21 @@ export function HomeScreen({
               testID="open-search-button"
               accessibilityRole="button"
               accessibilityLabel="Search"
-              className="w-10 h-10 rounded-full bg-[#161616] items-center justify-center active:bg-[#262626]"
+              className="w-10 h-10 rounded-full bg-surface items-center justify-center active:bg-surface-3"
               onPress={onOpenSearch}
             >
-              <Ionicons name="search-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="search-outline" size={20} color={theme.fg} />
             </Pressable>
           ) : null}
         </View>
       </View>
 
-      {/* Compact Inline Room Code Bar */}
-      <View className="gap-2">
-        <View className="flex-row items-center gap-2">
-          <RoomCodeInput
-            testID="invite-code-input"
-            value={inviteCode}
-            editable={!isJoining}
-            onChangeText={handleInviteCodeChange}
-            onSubmit={() => {
-              if (!inviteCode.trim()) {
-                setJoinError(null);
-                Keyboard.dismiss();
-                return;
-              }
-              void handleJoinByCode();
-            }}
-          />
-          <Pressable
-            testID="join-room-button"
-            accessibilityRole="button"
-            accessibilityState={{ disabled: isJoining }}
-            disabled={isJoining}
-            className={`min-w-[72px] h-[44px] px-4 rounded-xl items-center justify-center ${
-              isJoining ? "bg-[#262626]" : "bg-white active:opacity-90"
-            }`}
-            onPress={() => {
-              void handleJoinByCode();
-            }}
-          >
-            {isJoining ? (
-              <ActivityIndicator size="small" color="#FFFFFF" />
-            ) : (
-              <Text className="text-[#0A0A0A] font-bold text-sm">Join</Text>
-            )}
-          </Pressable>
-        </View>
-
-        {joinError ? (
-          <View
-            testID="join-room-error"
-            className="bg-[#2A1215] border border-[#5C1D24] rounded-xl px-3.5 py-2.5 flex-row items-center gap-2"
-          >
-            <Ionicons name="alert-circle-outline" size={16} color="#FCA5A5" />
-            <Text className="flex-1 text-xs font-medium text-[#FECACA]">{joinError}</Text>
-          </View>
-        ) : null}
-      </View>
+      {/* Compact Inline Room Code Bar (own state, so typing does not re-render the feed) */}
+      <RoomCodeJoinBar controller={controller} onEnteredRoom={onEnteredRoom} />
 
       {statusMessage ? (
-        <View className="bg-[#1A1A1A] rounded-xl px-3.5 py-2.5">
-          <Text className="text-[#E5E5E5] text-[13px]">{statusMessage}</Text>
+        <View className="bg-surface-2 rounded-xl px-3.5 py-2.5">
+          <Text className="text-fg-soft text-[13px]">{statusMessage}</Text>
         </View>
       ) : null}
 

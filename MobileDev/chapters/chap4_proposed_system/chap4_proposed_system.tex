@@ -1,25 +1,33 @@
 \chapter{System Architecture and Technical Design}
 \label{chap:architecture}
 
-This chapter presents the end-to-end architectural design of \textbf{ChillTogether}, detailing the technology stack rationale, high-level system topology, client-side Clean Architecture layering, and dynamic sequence models for the primary workflows established in Chapter~2.
+This chapter describes the architecture of \textbf{ChillTogether} as implemented in the project
+repository. It covers the technology stack and its rationale, the system topology and deployment
+targets, the four-layer Clean Architecture used by both the mobile client and the server, and
+sequence diagrams for the main workflows in Chapter~\ref{chap:requirements}.
 
 % ==============================================================================
 % 4.1 TECHNOLOGY STACK & JUSTIFICATION
 % ==============================================================================
 \section{Technology Stack and Justification}
 
-The technology selections balance cross-platform mobile developer velocity, low-latency real-time synchronization ($\le 500\text{ ms}$ Music playback drift and $\le 600\text{ ms}$ YouTube Watch Party drift), and relational data integrity for user accounts, rooms, song queues, and chat histories. Table~\ref{tab:tech_stack} summarizes the core stack across the mobile client, backend server, database, and external integrations.
+The stack was chosen for cross-platform development speed, low-latency real-time synchronization
+($\le 500\text{ ms}$ Music drift and $\le 600\text{ ms}$ Watch Party drift), and a backend that
+runs the same on a laptop and in the cloud. The repository is a \textbf{pnpm workspace} managed by
+\textbf{Turborepo} with two packages: \texttt{mobile/} (\path{@chilltogether/mobile}) and
+\texttt{server/} (\path{@chilltogether/server}). Table~\ref{tab:tech_stack} lists the main
+technologies.
 
 {\small
-\begin{longtable}{p{2.8cm} p{3.6cm} p{\dimexpr\textwidth-6.4cm-6\tabcolsep\relax}}
+\begin{longtable}{p{2.6cm} p{4.0cm} p{\dimexpr\textwidth-6.6cm-6\tabcolsep\relax}}
 \caption{ChillTogether Technology Stack and Engineering Justification} \label{tab:tech_stack} \\
 \hline
-\textbf{Layer / Domain} & \textbf{Selected Technology} & \textbf{Selection Rationale \& Project Fit} \\
+\textbf{Layer / Domain} & \textbf{Technology (version)} & \textbf{Rationale \& Project Fit} \\
 \hline
 \endfirsthead
 \multicolumn{3}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
 \hline
-\textbf{Layer / Domain} & \textbf{Selected Technology} & \textbf{Selection Rationale \& Project Fit} \\
+\textbf{Layer / Domain} & \textbf{Technology (version)} & \textbf{Rationale \& Project Fit} \\
 \hline
 \endhead
 \hline
@@ -27,32 +35,44 @@ The technology selections balance cross-platform mobile developer velocity, low-
 \endfoot
 \hline
 \endlastfoot
-\textbf{Mobile Framework} & \textbf{React Native} (TypeScript) & Enables a single declarative TypeScript codebase targeting both Android and iOS while bridging directly to native platform APIs for audio playback, embedded YouTube WebViews, and programmatic screen orientation control (required by FR-08 / UC-11). \\
+\textbf{Mobile framework} & React Native 0.88 with \textbf{Expo SDK 58}, React 19, TypeScript 6 & One TypeScript codebase for Android, iOS, and web, built with Expo modules and EAS updates. \\
 \hline
-\textbf{Mobile Media \& Device APIs} & \texttt{react-native-track-player}, \texttt{react-native-youtube-iframe}, Orientation \& Secure Storage modules & Provides background-capable audio streaming for Music mode, controllable IFrame player bridges for YouTube mode (play, pause, seek, timestamp polling), hardware-backed JWT storage (Keychain/Keystore), and dynamic portrait/landscape orientation locks. \\
+\textbf{Styling \& theming} & \textbf{NativeWind 4} (Tailwind CSS 3.4) & Utility classes plus design tokens: one \texttt{palette.json} defines the primary color and the Light/Dark token sets, exposed as CSS variables so every screen switches theme at once (FR-09). \\
 \hline
-\textbf{Client Local Persistence} & \textbf{SQLite} (\texttt{expo-sqlite} / \texttt{react-native-quick-sqlite}) & Supports cache-first rendering of recent room chat messages, user preferences (such as the default YouTube landscape chat option), and offline session recovery. \\
+\textbf{Navigation \& gestures} & React Navigation 7 (bottom tabs), Gesture Handler 3, Reanimated 4 & Three tabs (Feed, History, Settings) plus a Search screen opened from Feed; smooth drag-and-drop queue reordering and drawer animations. \\
 \hline
-\textbf{Backend Server (REST + WSS)} & \textbf{Node.js} with \textbf{Express.js} \& \textbf{Socket.IO} (TypeScript) & Runs as a \textbf{single unified Node.js server process} where Express.js and Socket.IO share the same underlying HTTP/HTTPS server instance. Express handles stateless REST routes (authentication, unified media search proxy, room creation/join), while Socket.IO over WSS multiplexes room-scoped channels for sub-150 ms playback sync (UC-07), song queue updates (UC-08, UC-09), and live chat (UC-10). \\
+\textbf{Media playback} & \texttt{expo-audio}; \path{react-native-youtube-bridge} on \path{react-native-webview} & Music streams with background playback; YouTube embedded through the official IFrame Player API with play/pause/seek and position polling for sync. \\
 \hline
-\textbf{Primary Database} & \textbf{PostgreSQL} & ACID-compliant relational storage for durable user accounts, email OTP verification records, room sessions (6-character invite codes and active media state), ordered song queue items, and persistent group chat messages. Indexed foreign keys and transactional updates prevent race conditions when multiple members reorder the song queue simultaneously. \\
+\textbf{Device APIs} & \path{expo-screen-orientation}, \path{expo-clipboard}, \path{expo-secure-store}, React Native \texttt{Share} & Landscape Watch Party (FR-08), copy and share invite codes (FR-03), and storage of the guest identity in Keychain/Keystore. \\
 \hline
-\textbf{External Services} & \textbf{Google OAuth 2.0}, \textbf{SMTP Service}, \textbf{YouTube API}, \textbf{Music API} & Offloads third-party identity verification (UC-02b), transactional 6-digit OTP email delivery (UC-01), and licensed catalog metadata/stream retrieval for unified Songs and YouTube discovery (UC-03). \\
+\textbf{Local persistence} & \texttt{expo-sqlite} & Cache-first chat (100 messages per room with PENDING/SENT/FAILED status) and recent searches. \\
+\hline
+\textbf{Real-time transport} & \textbf{Socket.IO} 4 (client and server) & Room-scoped events for playback, queue, chat, mode, and participants, with acknowledgements and automatic reconnection. \\
+\hline
+\textbf{Backend} & Node.js, TypeScript, \textbf{Express} + \textbf{Socket.IO} & One process serves REST and real-time traffic on the same HTTP server (default port 4000). \\
+\hline
+\textbf{Persistence drivers} & In-memory, \textbf{PostgreSQL} (\texttt{pg}), \textbf{Amazon DynamoDB} & Chosen at start-up: DynamoDB when \texttt{DYNAMODB\_TABLE\_NAME} is set, otherwise PostgreSQL when \texttt{DATABASE\_URL} is set, otherwise in-memory for local development and tests. \\
+\hline
+\textbf{Cloud \& IaC} & AWS Lambda (Node.js 22), API Gateway v2 (HTTP + WebSocket), DynamoDB; \textbf{Pulumi} & Serverless deployment target provisioned as code in \texttt{server/infra}: separate \texttt{media}, \texttt{rooms}, and \texttt{realtime} functions and one pay-per-request table. \\
+\hline
+\textbf{External services} & \textbf{YouTube Data API v3}, \textbf{Audius API} & Video search and trending (\texttt{chart=mostPopular}); song search, trending, and audio streams. Both are proxied and cached by the server so the API key never ships in the app. \\
+\hline
+\textbf{Quality} & ESLint, Prettier, \texttt{tsc}, \texttt{node:test} via \texttt{tsx}, GitHub Actions & The \textit{Quality Check} workflow runs lint, format check, type check, and tests for both packages on every pull request to \texttt{main}. \\
 \end{longtable}
 }
 
-\subsection{Why React Native for Mobile Client}
-ChillTogether's UI requires tight coordination between media players, real-time chat lists, drag-and-drop song queues, and viewport orientation changes:
+\subsection{Why React Native with Expo}
 \begin{itemize}
-    \item \textbf{Unified Cross-Platform Delivery:} A single TypeScript codebase satisfies both Android and iOS targets while preserving native UI responsiveness (60--120 fps animations via Reanimated and Gesture Handler for drag-and-drop song queue reordering in UC-09).
-    \item \textbf{Adaptive Viewport \& Orientation Control:} For YouTube Landscape Chat (FR-08 / UC-11), React Native's native orientation and keyboard listeners allow the app to inspect the user's configured preference when tapping Chat in landscape—either rendering a horizontal overlay hiding the video (Option~A) or programmatically rotating to portrait split-view and focusing the keyboard below the docked 16:9 player (Option~B).
-    \item \textbf{End-to-End Type Safety:} Sharing TypeScript Data Transfer Objects (DTOs) and Socket.IO event schemas between the React Native client and the Node.js backend guarantees compile-time verification of REST and WebSocket payloads.
+    \item \textbf{One codebase, native modules:} Expo modules provide audio, SQLite, secure storage, orientation, and clipboard without custom native code, and the same code also runs on the web for quick checks.
+    \item \textbf{Embedded YouTube that respects the platform policy:} the IFrame player runs inside a WebView with official controls; the app never overlays or hides the video, which is why landscape chat uses a side panel instead of an overlay (FR-08).
+    \item \textbf{Shared TypeScript contracts:} the server defines REST and socket payloads in \path{server/src/types/contracts.ts}; the client mirrors them in DTO mappers, so payload changes surface as type errors.
 \end{itemize}
 
-\subsection{Why a Single Unified Node.js Server and PostgreSQL}
+\subsection{Why One Backend Codebase with Swappable Drivers}
 \begin{itemize}
-    \item \textbf{Single Unified Node.js Process (Express + Socket.IO):} Instead of deploying separate REST and WebSocket servers, ChillTogether mounts both \textbf{Express.js} and \textbf{Socket.IO} onto a single Node.js HTTP/HTTPS server instance. Co-listening and co-watching rooms generate bursty, I/O-bound traffic—simultaneous search queries to external Music and YouTube APIs, WebSocket playback state heartbeats, and group chat messages. A single Node.js server handles both REST requests and persistent WSS connections with minimal memory overhead and zero inter-service network hop.
-    \item \textbf{Relational Integrity with PostgreSQL:} Every room session links host/participant memberships, active media playback state (mode, media ID, timestamp, playing status), a position-indexed collaborative song queue, and chronologically ordered chat messages. PostgreSQL transactions ensure atomic updates during room creation (UC-04), queue reordering (UC-09), and mode switching (UC-12, where switching between Music and YouTube atomically clears the previous media state and song queue while retaining room members and chat history).
+    \item \textbf{Unified Express + Socket.IO process:} the local server (\path{local-dev-server.ts}) mounts REST routes and the Socket.IO gateway on one HTTP server. Rooms generate bursty, I/O-bound traffic (provider searches, playback events, chat) that a single Node.js event loop handles well.
+    \item \textbf{Same use cases, different infrastructure:} controllers and use cases depend on repository interfaces (\texttt{IRoomRepository}, \texttt{IMediaCatalogRepository}, \texttt{IConnectionRepository}). The memory, PostgreSQL, and DynamoDB implementations all pass the same behavior tests, and the Lambda handlers reuse the same controllers.
+    \item \textbf{Atomic room updates:} queue reordering and mode switching are done in one transaction (PostgreSQL) or one conditional write (DynamoDB), so concurrent edits from several members cannot corrupt the queue.
 \end{itemize}
 
 % ==============================================================================
@@ -60,83 +80,88 @@ ChillTogether's UI requires tight coordination between media players, real-time 
 % ==============================================================================
 \section{High-Level System Architecture}
 
-Figure~\ref{fig:architecture} illustrates the end-to-end topology connecting the React Native mobile client, the \textbf{single unified Node.js backend server} (hosting both Express REST endpoints and the Socket.IO real-time gateway), the PostgreSQL database, and external third-party providers.
+Figure~\ref{fig:architecture} shows the topology. The mobile app talks to the backend over HTTPS
+(REST) and Socket.IO. Audio and video bytes flow straight from Audius and YouTube to the player;
+only metadata and synchronization events pass through the backend.
 
 \begin{figure}[H]
 \centering
 \begin{adjustbox}{max width=\textwidth}
 \begin{tikzpicture}[
     font=\footnotesize,
-    node distance=1.0cm and 1.4cm,
-    box/.style={draw=primaryblue, thick, rounded corners=4pt, align=center, minimum width=3.1cm, minimum height=1.05cm, fill=white, inner sep=5pt},
-    extbox/.style={draw=gray!80!black, dashed, thick, rounded corners=4pt, align=center, minimum width=3.2cm, minimum height=0.95cm, fill=entfill, inner sep=4pt},
-    dbbox/.style={draw=primaryblue, thick, cylinder, shape border rotate=90, aspect=0.25, align=center, minimum width=2.9cm, minimum height=1.5cm, fill=storefill, inner sep=4pt},
-    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=primaryblue}
+    box/.style={draw=primaryblue, thick, rounded corners=4pt, align=center, fill=procfill, inner sep=5pt},
+    extbox/.style={draw=gray!80!black, dashed, thick, rounded corners=4pt, align=center, fill=entfill, inner sep=5pt, minimum width=4.0cm},
+    dbbox/.style={draw=primaryblue, thick, cylinder, shape border rotate=90, aspect=0.22, align=center, fill=storefill, inner sep=2pt, minimum width=2.9cm, minimum height=1.25cm},
+    arrow/.style={-{Stealth[length=2.5mm]}, thick, draw=primaryblue},
+    lbl/.style={font=\scriptsize, fill=white, inner sep=1.5pt, align=center}
 ]
-
-% Client Node
-\node[box, fill=procfill, minimum height=2.7cm, minimum width=3.5cm] (client) {
-    \textbf{React Native Mobile App}\\
-    \footnotesize (4-Layer Clean Architecture)\\[3pt]
-    \scriptsize $\bullet$ Frameworks \& Drivers (UI/Repo Impl)\\
-    \scriptsize $\bullet$ Interface Adapters (Controllers/Presenters)\\
-    \scriptsize $\bullet$ Application (Use Cases/Repo Interfaces)\\
-    \scriptsize $\bullet$ Enterprise (Domain Entities)
+% Mobile client
+\node[box, minimum width=4.8cm, minimum height=5.4cm] (client) at (0,0) {
+    \textbf{ChillTogether Mobile App}\\
+    \scriptsize React Native + Expo SDK 58\\[5pt]
+    \scriptsize Feed $\cdot$ Search $\cdot$ History $\cdot$ Settings\\
+    \scriptsize Room screen $\cdot$ ThemeProvider\\[3pt]
+    \scriptsize RoomController $\rightarrow$ Interactors\\
+    \scriptsize ApiClient (REST) $\cdot$ SocketManager\\[3pt]
+    \scriptsize expo-audio $\cdot$ YouTube IFrame\\[5pt]
+    \scriptsize \textbf{On device}\\
+    \scriptsize SQLite: chat cache, searches\\
+    \scriptsize SecureStore: guest ID, name, theme
 };
 
-% Single Unified Backend Node
-\node[box, fill=procfill, right=2.6cm of client, minimum height=2.7cm, minimum width=3.8cm] (backend) {
+% Backend: one codebase, two runtimes
+\node[box, minimum width=4.8cm, minimum height=2.3cm] (backend) at (9.0,1.45) {
     \textbf{Unified Node.js Server}\\
-    \footnotesize (Single Process: Express + Socket.IO)\\[3pt]
-    \scriptsize $\bullet$ \textbf{REST API:} JWT Auth, Email OTP,\\
-    \scriptsize \phantom{$\bullet$ }Unified Search Proxy, Room Join\\
-    \scriptsize $\bullet$ \textbf{Socket.IO (WSS):} Play/Pause Sync,\\
-    \scriptsize \phantom{$\bullet$ }Song Queue, Chat, Mode Switch
+    \scriptsize Express REST \texttt{/api/v1/*} + Socket.IO\\
+    \scriptsize Controllers $\rightarrow$ Use Cases\\
+    \scriptsize YouTube / Audius proxy (5 min cache)
 };
-
-% Database Node
-\node[dbbox, right=2.2cm of backend] (pg) {
-    \textbf{PostgreSQL}\\
-    \scriptsize Users \& OTPs\\
-    \scriptsize Rooms \& Invite Codes\\
-    \scriptsize Song Queue \& Messages
+\node[box, fill=white, dashed, minimum width=4.8cm, minimum height=2.1cm] (aws) at (9.0,-1.6) {
+    \textbf{AWS Serverless Target (Pulumi)}\\
+    \scriptsize HTTP API $\rightarrow$ \texttt{media}, \texttt{rooms} Lambdas\\
+    \scriptsize WebSocket API $\rightarrow$ \texttt{realtime} Lambda\\
+    \scriptsize same controllers and use cases
 };
+\node[draw=gray!70!black, dotted, thick, rounded corners=6pt, fit=(backend)(aws), inner sep=7pt] (tier) {};
+\node[anchor=south, font=\scriptsize\itshape, text=gray!40!black] at (tier.north) {Backend: one codebase, two runtimes};
 
-% External Services (Top / Bottom of Backend)
-\node[extbox, above=1.0cm of backend] (auth_ext) {
-    \textbf{Identity \& Email Services}\\
-    \scriptsize Google OAuth 2.0 $\cdot$ SMTP (OTP)
-};
+% Data stores (driver chosen at start-up)
+\node[dbbox] (mem) at (14.9,2.25) {\textbf{In-memory}\\\tiny default (dev, tests)};
+\node[dbbox] (pg) at (14.9,0.55) {\textbf{PostgreSQL}\\\tiny if \texttt{DATABASE\_URL}};
+\node[dbbox] (ddb) at (14.9,-1.6) {\textbf{DynamoDB}\\\tiny if \texttt{DYNAMODB\_TABLE\_NAME}};
 
-\node[extbox, below=1.0cm of backend] (media_ext) {
-    \textbf{External Media Providers}\\
-    \scriptsize YouTube API \& Music Streaming API
-};
+% External providers
+\node[extbox] (yt) at (0.9,-5.4) {\textbf{YouTube}\\\scriptsize Data API v3 $\cdot$ IFrame player};
+\node[extbox] (audius) at (9.6,-5.4) {\textbf{Audius}\\\scriptsize search $\cdot$ trending $\cdot$ streams};
 
-% Connections Client <-> Unified Backend
-\draw[arrow, <->] ([yshift=0.45cm]client.east) -- node[above, font=\scriptsize, align=center]{HTTPS / REST\\(JSON + JWT)} ([yshift=0.45cm]backend.west);
-\draw[arrow, <->] ([yshift=-0.45cm]client.east) -- node[below, font=\scriptsize, align=center]{WSS / Socket.IO\\(Sync, Queue, Chat)} ([yshift=-0.45cm]backend.west);
+% Client <-> backend
+\draw[arrow, <->] (client.east |- 0,2.0) -- node[lbl, above=2pt]{HTTPS REST (JSON)} (backend.west |- 0,2.0);
+\draw[arrow, <->] (client.east |- 0,0.8) -- node[lbl, below=2pt]{Socket.IO events} (backend.west |- 0,0.8);
+\draw[arrow, <->, dashed] (client.east |- 0,-1.6) -- node[lbl, above=2pt]{HTTPS / WSS} (aws.west);
 
-% Connection Unified Backend <-> PostgreSQL
-\draw[arrow, <->] (backend.east) -- node[above, font=\scriptsize, align=center]{SQL Pool\\(\texttt{pg} / Prisma)} (pg.west);
+% Backend <-> stores
+\draw[arrow, <->] (backend.east) -- (mem.west);
+\draw[arrow, <->] (backend.east) -- (pg.west);
+\draw[arrow, <->] (aws.east) -- (ddb.west);
 
-% Connections to External Services
-\draw[arrow, <->] (backend.north) -- node[right, font=\scriptsize]{OAuth / SMTP} (auth_ext.south);
-\draw[arrow, <->] (backend.south) -- node[right, font=\scriptsize]{Catalog Search} (media_ext.north);
-\draw[arrow, <-] (client.south) |- node[pos=0.65, below, font=\scriptsize]{Direct Audio / YouTube Stream} (media_ext.west);
-
+% Providers
+\draw[arrow] ([xshift=0.6cm]tier.south) -- node[lbl, right=2pt, pos=0.45]{catalog search\\(server-side API key)} ([xshift=0.6cm]tier.south |- audius.north);
+\draw[arrow] ([xshift=-1.2cm]tier.south) -- (yt.north east);
+\draw[arrow] ([xshift=0.9cm]client.south) -- node[lbl, left=2pt, pos=0.5]{video} ([xshift=0.9cm]client.south |- yt.north);
+\draw[arrow] ([xshift=1.2cm]client.south) -- node[lbl, pos=0.35, right=2pt]{audio stream} (audius.north west);
 \end{tikzpicture}
 \end{adjustbox}
-\caption{High-Level End-to-End System Architecture of ChillTogether (Single Unified Node.js Backend)}
+\caption{High-Level System Architecture of ChillTogether}
 \label{fig:architecture}
 \end{figure}
 
-\subsection{Architectural Communication Paths}
+\subsection{Communication Paths and Deployment}
 \begin{enumerate}
-    \item \textbf{HTTPS / REST Control Plane:} Handles stateless operations including Sign-Up with 6-digit email OTP verification (UC-01), Email/Password and Google OAuth 2.0 login (UC-02a, UC-02b), unified media search returning the Top Result Hero Card and Songs/YouTube carousels (UC-03), automatic room provisioning with 6-character invite code generation (UC-04), and room lookup on join (UC-06).
-    \item \textbf{WSS / Socket.IO Real-Time Plane:} Maintains persistent full-duplex connections scoped to a room's 6-character invite code. It broadcasts play/pause/seek state updates with server timestamps (UC-07), collaborative song queue additions and drag-and-drop reorder events (UC-08, UC-09), real-time chat messages (UC-10), and room mode switches between Music and YouTube (UC-12).
-    \item \textbf{Direct Media Streaming Plane:} While metadata and synchronization coordinates pass through the Node.js backend, heavy media streams (audio tracks and YouTube video streams) flow directly between the external media providers (Music API / YouTube IFrame API) and the React Native player components to keep backend bandwidth lightweight and scalable.
-    \item \textbf{PostgreSQL Persistence Plane:} Both the REST controllers and Socket.IO event handlers access PostgreSQL through a shared connection pool. Room state snapshots, active media pointers, ordered queue items, and chat history are persisted in PostgreSQL so that rooms remain active as long as at least one participant stays connected (FR-03) and reconnecting clients immediately recover authoritative state.
+    \item \textbf{REST control plane:} media search and suggestions, room creation with media (\texttt{POST} \path{/api/v1/groups/:id/session/start}), join by invite code (\texttt{POST} \path{/api/v1/rooms/join}), and chat persistence and history. Room and chat routes require the \texttt{X-Guest-Id} header (Chapter~\ref{chap:data-api}).
+    \item \textbf{Real-time plane:} Socket.IO connections join a room channel keyed by the group ID. The server broadcasts \texttt{session:state\_updated}, \texttt{queue:updated}, \texttt{chat:message}, \texttt{room:mode\_switched}, and \texttt{room:participants\_updated}. All state changes go through the server, which stamps them with \texttt{server\_timestamp\_ms}.
+    \item \textbf{Direct media plane:} audio streams come straight from Audius, and video plays in the YouTube IFrame player, so the backend never carries media bytes.
+    \item \textbf{Deployment:} for development and the demo, the Express + Socket.IO server runs locally (or in any Node.js host) with the in-memory or PostgreSQL driver; the app points to it with \texttt{EXPO\_PUBLIC\_API\_URL}. A serverless deployment is provisioned with Pulumi: the \texttt{media} and \texttt{rooms} Lambdas sit behind an HTTP API, and the \texttt{realtime} Lambda sits behind a WebSocket API with action-based routing (\texttt{\$request.body.action}) and a connection table in DynamoDB. The mobile client currently speaks the Socket.IO protocol, so the WebSocket Lambda path needs a thin client adapter before production use (Chapter~\ref{chap:traceability-governance}).
+    \item \textbf{Mock mode:} with \texttt{EXPO\_PUBLIC\_USE\_MOCKS=true} the app uses in-process mock repositories, so the UI can be demonstrated without a backend.
 \end{enumerate}
 
 % ==============================================================================
@@ -144,146 +169,231 @@ Figure~\ref{fig:architecture} illustrates the end-to-end topology connecting the
 % ==============================================================================
 \section{In-App Architecture Pattern: Clean Architecture}
 
-To enforce separation of concerns, high testability, and independence from external UI or infrastructure frameworks, ChillTogether strictly adopts \textbf{Clean Architecture} organized into \textbf{four concentric layers}:
-\begin{enumerate}
-    \item \textbf{Enterprise Business Rules Layer (Entities)} --- innermost core containing domain entities and invariants.
-    \item \textbf{Application Business Rules Layer (Use Cases, Interactors \& Repository Interfaces)} --- application-specific workflow orchestration and abstract repository contracts.
-    \item \textbf{Interface Adapters Layer (Controllers, Presenters \& Data Mappers)} --- translation boundary converting data between Use Cases/Entities and external formats.
-    \item \textbf{Frameworks \& Drivers Layer (Repository Implementations, UI, Database, Network \& Native SDKs)} --- outermost infrastructure and delivery ring.
-\end{enumerate}
-In accordance with the \textbf{Dependency Rule}, source code dependencies point exclusively \textit{inward}: outer layers depend on abstractions defined by inner layers (for example, concrete Repository Implementations in the Frameworks \& Drivers layer implement the Repository Interfaces declared in the Application layer), whereas inner layers have zero knowledge of outer layers.
+Both packages use \textbf{Clean Architecture} with four layers, and the folder names match the
+layers (\path{enterprise-business-rules}, \path{application-business-rules},
+\path{interface-adapters}, \path{frameworks-and-drivers}). Under the \textbf{Dependency Rule},
+source code depends only inward: concrete repositories in the outer layer implement interfaces
+declared by the application layer, and entities know nothing about React Native, Socket.IO, or
+databases. Figure~\ref{fig:clean_architecture} shows the mobile client.
 
 \begin{figure}[H]
 \centering
 \begin{adjustbox}{max width=\textwidth}
 \begin{tikzpicture}[
     font=\footnotesize,
-    layer/.style={draw=primaryblue, thick, rounded corners=5pt, minimum width=14.4cm, minimum height=1.85cm},
-    mod/.style={draw=primaryblue!85, thick, rounded corners=3pt, fill=white, align=center, minimum width=3.2cm, minimum height=0.85cm, inner sep=4pt, font=\scriptsize\bfseries},
+    layer/.style={draw=primaryblue, thick, rounded corners=5pt, minimum width=14.6cm, minimum height=2.45cm},
+    mod/.style={draw=primaryblue!85, thick, rounded corners=3pt, fill=white, align=center, text width=2.95cm, minimum height=1.25cm, inner sep=3pt, font=\tiny},
     dep/.style={-{Stealth[length=2.8mm, width=2.2mm]}, very thick, draw=primaryblue}
 ]
+\node[layer, fill=entfill!75] (l4) at (0, 9.3) {};
+\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=8pt, yshift=-3pt]l4.north west) {4. Frameworks \& Drivers};
+\node[mod] at (-5.25, 9.05) {\textbf{UI}\\screens, components,\\ThemeProvider, navigation};
+\node[mod] at (-1.75, 9.05) {\textbf{Repositories}\\api / local / mock};
+\node[mod] at (1.75, 9.05) {\textbf{Network \& storage}\\ApiClient, SocketManager,\\SQLite, SecureStore};
+\node[mod] at (5.25, 9.05) {\textbf{Media \& platform}\\useAudioSyncPlayer,\\YoutubeSyncPlayer, share};
 
-% ==================== LAYER 4: FRAMEWORKS & DRIVERS ====================
-\node[layer, fill=entfill!75] (l4) at (0, 8.4) {};
-\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=10pt, yshift=-5pt]l4.north west) {4. Frameworks \& Drivers Layer};
+\node[layer, fill=procfill!55] (l3) at (0, 6.2) {};
+\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=8pt, yshift=-3pt]l3.north west) {3. Interface Adapters};
+\node[mod] at (-3.5, 5.95) {\textbf{RoomController}\\UI actions $\rightarrow$ interactors};
+\node[mod] at (0, 5.95) {\textbf{RoomPresenter}\\domain $\rightarrow$ view state};
+\node[mod] at (3.5, 5.95) {\textbf{dto-mappers}\\JSON $\leftrightarrow$ entities};
 
-\node[mod] (f1) at (-5.1, 8.15) {React Native UI\\\& Screens};
-\node[mod] (f2) at (-1.7, 8.15) {Repository\\Implementations};
-\node[mod] (f3) at (1.7, 8.15) {HTTP, Socket.IO\\\& SQLite Drivers};
-\node[mod] (f4) at (5.1, 8.15) {Media Player \&\\Orientation SDKs};
+\node[layer, fill=storefill!55] (l2) at (0, 3.1) {};
+\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=8pt, yshift=-3pt]l2.north west) {2. Application Business Rules (use cases, interactors, repository interfaces)};
+\node[mod] at (-5.25, 2.85) {\textbf{Discovery \& room}\\SearchMedia,\\AutoCreateRoom,\\JoinRoomByCode};
+\node[mod] at (-1.75, 2.85) {\textbf{Playback \& queue}\\SyncPlayState, ChangeTrack,\\AddSongToQueue,\\ReorderSongQueue};
+\node[mod] at (1.75, 2.85) {\textbf{Chat \& mode}\\ChatWhilePlaying,\\SendChatMessage,\\ChangeRoomType};
+\node[mod] at (5.25, 2.85) {\textbf{Repository interfaces}\\IMediaRepository,\\IRoomSyncRepository,\\ISongQueue-, IChat-,\\ISearchHistoryRepository};
 
-% ==================== LAYER 3: INTERFACE ADAPTERS ====================
-\node[layer, fill=procfill!55] (l3) at (0, 5.6) {};
-\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=10pt, yshift=-5pt]l3.north west) {3. Interface Adapters Layer};
-
-\node[mod] (ia1) at (-5.1, 5.35) {Controllers};
-\node[mod] (ia2) at (-1.7, 5.35) {Presenters};
-\node[mod] (ia3) at (1.7, 5.35) {Network DTO\\Mappers};
-\node[mod] (ia4) at (5.1, 5.35) {Storage Entity\\Mappers};
-
-% ==================== LAYER 2: APPLICATION BUSINESS RULES ====================
-\node[layer, fill=storefill!55] (l2) at (0, 2.8) {};
-\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=10pt, yshift=-5pt]l2.north west) {2. Application Business Rules Layer (Use Cases, Interactors, Repository Interfaces)};
-
-\node[mod] (ap1) at (-5.1, 2.55) {Authentication\\Module};
-\node[mod] (ap2) at (-1.7, 2.55) {Media Discovery\\\& Room Module};
-\node[mod] (ap3) at (1.7, 2.55) {Playback Sync \&\\Queue Module};
-\node[mod] (ap4) at (5.1, 2.55) {Live Chat \&\\Room Mode Module};
-
-% ==================== LAYER 1: ENTERPRISE BUSINESS RULES ====================
 \node[layer, fill=storefill!95] (l1) at (0, 0) {};
-\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=10pt, yshift=-5pt]l1.north west) {1. Enterprise Business Rules Layer (Core Domain Entities)};
+\node[anchor=north west, font=\bfseries\footnotesize, text=primaryblue] at ([xshift=8pt, yshift=-3pt]l1.north west) {1. Enterprise Business Rules (entities)};
+\node[mod] at (-5.25, -0.25) {\textbf{MediaItem}\\SONG / YOUTUBE,\\\texttt{isPlayableIn(mode)}};
+\node[mod] at (-1.75, -0.25) {\textbf{RoomSession}\\invite code, mode,\\drift bounds, \texttt{canQueue}};
+\node[mod] at (1.75, -0.25) {\textbf{QueueItem}\\ordered positions};
+\node[mod] at (5.25, -0.25) {\textbf{ChatMessage}\\status, max.\ 1000 chars};
 
-\node[mod] (e1) at (-5.1, -0.25) {Authentication \&\\User Domain};
-\node[mod] (e2) at (-1.7, -0.25) {Media Catalog\\Domain};
-\node[mod] (e3) at (1.7, -0.25) {Room \& Playback\\Sync Domain};
-\node[mod] (e4) at (5.1, -0.25) {Live Chat \&\\Queue Domain};
-
-% ==================== INWARD DEPENDENCY ARROWS ====================
 \draw[dep] (l4.south) -- (l3.north);
 \draw[dep] (l3.south) -- (l2.north);
 \draw[dep] (l2.south) -- (l1.north);
-
 \end{tikzpicture}
 \end{adjustbox}
-\caption{Four-Layer Clean Architecture Blueprint and Inward Dependency Rule in ChillTogether}
+\caption{Four-Layer Clean Architecture of the ChillTogether Mobile Client (dependencies point inward)}
 \label{fig:clean_architecture}
 \end{figure}
 
-\subsection{Detailed Responsibilities of the Four Clean Architecture Layers}
+\subsection{Responsibilities of the Four Layers}
 \begin{enumerate}
-    \item \textbf{Layer 1 --- Enterprise Business Rules (Entities):} The innermost layer written in pure TypeScript with zero external dependencies. It encapsulates enterprise-wide domain entities and core invariants that remain valid regardless of mobile framework or database:
+    \item \textbf{Layer 1 --- Enterprise Business Rules (entities):} pure TypeScript with no framework imports.
     \begin{itemize}
-        \item \texttt{User}: Account identity, verification status, and profile invariants.
-        \item \texttt{MediaItem}: Unified media representation discriminated by type (\texttt{SONG} vs.\ \texttt{YOUTUBE}), enforcing that YouTube items play directly without a queue while Songs support queue operations.
-        \item \texttt{RoomSession}: Enforces the 6-character alphanumeric \texttt{inviteCode}, active room mode (\texttt{MUSIC} or \texttt{YOUTUBE}), room persistence rule (session stays alive while $\ge 1$ member is connected), and synchronization drift bounds ($\le 500\text{ ms}$ for Music; $\le 600\text{ ms}$ YouTube Watch Party iframe tolerance).
-        \item \texttt{QueueItem} \& \texttt{ChatMessage}: Domain models governing zero-based song queue ordering and chronological chat messages.
+        \item \texttt{MediaItem}: one representation for Songs and YouTube videos; \texttt{isPlayableIn(mode)} decides whether an item belongs in a Music room or a Watch Party.
+        \item \texttt{RoomSession}: the six-character \texttt{inviteCode}, the room mode (\texttt{MUSIC} or \texttt{YOUTUBE}), the drift thresholds, and \texttt{canQueue(media)}, which accepts only media that matches the mode.
+        \item \texttt{QueueItem} and \texttt{ChatMessage}: zero-based queue positions; message content rules and the PENDING/SENT/FAILED status.
     \end{itemize}
 
-    \item \textbf{Layer 2 --- Application Business Rules (Use Cases, Interactors \& Repository Interfaces):} Coordinates application-specific workflows by directing Enterprise Entities to execute the use cases defined in Chapter~2. This layer contains the \textbf{Use Cases / Interactors} alongside the \textbf{Repository Interfaces (contracts only, with no concrete implementation)}:
+    \item \textbf{Layer 2 --- Application Business Rules:} each use case has an interface in \texttt{usecases/} and an implementation in \texttt{interactors/}:
     \begin{itemize}
-        \item \textit{Use Cases \& Interactors:} \texttt{SignUpWithOtpUseCase} (UC-01), \texttt{LoginUseCase} (UC-02), \texttt{SearchAndPlayMediaInteractor} chained with \texttt{AutoCreateRoomInteractor} (UC-03, UC-04), \texttt{ShareInviteCodeUseCase} (UC-05), \texttt{JoinRoomByCodeInteractor} (UC-06), \texttt{SyncPlayStateInteractor} (UC-07), \texttt{AddSongToQueueInteractor} (UC-08), \texttt{ReorderSongQueueInteractor} (UC-09), \texttt{ChatWhilePlayingInteractor} (UC-10), \texttt{ConfigureYoutubeChatOptionUseCase} (UC-11), and \texttt{ChangeRoomTypeInteractor} (UC-12).
-        \item \textit{Repository Interfaces (Abstract Contracts Only):} \texttt{IAuthRepository}, \texttt{IMediaRepository}, \texttt{IRoomSyncRepository}, \texttt{ISongQueueRepository}, and \texttt{IChatRepository}. Interactors depend strictly on these TypeScript interfaces via Dependency Inversion.
+        \item \textit{Discovery and rooms:} \texttt{SearchMedia}, \texttt{GetSearchSuggestions}, \texttt{GetRecentSearches}, \texttt{RemoveRecentSearch}, \texttt{AutoCreateRoom} (UC-03), \texttt{ShareInviteCode} (UC-04), \texttt{JoinRoomByCode} (UC-05).
+        \item \textit{Playback and queue:} \texttt{SyncPlayState}, \texttt{ObserveRoomSync}, \texttt{ResyncRoom}, \texttt{ChangeTrack} (UC-06), \texttt{AddSongToQueue} (UC-07), \texttt{ReorderSongQueue}, \texttt{ObserveSongQueue} (UC-08).
+        \item \textit{Chat and mode:} \texttt{ChatWhilePlaying}, \texttt{SendChatMessage}, \texttt{LoadCachedChatHistory} (UC-09, UC-11), \texttt{ChangeRoomType} (UC-10).
+        \item \textit{Repository interfaces:} \texttt{IMediaRepository}, \texttt{IRoomSyncRepository}, \texttt{ISongQueueRepository}, \texttt{IChatRepository}, and \texttt{ISearchHistoryRepository}. Interactors depend only on these interfaces.
     \end{itemize}
 
-    \item \textbf{Layer 3 --- Interface Adapters (Controllers, Presenters \& Data Mappers):} Converts data between the format most convenient for Use Cases/Entities and the format required by the UI or external storage/network drivers:
-    \begin{itemize}
-        \item \textbf{Controllers \& Presenters:} UI Controllers receive user actions from React Native screens (tapping play on a carousel card, dragging a song in the queue, tapping Chat in YouTube landscape) and invoke the corresponding Layer~2 Interactors. Presenters format the domain output into UI state (such as determining whether UC-11 renders Option~A horizontal overlay or triggers Option~B portrait rotation).
-        \item \textbf{DTO \& Persistence Mappers:} Translate raw REST JSON payloads, Socket.IO event packets, and SQLite rows to and from Layer~1 Enterprise Entities.
-    \end{itemize}
+    \item \textbf{Layer 3 --- Interface Adapters:} \texttt{RoomController} turns UI actions (tap Play, drag a queue item, switch mode) into interactor calls; \texttt{RoomPresenter} turns domain state into view state (for example the ``Syncing'' or ``Reconnecting'' label and the projected playback position); \texttt{dto-mappers} convert snake\_case JSON and socket payloads to entities and back.
 
-    \item \textbf{Layer 4 --- Frameworks \& Drivers (Repository Implementations, UI, Database, Network \& Native SDKs):} The outermost layer composed of concrete implementations, third-party libraries, and platform drivers:
+    \item \textbf{Layer 4 --- Frameworks \& Drivers:}
     \begin{itemize}
-        \item \textbf{Concrete Repository Implementations:} \texttt{AuthRepositoryImpl}, \texttt{MediaRepositoryImpl}, \texttt{RoomSyncRepositoryImpl}, \texttt{SongQueueRepositoryImpl}, and \texttt{ChatRepositoryImpl}, which implement the Repository Interfaces declared in Layer~2 using the network and database drivers.
-        \item \textbf{UI Framework:} React Native functional components, gesture handlers, and navigation containers.
-        \item \textbf{Media \& Device Drivers:} \texttt{react-native-track-player} for background audio, \texttt{react-native-youtube-iframe} for embedded YouTube streaming, and native screen orientation drivers.
-        \item \textbf{Network \& Storage Drivers:} Axios/Fetch HTTP client, Socket.IO WSS client, local SQLite engine (\texttt{expo-sqlite}) for chat/preference caching, and iOS Keychain / Android Keystore for JWT storage.
+        \item \textbf{Repositories:} \path{repositories/api} (REST + Socket.IO), \path{repositories/local} (SQLite chat and search history, display name, recent media, theme preference, device preferences), and \path{repositories/mock} (demo mode).
+        \item \textbf{Network:} \texttt{ApiClient} (fetch with \texttt{X-Guest-Id}) and \texttt{SocketManager} (Socket.IO with acknowledgements and reconnect).
+        \item \textbf{Media:} \texttt{useAudioSyncPlayer} (expo-audio with drift correction) and \texttt{YoutubeSyncPlayer} (IFrame bridge with guarded seeks and end-of-video detection).
+        \item \textbf{UI:} screens, components, the \texttt{ThemeProvider} context, and the bottom-tab navigator.
     \end{itemize}
 \end{enumerate}
+
+\paragraph{Server layering.} The server follows the same rule:
+\path{enterprise-business-rules/entities} (room, chat message, domain errors);
+\path{application-business-rules} (\texttt{SearchMediaUseCase}, room and realtime use cases,
+repository interfaces); \path{interface-adapters} (\texttt{MediaController},
+\texttt{RoomController}, \texttt{RealtimeController}, response presenter, guest identity
+validation); and \path{frameworks-and-drivers} (Express/Socket.IO server, Lambda handlers,
+memory/PostgreSQL/DynamoDB repositories, YouTube and Audius providers, and the dependency
+container).
 
 % ==============================================================================
 % 4.4 SEQUENCE DIAGRAMS
 % ==============================================================================
 \section{Sequence Diagrams}
 
-This section models the three core end-to-end operational flows of ChillTogether defined in Chapter~2 (\texttt{UC-03} through \texttt{UC-12}), focusing on media discovery, room auto-provisioning, real-time synchronization, collaborative song queues, and adaptive chat interactions.
+The three diagrams below model the main flows of Chapter~\ref{chap:requirements}. Solid arrows
+are requests or emitted events; dashed arrows are responses or server broadcasts.
 
 % ------------------------------------------------------------------------------
-% 4.4.1 UNIFIED SEARCH, AUTO-CREATE ROOM, SHARE & JOIN (UC-03 to UC-06)
-% ------------------------------------------------------------------------------
-\subsection{Flow 1: Unified Search, Auto-Create Room, Share \& Join via Invite Code (UC-03 -- UC-06)}
-Figure~\ref{fig:seq_room_lifecycle} illustrates the media-first workflow: searching displays the Top Result Hero Card and horizontal Songs/YouTube carousels (\texttt{UC-03}), tapping any item immediately plays it and auto-provisions a synchronized room with a 6-character invite code (\texttt{UC-04}, included by \texttt{UC-03}), which is shared (\texttt{UC-05}) and used by a participant to join from the Home screen and immediately sync playback (\texttt{UC-06}, including \texttt{UC-07}).
+\subsection{Flow 1: Search, Auto-Create Room, Share and Join (UC-03 -- UC-05)}
+Searching returns the Top Result and the Songs/YouTube carousels (UC-03). Tapping an item creates
+a room with that media and an invite code; the host shares the code (UC-04), and a participant
+joins and aligns playback with the room clock (UC-05, including UC-06).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{seq_flow1_room_lifecycle.png}
-\caption{Sequence Diagram for Unified Search, Auto-Create Room, Share \& Join (UC-03 -- UC-06)}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[y=1.35cm]
+\seqhead{0}{Host App}{-11.6}
+\seqhead{3.8}{Backend\\(REST + Socket.IO)}{-11.6}
+\seqhead{7.2}{Room Repository}{-11.6}
+\seqhead{10.2}{YouTube / Audius}{-11.6}
+\seqhead{13.4}{Participant App}{-11.6}
+
+\seqmsg{0}{3.8}{-1.0}{GET /api/v1/media?query=...}
+\seqmsg{3.8}{10.2}{-1.5}{search.list + Audius search (cached 5 min)}
+\seqret{10.2}{3.8}{-2.0}{videos, tracks}
+\seqret{3.8}{0}{-2.5}{200 \{top\_result, songs, youtube\}}
+\seqself{0}{-2.9}{tap item $\rightarrow$ AutoCreateRoom}
+\seqmsg{0}{3.8}{-3.8}{POST /groups/:id/session/start\\\{media\_id, session\_type\} + X-Guest-Id}
+\seqmsg{3.8}{7.2}{-4.4}{create room, unique invite code}
+\seqret{3.8}{0}{-5.0}{200 \{invite\_code, current\_media, sync\_state, queue\}}
+\seqmsg{0}{3.8}{-5.6}{room:join \{group\_id\}}
+\seqself{0}{-5.9}{play media;\\tap code chip / Share Code}
+\draw[-{Stealth[length=2mm]}, dotted, thick, draw=gray] (0,-6.9) -- node[above, font=\tiny, fill=white, inner sep=1pt]{invite code via share sheet (outside the app)} (13.4,-6.9);
+\seqmsg{13.4}{3.8}{-7.6}{POST /rooms/join \{invite\_code\}}
+\seqmsg{3.8}{7.2}{-8.1}{find by invite code}
+\seqret{3.8}{13.4}{-8.6}{200 \{group\_id, mode, current\_media, sync\_state, queue\}}
+\seqmsg{13.4}{3.8}{-9.2}{room:join; sync:ping \{client\_sent\_at\_ms\}}
+\seqret{3.8}{13.4}{-9.7}{pong \{server\_received/sent\_at\_ms\}}
+\seqret{3.8}{0}{-10.2}{room:participants\_updated (count = 2)}
+\seqself{13.4}{-10.5}{clock offset $\rightarrow$\\seek to projected position}
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Sequence Diagram: Search, Auto-Create Room, Share and Join (UC-03 -- UC-05)}
 \label{fig:seq_room_lifecycle}
 \end{figure}
 
 % ------------------------------------------------------------------------------
-% 4.4.2 PLAYBACK SYNC & COLLABORATIVE SONG QUEUE (UC-07, UC-08, UC-09)
-% ------------------------------------------------------------------------------
-\subsection{Flow 2: Synchronized Playback State \& Collaborative Song Queue (UC-07 -- UC-09)}
-Figure~\ref{fig:seq_sync_queue} models real-time playback synchronization (play, pause, seek within $\le 500\text{ ms}$ drift for Music and $\le 600\text{ ms}$ for YouTube Watch Party in \texttt{UC-07}) and Music-specific collaborative song queue management (adding a new song to the shared playlist in \texttt{UC-08} and drag-and-drop queue reordering in \texttt{UC-09}).
+\subsection{Flow 2: Playback Sync and Shared Queue (UC-06 -- UC-08)}
+A control action is stamped by the server and broadcast; each client projects the expected
+position and corrects drift (UC-06). Adding to the queue either appends the item or, when the
+stage is empty, starts it immediately (UC-07). When an item ends, the room advances to the next
+queued item.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{seq_flow2_sync_queue.png}
-\caption{Sequence Diagram for Synchronized Playback State and Song Queue Management (UC-07 -- UC-09)}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[y=1.35cm]
+\seqhead{0}{Member A App}{-12.4}
+\seqhead{4.2}{Backend\\(Socket.IO)}{-12.4}
+\seqhead{8.0}{Room Repository}{-12.4}
+\seqhead{11.6}{Member B App}{-12.4}
+
+\seqmsg{0}{4.2}{-1.0}{session:control\_action \{PLAY|PAUSE|SEEK\}}
+\seqmsg{4.2}{8.0}{-1.6}{save is\_playing, position, timestamp}
+\seqret{4.2}{0}{-2.1}{session:state\_updated \{..., server\_timestamp\_ms\}}
+\draw[-{Stealth[length=2mm]}, dashed, draw=gray!70!black] (4.2,-2.1) -- (11.6,-2.1);
+\seqself{11.6}{-2.4}{expected = pos + (now + offset $-$ ts);\\seek if drift $>$ 300 ms (Music)\\or $>$ 600 ms (YouTube)}
+
+\seqframe{-0.6}{13.6}{-3.6}{-8.0}{alt \ [stage has media]}
+\seqmsg{0}{4.2}{-4.3}{queue:add \{media\_id\}}
+\seqself{4.2}{-4.6}{validate mode\\(canQueue)}
+\seqmsg{4.2}{8.0}{-5.4}{append at last position}
+\seqret{4.2}{0}{-5.9}{queue:updated \{queue, added\_item\}}
+\draw[-{Stealth[length=2mm]}, dashed, draw=gray!70!black] (4.2,-5.9) -- (11.6,-5.9);
+\draw[dashed, gray!70!black] (-0.6,-6.3) -- (13.6,-6.3);
+\node[anchor=north west, font=\tiny\bfseries] at (-0.55,-6.3) {[stage empty: ``Play Now'']};
+\seqmsg{4.2}{8.0}{-6.9}{set current\_media, is\_playing = true}
+\seqret{4.2}{0}{-7.5}{session:state\_updated (new media at 0 ms)}
+\draw[-{Stealth[length=2mm]}, dashed, draw=gray!70!black] (4.2,-7.5) -- (11.6,-7.5);
+
+\seqmsg{11.6}{4.2}{-8.7}{queue:reorder \{from\_index, to\_index\}}
+\seqmsg{4.2}{8.0}{-9.2}{reorder atomically}
+\seqret{4.2}{11.6}{-9.7}{queue:updated}
+\draw[-{Stealth[length=2mm]}, dashed, draw=gray!70!black] (4.2,-9.7) -- (0,-9.7);
+
+\seqself{0}{-10.1}{media ended (onEnded)}
+\seqmsg{0}{4.2}{-11.0}{session:change\_track \{NEXT, expected\_media\_id\}}
+\seqmsg{4.2}{8.0}{-11.5}{pop next queue item}
+\seqret{4.2}{11.6}{-12.0}{session:state\_updated + queue:updated (both members)}
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Sequence Diagram: Synchronized Playback and Shared Queue (UC-06 -- UC-08)}
 \label{fig:seq_sync_queue}
 \end{figure}
 
+\noindent The \texttt{expected\_media\_id} in \texttt{session:change\_track} makes the advance idempotent: when several members reach the end at the same moment, only the first request advances the track and the others are ignored.
+
 % ------------------------------------------------------------------------------
-% 4.4.3 LIVE CHAT, YOUTUBE LANDSCAPE CHAT OPTION & ROOM MODE SWITCH (UC-10 to UC-12)
-% ------------------------------------------------------------------------------
-\subsection{Flow 3: Live Chat, YouTube Landscape Chat Option \& Room Mode Switch (UC-10 -- UC-12)}
-Figure~\ref{fig:seq_chat_mode} illustrates real-time group messaging alongside active media (\texttt{UC-10}), the extending behavior when tapping Chat while watching YouTube in landscape on compact screens (\texttt{UC-11}, extending \texttt{UC-10} with Option~A horizontal overlay hiding video vs.\ Option~B auto-rotating to portrait split-view with the keyboard open), and switching the room mode between Music and YouTube (\texttt{UC-12}), which clears the previous media state and song queue while keeping all members connected.
+\subsection{Flow 3: Chat, Landscape Chat Panel and Room Mode Switch (UC-09 -- UC-11)}
+Messages are cached as pending, persisted idempotently, and broadcast (UC-09). In a landscape
+Watch Party, Chat opens a side panel without covering the video (UC-11). Switching the room mode
+clears media, queue, and history for everyone while keeping members and chat (UC-10).
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{seq_flow3_chat_mode.png}
-\caption{Sequence Diagram for Real-Time Chat, YouTube Landscape Chat Option \& Room Mode Switch (UC-10 -- UC-12)}
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[y=1.35cm]
+\seqhead{0}{Member A App}{-11.0}
+\seqhead{3.4}{Local SQLite}{-11.0}
+\seqhead{7.0}{Backend\\(REST + Socket.IO)}{-11.0}
+\seqhead{10.4}{Room Repository}{-11.0}
+\seqhead{13.6}{Member B App}{-11.0}
+
+\seqmsg{0}{3.4}{-1.0}{insert message (PENDING, client\_message\_id)}
+\seqmsg{0}{7.0}{-1.6}{POST /groups/:id/messages \{client\_message\_id, content\}}
+\seqmsg{7.0}{10.4}{-2.1}{insert if new client\_message\_id}
+\seqret{7.0}{0}{-2.6}{201 \{message\}}
+\seqret{7.0}{13.6}{-2.6}{chat:message (broadcast to room)}
+\seqmsg{0}{3.4}{-3.3}{mark SENT; keep latest 100}
+\seqself{13.6}{-3.7}{merge by client\_message\_id}
+\seqframe{-0.6}{15.0}{-4.6}{-5.6}{opt \ [offline]}
+\node[font=\scriptsize, align=left, anchor=west, fill=white, inner sep=1pt] at (0.2,-5.15) {message stays PENDING and is re-sent with the same client\_message\_id after reconnecting;\\a rejected message becomes FAILED (tap to retry)};
+
+\seqframe{-0.6}{15.0}{-6.0}{-7.4}{opt \ [YouTube in landscape]}
+\seqself{0}{-6.5}{tap Chat on the right rail $\rightarrow$ shrink video, open side panel, focus input (no overlay on the video)}
+
+\seqmsg{0}{7.0}{-8.2}{room:mode\_switch \{target\_mode: YOUTUBE\}}
+\seqmsg{7.0}{10.4}{-8.7}{clear media, queue, history; set mode}
+\seqret{7.0}{0}{-9.3}{room:mode\_switched \{mode, empty state\}}
+\draw[-{Stealth[length=2mm]}, dashed, draw=gray!70!black] (7.0,-9.3) -- (13.6,-9.3);
+\seqself{13.6}{-9.7}{switch layout; show\\``Search for a video''}
+\seqself{0}{-9.7}{switch layout}
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Sequence Diagram: Chat, Landscape Chat Panel and Room Mode Switch (UC-09 -- UC-11)}
 \label{fig:seq_chat_mode}
 \end{figure}
-

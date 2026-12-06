@@ -29,6 +29,8 @@ export interface RawQueueItemDto {
   title: string;
   requester_id: string;
   position: number;
+  thumbnail_url?: string | null;
+  duration_ms?: number;
 }
 
 export interface RawSessionDto {
@@ -84,6 +86,8 @@ export function mapQueueDtoToEntity(groupId: string, dto: RawQueueItemDto): Queu
     title: dto.title,
     requesterId: dto.requester_id,
     position: dto.position,
+    thumbnailUrl: dto.thumbnail_url ?? null,
+    durationMs: dto.duration_ms ?? 0,
   });
 }
 

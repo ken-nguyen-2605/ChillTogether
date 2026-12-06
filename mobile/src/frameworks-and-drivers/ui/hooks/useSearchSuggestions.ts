@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { RoomController } from "@interface/controllers/room.controller";
 import { normalizeForSearch } from "../utils/text-normalize";
+
+/** What the hook needs from the controller (RoomController satisfies it). */
+export interface SearchSuggestionSource {
+  getSearchSuggestions(query: string): Promise<string[]>;
+  getRecentSearches(limit?: number): Promise<string[]>;
+  removeRecentSearch(query: string): Promise<void>;
+}
 
 interface AutocompleteState {
   query: string;
@@ -11,7 +17,11 @@ interface AutocompleteState {
  * Manages persisted recent searches and debounced YouTube-style typing suggestions
  * without triggering full catalog searches.
  */
-export function useSearchSuggestions(controller: RoomController, query: string, enabled: boolean) {
+export function useSearchSuggestions(
+  controller: SearchSuggestionSource,
+  query: string,
+  enabled: boolean,
+) {
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [autocomplete, setAutocomplete] = useState<AutocompleteState>({ query: "", items: [] });
 

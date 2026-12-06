@@ -1,143 +1,295 @@
 \chapter{UI/UX Design and Mockups}
 \label{chap:uiux}
 
+This chapter describes the user interface as implemented in
+\path{mobile/src/frameworks-and-drivers/ui}. The high-fidelity Figma mockups from Assignment~01
+are kept in Section~\ref{sec:early-mockups} as design history; where the delivered app differs
+from them, this chapter follows the app.
+
 \section{Information Architecture and User Flows}
 \subsection{Navigation Structure}
-The \textbf{ChillTogether} application uses a modern dark-mode interface and a primary
-bottom navigation bar with four tabs: Feed, Groups, Library, and Profile.
+A first-launch onboarding (two steps) leads to a bottom tab bar with three tabs:
+\textbf{Feed}, \textbf{History}, and \textbf{Settings}. \textbf{Search} is opened from the search
+icon in the Feed header and keeps the tab bar visible. A room opens full screen
+above the tabs and is left from the room menu (\texttt{Leave Room}). Figure~\ref{fig:nav_flow}
+shows the screen flow.
+
+\begin{figure}[H]
+\centering
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[
+  font=\scriptsize,
+  scr/.style={draw=primaryblue, thick, rounded corners=3pt, fill=procfill, align=center, minimum width=2.6cm, minimum height=1.0cm},
+  tab/.style={scr, fill=white},
+  room/.style={scr, fill=storefill},
+  arr/.style={-{Stealth[length=2mm]}, thick, draw=primaryblue},
+  lbl/.style={font=\tiny, fill=white, inner sep=1pt, align=center}
+]
+\node[scr] (w1) at (0,0) {\textbf{Onboarding 1}\\highlights + Appearance};
+\node[scr] (w2) at (0,-2.0) {\textbf{Onboarding 2}\\display name};
+\node[tab] (feed) at (4.2,-2.0) {\textbf{Feed}\\code bar, trending};
+\node[tab] (search) at (4.2,0) {\textbf{Search}\\suggestions, filters};
+\node[tab] (lib) at (4.2,-4.0) {\textbf{History}\\recently played};
+\node[tab] (set) at (4.2,-6.0) {\textbf{Settings}\\name, Light/Dark};
+\node[room] (music) at (9.0,-0.6) {\textbf{Music Room}\\player + chat};
+\node[room] (wp) at (9.0,-3.4) {\textbf{Watch Party}\\video + chat};
+\node[room] (land) at (13.0,-3.4) {\textbf{Landscape}\\video + chat panel};
+\node[room] (drawer) at (13.0,-0.6) {\textbf{Queue drawer}\\Up Next / Add};
+
+\draw[arr] (w1) -- node[lbl, right]{Get Started} (w2);
+\draw[arr] (w2) -- node[lbl, above]{Start Listening} (feed);
+\draw[arr] (feed) -- node[lbl, left]{search icon} (search);
+\draw[arr] (feed.east) -- node[lbl, above, sloped]{tap a song} (music.west);
+\draw[arr] (feed.east) -- node[lbl, pos=0.4, above, sloped]{tap a video} (wp.west);
+\draw[arr] (search.east) -- (music.west);
+\draw[arr] (lib.east) -- node[lbl, pos=0.3, below, sloped]{replay} ([yshift=-0.15cm]wp.west);
+\draw[arr, dashed] (feed.south) to[out=-60, in=180] node[lbl, pos=0.3, left]{Join by code} ([yshift=0.15cm]wp.west);
+\draw[arr, <->] (music) -- node[lbl, right]{mode switch} (wp);
+\draw[arr, <->] (wp) -- node[lbl, above]{rotate / button} (land);
+\draw[arr] (music) -- node[lbl, above]{Up next} (drawer);
+\draw[arr] (wp.north east) -- (drawer.south west);
+\end{tikzpicture}
+\end{adjustbox}
+\caption{Screen flow of the implemented app (blue: onboarding, white: tabs, yellow: room)}
+\label{fig:nav_flow}
+\end{figure}
 
 \subsection{Primary User Flows}
-\paragraph{Join Room Flow.} From the Feed screen, users browse active rooms in the
-``Live now'' section. Selecting ``Join room'' on a room card takes the user directly
-into that active music or video session.
+\paragraph{Onboarding.} Step~1 shows the app logo, the headline ``Listen and watch together, in
+sync.'', three highlights (``Music and YouTube rooms'', ``Join with a 6-character code'', ``Chat
+and a shared queue'') and a Light/Dark Appearance switch that applies immediately. Step~2 asks
+``What should friends call you?'' and finishes with \texttt{Start Listening}. Both steps use the
+same layout as the other screens (left-aligned title, plain rows, one action pinned at the bottom).
 
-\paragraph{Watch Party Transition.} A Watch Party opens in portrait split-screen mode,
-with video above chat. Selecting the Fullscreen icon fluidly rotates the app into
-landscape mode.
+\paragraph{Start a room.} Feed shows a \textit{Featured Pick} hero card above the
+\textit{Songs} and \textit{YouTube Videos} carousels. Search adds live suggestions, recent
+searches (long-press or swipe to delete), and an All/Songs/YouTube filter, and renames the hero
+card to \textit{Top Result}. Tapping any card opens a room and starts playback.
 
-\section{High-Fidelity UI Mockups}
-The UI design follows modern guidelines and focuses on a smooth, intuitive experience.
-The figures document the intended mockups and states; they do not by themselves
-demonstrate a running application. The supplied UI-1 through UI-9 artwork and all
-interface text rendered within it are preserved unchanged; captions identify each screen.
+\paragraph{Join a room.} The compact code bar on Feed accepts six characters (letters and
+digits; spaces and dashes from a pasted code are removed) and shows inline errors such as
+``Room codes are 6 characters.'' or ``Room not found or session ended.''
 
-\paragraph{Social Feed (Homepage).} The main screen features a ``Live now'' section
-with room cards showing cover art, active participant counts (for example,
-``Jess, Alex \& 4 friends''), room titles such as ``Late night drives,'' and a purple
-``Join room'' button. ``Trending together'' and ``From your circle'' help users discover
-entertainment and friends' activities.
+\paragraph{In a room.} The header shows the room title, the invite-code chip (tap to copy, shows
+``Copied!''), the status line ``Synced / Syncing / Reconnecting $\cdot$ $n$ listeners'', and a
+menu with \texttt{Share Code}, \texttt{YouTube Mode}/\texttt{Music Mode}, and
+\texttt{Leave Room}. The player is docked at the top and the chat fills the rest of the screen.
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.38\textwidth]{ui/syncwave-home.png}
-\caption{UI-1 -- ChillTogether social feed with live rooms, trending media, and navigation}
-\label{fig:ui-home}
-\end{figure}
+\section{Implemented Screens}
+The screenshots below are taken from the running app. Boxes marked \textit{Screenshot pending}
+reserve space for screenshots that still have to be captured; the expected file names are
+listed in \texttt{REPORT\_UPDATE\_README.md}.
 
-\paragraph{Music Room (Split-view).} The upper portion (roughly 40\% of the screen)
-contains large cover art, track information (``Midnight City''), a dynamic waveform,
-Play/Pause controls, and an ``UP NEXT'' shared queue. The lower portion contains Room
-chat, active member avatars, real-time message bubbles, and a composer. When the user
-types, the system keyboard slides up and the chat view moves upward to keep content
-visible.
+\paragraph{Feed, Search, and History.} Cards show the thumbnail, title, type, and duration. The
+History tab lists the last 10 played items, with \texttt{Clear} and an empty state
+(``Nothing saved yet'' with a \texttt{Browse Media} button).
 
 \begin{figure}[H]
 \centering
-\begin{subfigure}[t]{0.30\textwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ui/syncwave-group-room.png}
-  \caption{UI-2 -- Music room with shared queue and chat}
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{onboarding-welcome.png}
+  \caption{Onboarding step 1 with Appearance}
 \end{subfigure}\hfill
-\begin{subfigure}[t]{0.30\textwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ui/syncwave-group-room-keyboard.png}
-  \caption{UI-3 -- Music room with the keyboard open}
-\end{subfigure}
-\caption{ChillTogether music room split-view and keyboard state}
-\label{fig:ui-group-room}
-\end{figure}
-
-\paragraph{Watch Party Video (Portrait Split-view).} The top section contains a 16:9
-YouTube player rendering YouTube's unobstructed native controls (\texttt{controls=1},
-\texttt{contentScale=0.9}) to comply with YouTube IFrame API overlay policies and enable
-native scrubbing and fullscreen, paired directly underneath with a slim ``LIVE SYNC''
-status strip, video title, and ``Switch'' mode button. Below it, a quick reaction bar
-(fire, laugh, wow, heart) lets users react to moments, and selecting the ``Message the
-room...'' field opens the virtual keyboard.
-
-\begin{figure}[H]
-\centering
-\begin{subfigure}[t]{0.30\textwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-portrait.png}
-  \caption{UI-4 -- Portrait Watch Party with synchronized video and room chat}
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{feed-dark.png}
+  \caption{Feed with code bar and carousels}
 \end{subfigure}\hfill
-\begin{subfigure}[t]{0.30\textwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-keyboard.png}
-  \caption{UI-5 -- Portrait Watch Party with the keyboard open}
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{search-results.png}
+  \caption{Search: Top Result, Songs, YouTube}
 \end{subfigure}
-\caption{ChillTogether Watch Party portrait layout and keyboard interaction}
-\label{fig:ui-watch-party-portrait}
+\caption{Onboarding and media discovery}
+\label{fig:app-discovery}
 \end{figure}
 
-\paragraph{Watch Party Fullscreen (Landscape).} The 16:9 video fills the screen for a
-cinematic view, with the ``LIVE SYNC'' badge at the upper left. A semi-transparent Live
-chat overlay on the right allows messages to scroll while keeping the video visible.
-Floating emoji reactions animate upward from the bottom, and a compact ``Send a live
-message...'' field sits at the bottom right. When pressing the "Send a live message...'', it will jump back to portrait mode for easier and more seamless chatting experience.
+\paragraph{Music Room.} A compact player card shows artwork, title, a seek bar
+(\texttt{SyncSeekBar}), and Previous/Play/Next controls; below it an \texttt{Up next} row
+previews the next queued song and opens the queue drawer. The chat list sits below, with
+the quick reaction bar (fire, laugh, wow, heart, clap, party) and the composer ``Message the room...''.
+
+\paragraph{Watch Party (portrait).} A 16:9 YouTube player with its own native controls sits at
+the top, followed by the same \texttt{Up next} row, chat, and composer. An \texttt{Enter
+Landscape} button rotates the screen.
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.95\textwidth]{ui/syncwave-watch-party-landscape.png}
-\caption{UI-6 -- ChillTogether landscape Watch Party with live chat overlay and reactions}
-\label{fig:ui-watch-party-landscape}
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{music-room.png}
+  \caption{Music Room with Up next and chat}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{queue-drawer.png}
+  \caption{Queue drawer (Up Next / Add)}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{watch-party-portrait.png}
+  \caption{Watch Party in portrait}
+\end{subfigure}
+\caption{Room screens}
+\label{fig:app-rooms}
+\end{figure}
+
+\paragraph{Shared queue drawer.} The drawer has two tabs. \textbf{Up Next} lists queued items,
+which can be reordered by long-press and drag (\texttt{DraggableQueueList}); the empty state is
+``Nothing queued yet''. \textbf{Add} first lists trending items for the room's mode. Typing only
+shows autocomplete suggestions (Google's free suggest endpoint) and recent searches; the catalog
+search runs once when the user presses Search or taps a suggestion, is limited to songs in a
+Music room or videos in a Watch Party (\texttt{type=SONG|YOUTUBE}), and is cached for five minutes.
+This keeps YouTube Data API usage (100 quota units per search) to one call per submitted query.
+Each result has a round add button that turns into a check mark once the item is queued, or a
+play button when nothing is playing.
+
+\paragraph{Track controls.} A Music room has previous, play/pause and next buttons under the seek
+bar. A Watch Party adds previous and next buttons beside the video title (and in the landscape
+rail); next is enabled only when a video is queued. When nothing is playing, both modes show a
+\texttt{Search for a song} / \texttt{Search for a video} prompt that opens the Add tab.
+
+\paragraph{Watch Party (landscape) with chat panel.} The video fills the screen next to a narrow
+control rail on the right with a Chat button and \texttt{Exit Landscape}. Tapping Chat shrinks
+the video and opens a chat panel beside it with the keyboard already open
+(Figure~\ref{fig:app-landscape}). Nothing is drawn on top of the video, as the YouTube IFrame
+API policy requires. This replaces the Assignment~01 design, in which a translucent chat overlay
+covered part of the video and sending a message rotated the phone back to portrait.
+
+\begin{figure}[H]
+\centering
+\appshotwide[0.85\textwidth]{watch-party-landscape-chat.jpg}
+\caption{Landscape Watch Party: video, chat panel with the keyboard open, and the control rail (real device, dark theme)}
+\label{fig:app-landscape}
+\end{figure}
+
+\paragraph{Settings and Appearance.} Settings is a grouped list. The Display name row is an
+editable field (``Shown next to your messages in room chat''); a \texttt{Save} action appears
+only when the name has changed, and saving shows ``Display name updated''. The Appearance row
+holds the Light/Dark switch. All colors come from design tokens: one
+\texttt{palette.json} defines the brand primary color (\#FF6B4A) and a light and a dark token set
+(background, surfaces, lines, four text levels, danger, success). \texttt{ThemeProvider} exposes
+the active set as CSS variables, so every screen switches theme immediately and no screen
+contains hard-coded colors.
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{settings-light.png}
+  \caption{Settings (Light theme)}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{feed-light.png}
+  \caption{Feed (Light theme)}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{music-room-light.png}
+  \caption{Music Room (Light theme)}
+\end{subfigure}
+\caption{Light theme}
+\label{fig:app-light}
 \end{figure}
 
 \section{Component State Design}
-The system defines three secondary states to handle network latency and initial
-interactions gracefully.
+\paragraph{Loading.} Discovery lists show skeleton cards (\texttt{MediaDiscoverySkeleton}) while
+loading. A room opens immediately with a centered spinner (\path{room-sync-skeleton}) until the
+first snapshot arrives; the header reads ``Syncing''.
 
-\paragraph{Loading State.} During synchronization, a dark screen shows a purple spinner
-and the message ``Syncing clock with host... Matching everyone to the same moment.''
-Skeleton loading blocks appear below as placeholders for the chat interface.
+\paragraph{Empty.} A Music room without media shows the title ``THE ROOM IS READY''. An empty
+Watch Party stage (for example after the last video ends or after a mode switch) shows ``Pick a
+video to start watching together.'' with a \texttt{Search for a video} button that opens the
+queue drawer on its Add tab. An empty chat shows ``Say hi to the room'' and ``Tap a reaction
+above or send a message below.''
 
-\paragraph{Empty State.} When a newly created room has no selected media, a minimalist
-vinyl record illustration appears with the prompt ``THE ROOM IS READY / What should we
-play?'' and a primary CTA labeled ``Pick a Song or Video to Chill Together.''
-
-\paragraph{Error State.} On connection loss, a yellow banner at the top reads
-``Connection lost / Buffering from cache. Retrying in 3s...'' The video player displays
-``PLAYING FROM CACHE'' with a loading ring. A central message, ``We're finding the
-room,'' and a ``Retry Sync'' button let users attempt reconnection manually.
+\paragraph{Error and offline.} When the connection drops, the sync dot turns amber and the header
+reads ``Reconnecting $\cdot$ $n$ listeners'' while playback continues locally. Messages sent
+offline show ``Queued offline'' or ``Sending...''; rejected messages show ``Failed $\cdot$ Tap to
+retry''. If the user has scrolled up, new messages show a \texttt{New messages} button instead of
+jumping. A failed mode switch shows the alert ``Couldn't switch modes'' (``Please try again.'')
 
 \begin{figure}[H]
 \centering
-\begin{subfigure}[t]{0.29\textwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ui/syncwave-room-loading.png}
-  \caption{UI-7 -- Synchronization and loading placeholders}
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{room-loading.png}
+  \caption{Room loading}
 \end{subfigure}\hfill
-\begin{subfigure}[t]{0.29\textwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ui/syncwave-room-empty.png}
-  \caption{UI-8 -- Empty room prompting the host to select media}
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{watch-party-empty.png}
+  \caption{Empty Watch Party stage}
 \end{subfigure}\hfill
-\begin{subfigure}[t]{0.29\textwidth}
-  \centering
-  \includegraphics[width=\linewidth]{ui/syncwave-connection-lost.png}
-  \caption{UI-9 -- Connection loss with cached playback and a retry button}
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \appshot[\linewidth]{room-reconnecting.png}
+  \caption{Reconnecting with an offline message}
 \end{subfigure}
-\caption{ChillTogether room loading, empty, and connection-recovery states}
-\label{fig:ui-room-states}
+\caption{Room loading, empty, and reconnecting states}
+\label{fig:app-states}
 \end{figure}
 
-\section{Interactive Prototype and Accessibility}
-\textbf{Clickable prototype link:} \url{https://www.figma.com/make/GmS9SNlnkOWBC2BywdJ27D/ChillTogether-Social-Streaming-App?fullscreen=1&t=tUrCXHP3euYcxDFD-1&code-node-id=0-6}
+\section{Early Design Mockups (Assignment 01)}
+\label{sec:early-mockups}
+The figures below are the Figma mockups produced before implementation. They are kept to show
+how the design evolved. Differences from the delivered app: the tabs were Feed, Groups,
+Library, and Profile (now Feed, Search, History, Settings, because the release has no groups or
+accounts); the Feed showed ``Live now'' rooms (now a room-code bar and trending media); the
+landscape chat was an overlay on the video (now a side panel); the accent was purple (now the
+\#FF6B4A primary token); and the connection-lost design used a large banner with a
+\texttt{Retry Sync} button (now the header status with automatic resync).
 
-\textbf{Accessibility considerations.} The design uses white and light-gray text against
-a deep dark background (\texttt{\#0F0F14}) to maintain high contrast in line with WCAG
-accessibility standards. Interactive targets (Play, Fullscreen, Send, and emoji buttons)
-are at least $44 \times 44\text{ pt}$ per iOS HIG guidance. Landscape Watch Party uses
-translucency and a background blur (\texttt{backdrop-filter}) for the chat overlay so
-text remains readable over moving video backgrounds.
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-home.png}
+  \caption{Social feed}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-group-room.png}
+  \caption{Music room}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-group-room-keyboard.png}
+  \caption{Music room, keyboard}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-portrait.png}
+  \caption{Watch Party portrait}
+\end{subfigure}
+\caption{Assignment 01 mockups: feed and rooms}
+\label{fig:ui-mockups-1}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-keyboard.png}
+  \caption{Watch Party, keyboard}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-room-loading.png}
+  \caption{Loading}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-room-empty.png}
+  \caption{Empty room}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.23\textwidth}\centering
+  \includegraphics[width=\linewidth]{ui/syncwave-connection-lost.png}
+  \caption{Connection lost}
+\end{subfigure}
+\caption{Assignment 01 mockups: keyboard and room states}
+\label{fig:ui-mockups-2}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{ui/syncwave-watch-party-landscape.png}
+\caption{Assignment 01 mockup: landscape Watch Party with a chat overlay (replaced by the side panel)}
+\label{fig:ui-watch-party-landscape}
+\end{figure}
+
+\section{Prototype and Accessibility}
+\textbf{Figma prototype (Assignment 01):}
+\url{https://www.figma.com/make/GmS9SNlnkOWBC2BywdJ27D/ChillTogether-Social-Streaming-App?fullscreen=1&t=tUrCXHP3euYcxDFD-1&code-node-id=0-6}
+
+\textbf{Running build:} the app can be run with Expo (\texttt{pnpm --filter
+@chilltogether/mobile start}); see the repository \texttt{README.md}.
+
+\textbf{Accessibility.} Both themes use high-contrast text tokens (for example \#FFFFFF on
+\#0A0A0A in Dark and \#0A0A0A on \#F5F5F5 in Light). Main touch targets (Join, Send, player
+controls, the queue row, and the Appearance switch) are at least 40--44 pt high, and icon-only
+buttons have accessibility labels (for example ``Send message'', ``Enter Landscape'', ``Next
+track''). The video is never covered, so its own controls stay reachable.

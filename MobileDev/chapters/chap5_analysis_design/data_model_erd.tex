@@ -1,23 +1,66 @@
 \begin{figure}[H]
 \centering
-\begin{tikzpicture}[font=\scriptsize,x=1cm,
- entity/.style={draw,rounded corners,align=left,text width=2.25cm,minimum height=0.85cm,inner sep=3pt}]
-\node[entity] (u) at (0,0) {\textbf{USERS}\\id PK, email};
-\node[entity] (g) at (4,0) {\textbf{CHAT\_GROUPS}\\id PK, name};
-\node[entity] (m) at (8,0) {\textbf{MEDIA\_ITEMS}\\id PK, type, title};
-\node[entity] (r) at (12,0) {\textbf{ACTIVE\_ROOMS}\\group\_id PK/FK, media FK};
-\node[entity] (gm) at (2,-2) {\textbf{GROUP\_MEMBERS}\\group\_id PK/FK, user\_id PK/FK, role};
-\node[entity] (msg) at (6,-2) {\textbf{MESSAGES}\\id PK, group\_id FK, sender\_id FK};
-\node[entity] (q) at (10,-2) {\textbf{QUEUE\_ITEMS}\\id PK, group\_id FK, media\_id FK};
-\draw (u)--node[midway,left]{1:N}(gm);
-\draw (g)--node[midway,right]{1:N}(gm);
-\draw (u.south east)--node[midway,above,sloped]{1:N}(msg.north west);
-\draw (g.south)--node[midway,above,sloped]{1:N}(msg.north east);
-\draw (g.north)--(4,0.75)--node[above]{1:N}(12,0.75)--(r.north);
-\draw (m.south)--node[midway,above,sloped]{1:N}(q.north);
-\draw (g.south east)--node[midway,above,sloped]{1:N}(q.north west);
-\draw (m)--node[midway,above]{1:N}(r);
+\begin{adjustbox}{max width=\textwidth}
+\begin{tikzpicture}[font=\scriptsize,
+ entity/.style={draw=primaryblue, thick, rectangle split, rectangle split parts=2, rectangle split part fill={procfill,white},
+   align=left, text width=5.6cm, inner sep=3pt, anchor=north},
+ rel/.style={draw=primaryblue, thick},
+ lbl/.style={font=\tiny, fill=white, inner sep=1pt, align=center}]
+\node[entity] (room) at (0,0) {\textbf{active\_rooms}
+ \nodepart{second}
+ \underline{group\_id} VARCHAR(128) PK\\
+ session\_id VARCHAR(128)\\
+ invite\_code VARCHAR(6) UNIQUE\\
+ host\_user\_id VARCHAR(128) \textit{(guest ID)}\\
+ current\_media\_id VARCHAR(128)\\
+ current\_media JSONB\\
+ session\_type MUSIC | YOUTUBE | WATCH\_PARTY\\
+ is\_playing BOOLEAN\\
+ playback\_pos\_ms BIGINT\\
+ active\_participant\_count INT $\ge 1$\\
+ queue JSONB \textit{(snapshot)}\\
+ updated\_at TIMESTAMPTZ};
+
+\node[entity] (queue) at (9.0,0) {\textbf{queue\_items}
+ \nodepart{second}
+ \underline{id} VARCHAR(128) PK\\
+ group\_id FK $\rightarrow$ active\_rooms (ON DELETE CASCADE)\\
+ media\_id VARCHAR(128) \textit{($\rightarrow$ media\_items.id, logical)}\\
+ title VARCHAR(255)\\
+ requester\_id VARCHAR(128) \textit{(guest ID)}\\
+ position INT $\ge 0$\\
+ created\_at TIMESTAMPTZ\\
+ \textit{index (group\_id, position)}};
+
+\node[entity] (msg) at (9.0,-4.9) {\textbf{room\_messages}
+ \nodepart{second}
+ \underline{id} VARCHAR(128) PK\\
+ client\_message\_id VARCHAR(128) UNIQUE\\
+ group\_id VARCHAR(128)\\
+ sender\_id VARCHAR(128) \textit{(guest ID)}\\
+ sender\_name VARCHAR(64)\\
+ content TEXT ($\le$ 1000 characters)\\
+ msg\_type TEXT | SYSTEM | REACTION\\
+ created\_at TIMESTAMPTZ\\
+ \textit{index (group\_id, created\_at DESC)}};
+
+\node[entity] (media) at (0,-7.4) {\textbf{media\_items}
+ \nodepart{second}
+ \underline{id} UUID PK\\
+ title VARCHAR(255)\\
+ type AUDIO | VIDEO | SONG | YOUTUBE\\
+ stream\_url TEXT\\
+ duration\_ms BIGINT\\
+ thumbnail\_url TEXT};
+
+% active_rooms 1 : N queue_items (foreign key)
+\draw[rel] (room.east |- 0,-1.6) -- node[lbl, above=1pt]{1 : N} (queue.west |- 0,-1.6);
+% active_rooms 1 : N room_messages (logical, by group_id)
+\draw[rel, dashed] (room.east |- 0,-5.25) -- node[lbl, above=1pt]{1 : N (by group\_id)} (msg.west |- 0,-5.25);
+% active_rooms 0..1 current media (copied as JSON)
+\draw[rel, dashed] (room.south) -- node[lbl, right=2pt]{0..1 current media (copied as JSON)} (media.north);
 \end{tikzpicture}
-\caption{ChillTogether conceptual ERD with primary and foreign keys}
+\end{adjustbox}
+\caption{Physical data model of the PostgreSQL driver (\texttt{server/src/db/schema.sql}). Solid line: foreign key; dashed: logical reference without a constraint.}
 \label{fig:erd}
 \end{figure}

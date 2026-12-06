@@ -5,6 +5,7 @@ import ReanimatedSwipeable, {
 } from "react-native-gesture-handler/ReanimatedSwipeable";
 import { Ionicons } from "@expo/vector-icons";
 import { normalizeForSearch } from "../utils/text-normalize";
+import { useTheme } from "../theme/ThemeProvider";
 
 export interface SearchSuggestionsPanelProps {
   query: string;
@@ -14,6 +15,10 @@ export interface SearchSuggestionsPanelProps {
   onFillSuggestion: (term: string) => void;
   onRemoveRecent?: (term: string) => void;
   onClearRecents?: () => void;
+  /** Row background; must be opaque so swiped rows don't show the delete action through. */
+  rowBgClassName?: string;
+  /** Hint shown when there is no query and no history yet. */
+  idleSubtitle?: string;
 }
 
 function HighlightedSuggestionText({
@@ -32,14 +37,14 @@ function HighlightedSuggestionText({
     const prefix = nfcSuggestion.slice(0, nfcQuery.length);
     const suffix = nfcSuggestion.slice(nfcQuery.length);
     return (
-      <Text className="flex-1 text-[15px] text-[#A3A3A3]" numberOfLines={1}>
+      <Text className="flex-1 text-[15px] text-fg-muted" numberOfLines={1}>
         {prefix}
-        <Text className="text-white font-semibold">{suffix}</Text>
+        <Text className="text-fg font-semibold">{suffix}</Text>
       </Text>
     );
   }
   return (
-    <Text className="flex-1 text-[15px] text-white" numberOfLines={1}>
+    <Text className="flex-1 text-[15px] text-fg" numberOfLines={1}>
       {nfcSuggestion}
     </Text>
   );
@@ -47,6 +52,7 @@ function HighlightedSuggestionText({
 
 interface SuggestionRowProps {
   term: string;
+  rowBgClassName: string;
   query: string;
   icon: React.ComponentProps<typeof Ionicons>["name"];
   onSelect: (term: string) => void;
@@ -57,34 +63,36 @@ interface SuggestionRowProps {
 /** Whole row is the tap target (min 52px tall); the fill arrow gets its own 44px button. */
 function SuggestionRow({
   term,
+  rowBgClassName,
   query,
   icon,
   onSelect,
   onFill,
   onLongPress,
 }: SuggestionRowProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   return (
-    <View className="flex-row items-center bg-[#0A0A0A] border-b border-[#1A1A1A]">
+    <View className={`flex-row items-center border-b border-line ${rowBgClassName}`}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Search for ${term}`}
         accessibilityHint={onLongPress ? "Long press to remove from history" : undefined}
-        className="flex-1 min-h-[52px] flex-row items-center gap-3.5 pl-1 active:bg-[#161616]"
+        className="flex-1 min-h-[52px] flex-row items-center gap-3.5 pl-1 active:bg-surface"
         delayLongPress={400}
         onPress={() => onSelect(term)}
         onLongPress={onLongPress}
       >
-        <Ionicons name={icon} size={20} color="#8A8A8A" />
+        <Ionicons name={icon} size={20} color={theme.fgSubtle} />
         <HighlightedSuggestionText suggestion={term} query={query} />
       </Pressable>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Fill search with ${term}`}
-        className="w-11 h-11 items-center justify-center rounded-full active:bg-[#1F1F1F]"
+        className="w-11 h-11 items-center justify-center rounded-full active:bg-surface-2"
         onPress={() => onFill(term)}
       >
         <View style={{ transform: [{ rotate: "-45deg" }] }}>
-          <Ionicons name="arrow-up-outline" size={20} color="#737373" />
+          <Ionicons name="arrow-up-outline" size={20} color={theme.fgSubtle} />
         </View>
       </Pressable>
     </View>
@@ -93,12 +101,14 @@ function SuggestionRow({
 
 function RecentSearchRow({
   term,
+  rowBgClassName,
   query,
   onSelect,
   onFill,
   onRemove,
 }: {
   term: string;
+  rowBgClassName: string;
   query: string;
   onSelect: (term: string) => void;
   onFill: (term: string) => void;
@@ -109,6 +119,7 @@ function RecentSearchRow({
   const row = (
     <SuggestionRow
       term={term}
+      rowBgClassName={rowBgClassName}
       query={query}
       icon="time-outline"
       onSelect={onSelect}
@@ -168,7 +179,10 @@ export function SearchSuggestionsPanel({
   onFillSuggestion,
   onRemoveRecent,
   onClearRecents,
+  rowBgClassName = "bg-background",
+  idleSubtitle = "Type a song title or YouTube keyword and press Enter.",
 }: SearchSuggestionsPanelProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const hasSuggestions = matchingRecents.length > 0 || liveSuggestions.length > 0;
 
   return (
@@ -177,7 +191,7 @@ export function SearchSuggestionsPanel({
         <>
           {matchingRecents.length > 0 ? (
             <View className="flex-row items-center justify-between pb-1">
-              <Text className="text-xs font-semibold text-[#737373]">Recent</Text>
+              <Text className="text-xs font-semibold text-fg-subtle">Recent</Text>
               {onClearRecents ? (
                 <Pressable
                   accessibilityRole="button"
@@ -186,7 +200,7 @@ export function SearchSuggestionsPanel({
                   hitSlop={6}
                   onPress={onClearRecents}
                 >
-                  <Text className="text-xs font-semibold text-[#A3A3A3]">Clear</Text>
+                  <Text className="text-xs font-semibold text-fg-muted">Clear</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -196,6 +210,7 @@ export function SearchSuggestionsPanel({
             <RecentSearchRow
               key={`recent_${term.toLowerCase()}`}
               term={term}
+              rowBgClassName={rowBgClassName}
               query={query}
               onSelect={onSelectSuggestion}
               onFill={onFillSuggestion}
@@ -207,6 +222,7 @@ export function SearchSuggestionsPanel({
             <SuggestionRow
               key={`suggest_${term.toLowerCase()}`}
               term={term}
+              rowBgClassName={rowBgClassName}
               query={query}
               icon="search-outline"
               onSelect={onSelectSuggestion}
@@ -216,14 +232,14 @@ export function SearchSuggestionsPanel({
         </>
       ) : (
         <View className="py-8 items-center gap-1.5">
-          <Ionicons name="search-outline" size={24} color="#525252" />
-          <Text className="text-white font-semibold text-sm">
+          <Ionicons name="search-outline" size={24} color={theme.fgFaint} />
+          <Text className="text-fg font-semibold text-sm">
             {query.trim().length > 0 ? "Press Search to find media" : "No recent searches yet"}
           </Text>
-          <Text className="text-[#737373] text-xs text-center">
+          <Text className="text-fg-subtle text-xs text-center">
             {query.trim().length > 0
               ? `Tap Enter on your keyboard to search for "${query.trim()}".`
-              : "Type a song title or YouTube keyword and press Enter."}
+              : idleSubtitle}
           </Text>
         </View>
       )}

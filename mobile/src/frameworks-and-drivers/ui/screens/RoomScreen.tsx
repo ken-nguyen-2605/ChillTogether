@@ -15,18 +15,20 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import * as ScreenOrientation from "expo-screen-orientation";
 import {
   INVITE_CODE_PATTERN,
   type ChatMessage,
   type MediaItem,
   type QueueItem,
-  type YoutubeLandscapeChatOption,
 } from "@enterprise/entities";
-import type {
-  RoomViewModel,
-  YoutubeChatLayoutBehavior,
-} from "@interface/presenters/room.presenter";
+import type { RoomViewModel } from "@interface/presenters/room.presenter";
 import { extractYoutubeVideoId } from "../../media/media-url-utils";
 import { useFullscreenOrientation } from "../hooks/useFullscreenOrientation";
 import { useAudioSyncPlayer } from "../../media/useAudioSyncPlayer";
@@ -36,6 +38,9 @@ import { ChatComposer, DEFAULT_REACTION } from "../components/ChatComposer";
 import { RoomChatList } from "../components/RoomChatList";
 import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
+import type { SearchSuggestionSource } from "../hooks/useSearchSuggestions";
+import { colors } from "@frameworks/ui/theme/colors";
+import { useTheme } from "../theme/ThemeProvider";
 
 export interface RoomScreenProps {
   viewModel: RoomViewModel;
@@ -43,11 +48,6 @@ export interface RoomScreenProps {
   queue?: QueueItem[];
   currentUserId?: string;
   clockOffsetMs?: number;
-  youtubeChatOption?: YoutubeLandscapeChatOption;
-  onResolveLandscapeYoutubeChatTap?: (
-    isLandscape: boolean,
-    preference: YoutubeLandscapeChatOption,
-  ) => YoutubeChatLayoutBehavior;
   onTogglePlayPause: (currentPositionMs: number) => void;
   onSetPlayState?: (isPlaying: boolean, currentPositionMs: number) => void;
   onSeek: (targetPositionMs: number) => void;
@@ -57,6 +57,8 @@ export interface RoomScreenProps {
   onSearchQueueSongs?: (query: string) => Promise<MediaItem[]>;
   onAddSongToQueue?: (media: MediaItem) => Promise<void>;
   onReorderQueue?: (fromIndex: number, toIndex: number) => Promise<void>;
+  /** Autocomplete + recent searches for the in-room Add search. */
+  searchSuggestionSource?: SearchSuggestionSource;
   onSwitchMode: () => Promise<void>;
   /** Copy the invite code to the clipboard; resolves true when it was copied. */
   onCopyInviteCode: () => Promise<boolean>;
@@ -72,6 +74,8 @@ const KEYBOARD_GAP = 12;
 const LANDSCAPE_RAIL_WIDTH = 64;
 const MIN_LANDSCAPE_VIDEO_WIDTH = 240;
 const MIN_YOUTUBE_PLAYER_SIZE = 200;
+// The landscape chat panel slides out of the rail; the video shrinks with it in the same frames.
+const CHAT_PANEL_ANIMATION = { duration: 240, easing: Easing.out(Easing.cubic) };
 
 export function RoomScreen({
   viewModel,
@@ -79,8 +83,6 @@ export function RoomScreen({
   queue = [],
   currentUserId = "user_local",
   clockOffsetMs = 0,
-  youtubeChatOption = "OPTION_A_HIDE_VIDEO",
-  onResolveLandscapeYoutubeChatTap,
   onTogglePlayPause,
   onSetPlayState,
   onSeek,
@@ -90,6 +92,7 @@ export function RoomScreen({
   onSearchQueueSongs,
   onAddSongToQueue,
   onReorderQueue,
+  searchSuggestionSource,
   onSwitchMode,
   onCopyInviteCode,
   onShareInviteCode,
@@ -98,6 +101,7 @@ export function RoomScreen({
   onRetryMessage,
   onLeaveRoom,
 }: RoomScreenProps): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const insets = useSafeAreaInsets();
   const { width: windowWidth, height: windowHeight } = useWindowDimensions();
   const isLandscape = windowWidth > windowHeight;
@@ -118,7 +122,6 @@ export function RoomScreen({
   const [isSharing, setIsSharing] = useState(false);
   const [isSwitchingMode, setIsSwitchingMode] = useState(false);
   const [landscapeChatOverlayOpen, setLandscapeChatOverlayOpen] = useState(false);
-  const [stageLayout, setStageLayout] = useState({ width: 0, height: 0 });
   const [youtubeErrorState, setYoutubeErrorState] = useState<{
     videoId: string | null;
     message: string;
@@ -127,10 +130,16 @@ export function RoomScreen({
   const [isQueueDrawerOpen, setIsQueueDrawerOpen] = useState(false);
   const [queueDrawerTab, setQueueDrawerTab] = useState<QueueDrawerTab>("QUEUE");
   const [previousMode, setPreviousMode] = useState(viewModel.mode);
+  // Set while this user switches modes: the new mode starts empty, so open its search right away.
+  const [openAddOnModeChange, setOpenAddOnModeChange] = useState(false);
 
   if (previousMode !== viewModel.mode) {
     setPreviousMode(viewModel.mode);
-    setIsQueueDrawerOpen(false);
+    setIsQueueDrawerOpen(openAddOnModeChange);
+    if (openAddOnModeChange) {
+      setQueueDrawerTab("ADD");
+      setOpenAddOnModeChange(false);
+    }
     setLandscapeChatOverlayOpen(false);
     setScrubPreviewMs(null);
     setYoutubeErrorState(null);
@@ -181,9 +190,6 @@ export function RoomScreen({
   }, []);
 
   function openQueueDrawer(tab: QueueDrawerTab): void {
-    if (!viewModel.showSongQueue) {
-      return;
-    }
     setQueueDrawerTab(tab);
     setIsQueueDrawerOpen(true);
   }
@@ -237,6 +243,47 @@ export function RoomScreen({
   });
 
   const nextQueueItem = queue.length > 0 ? queue[0] : null;
+  // Watch parties have no autoplay radio: Next only does something when a video is queued.
+  const canSkipNextVideo = !viewModel.isEmptyRoom && queue.length > 0;
+  const queueNoun = viewModel.mode === "MUSIC" ? "song" : "video";
+
+  function renderUpNextRow(extraClassName: string): React.JSX.Element {
+    return (
+      <Pressable
+        testID="up-next-row"
+        accessibilityRole="button"
+        accessibilityLabel={
+          nextQueueItem
+            ? `Up next: ${nextQueueItem.title}. Open queue`
+            : `Queue is empty. Add a ${queueNoun}`
+        }
+        className={`${extraClassName} min-h-[40px] border-t border-line flex-row items-center gap-2 active:opacity-70`}
+        onPress={() => openQueueDrawer(nextQueueItem ? "QUEUE" : "ADD")}
+      >
+        <Ionicons name="list" size={15} color={theme.fgSubtle} />
+        <Text className="text-xs text-fg-subtle">Up next</Text>
+        {nextQueueItem ? (
+          <>
+            <Text className="flex-1 text-xs font-medium text-fg-soft" numberOfLines={1}>
+              {nextQueueItem.title}
+            </Text>
+            {queue.length > 1 ? (
+              <Text className="text-xs text-fg-subtle">+{queue.length - 1}</Text>
+            ) : null}
+            <Ionicons name="chevron-forward" size={14} color={theme.fgSubtle} />
+          </>
+        ) : (
+          <>
+            <Text className="flex-1 text-xs text-fg-faint" numberOfLines={1}>
+              Nothing queued
+            </Text>
+            <Ionicons name="add" size={14} color={colors.primary.DEFAULT} />
+            <Text className="text-xs font-semibold text-primary">Add {queueNoun}</Text>
+          </>
+        )}
+      </Pressable>
+    );
+  }
   const activeDurationMs = audioPlayer.durationMs;
   const activePositionMs = audioPlayer.positionMs;
   const displayElapsedMs = scrubPreviewMs ?? activePositionMs;
@@ -278,18 +325,6 @@ export function RoomScreen({
       : 0;
   // Same breathing room between the message bar and the keyboard on both platforms.
   const chatBottomPadding = isKeyboardVisible ? KEYBOARD_GAP : Math.max(insets.bottom, 8);
-
-  const handleStageLayout = useCallback((event: LayoutChangeEvent) => {
-    const { width, height } = event.nativeEvent.layout;
-    if (width <= 2 || height <= 2) {
-      return;
-    }
-    setStageLayout((prev) =>
-      Math.abs(prev.width - width) < 1 && Math.abs(prev.height - height) < 1
-        ? prev
-        : { width, height },
-    );
-  }, []);
 
   const handleSeekComplete = useCallback(
     (targetMs: number) => {
@@ -341,9 +376,13 @@ export function RoomScreen({
       return;
     }
     setIsSwitchingMode(true);
+    setOpenAddOnModeChange(true);
     try {
       await onSwitchMode();
+      // The mode_switched event normally lands within a moment; don't keep the request around.
+      setTimeout(() => setOpenAddOnModeChange(false), 5000);
     } catch (err) {
+      setOpenAddOnModeChange(false);
       Alert.alert(
         "Couldn't switch modes",
         err instanceof Error ? err.message : "Please try again.",
@@ -373,7 +412,11 @@ export function RoomScreen({
     fullscreenOrientation.enterLandscape();
   }, [fullscreenOrientation]);
 
-  const handleLandscapeChatTap = useCallback(async (): Promise<void> => {
+  // UC-11: in landscape, chat opens in a panel beside the still-visible video (YouTube API policy
+  // requires the player to stay visible, unobscured and >= 200x200 while it plays). Focus the input
+  // right away: people open chat to react to what just happened. The player is pinned to the top of
+  // the stage, so the keyboard covers empty space rather than the video.
+  const handleLandscapeChatTap = useCallback((): void => {
     // Tapping Chat again closes the side panel.
     if (landscapeChatOverlayOpen) {
       Keyboard.dismiss();
@@ -381,71 +424,15 @@ export function RoomScreen({
       return;
     }
 
-    const behavior: YoutubeChatLayoutBehavior = onResolveLandscapeYoutubeChatTap
-      ? onResolveLandscapeYoutubeChatTap(isLandscape, youtubeChatOption)
-      : {
-          shouldRotateToPortrait: false,
-          showSideChatPanel: isLandscape,
-          focusKeyboardImmediately: !isLandscape,
-        };
-
-    if (behavior.shouldRotateToPortrait) {
-      await handleExitLandscape();
-      if (behavior.focusKeyboardImmediately) {
-        if (focusTimerRef.current) {
-          clearTimeout(focusTimerRef.current);
-        }
-        focusTimerRef.current = setTimeout(() => {
-          portraitChatInputRef.current?.focus();
-          focusTimerRef.current = null;
-        }, 450);
-      }
-      return;
+    setLandscapeChatOverlayOpen(true);
+    if (focusTimerRef.current) {
+      clearTimeout(focusTimerRef.current);
     }
-
-    if (behavior.showSideChatPanel) {
-      setLandscapeChatOverlayOpen(true);
-      if (behavior.focusKeyboardImmediately) {
-        if (focusTimerRef.current) {
-          clearTimeout(focusTimerRef.current);
-        }
-        focusTimerRef.current = setTimeout(() => {
-          landscapeChatInputRef.current?.focus();
-          focusTimerRef.current = null;
-        }, 120);
-      }
-      return;
-    }
-
-    if (behavior.focusKeyboardImmediately) {
-      portraitChatInputRef.current?.focus();
-    }
-  }, [
-    handleExitLandscape,
-    isLandscape,
-    landscapeChatOverlayOpen,
-    onResolveLandscapeYoutubeChatTap,
-    youtubeChatOption,
-  ]);
-
-  const stageWidth = stageLayout.width > 0 ? stageLayout.width : windowWidth;
-  const stageHeight =
-    stageLayout.height > 0
-      ? stageLayout.height
-      : isYoutubeLandscape
-        ? windowHeight
-        : Math.round((stageWidth * 9) / 16);
-  // Landscape: size the player to the video's 16:9 box and pin it to the top of the stage, so
-  // opening chat / the keyboard doesn't leave black bars above the video or cover it. Keep the
-  // player viewport >= 200px tall (YouTube minimum).
-  const fittedLandscapeHeight = Math.round((stageWidth * 9) / 16);
-  const playerWidth =
-    isYoutubeLandscape && fittedLandscapeHeight > stageHeight
-      ? Math.round((stageHeight * 16) / 9)
-      : stageWidth;
-  const playerHeight = isYoutubeLandscape
-    ? Math.min(stageHeight, Math.max(MIN_YOUTUBE_PLAYER_SIZE, fittedLandscapeHeight))
-    : stageHeight;
+    focusTimerRef.current = setTimeout(() => {
+      landscapeChatInputRef.current?.focus();
+      focusTimerRef.current = null;
+    }, 150);
+  }, [landscapeChatOverlayOpen]);
 
   // Landscape split view: rail | video | chat panel. Keep the video stage at least
   // MIN_LANDSCAPE_VIDEO_WIDTH wide (YouTube requires a >= 200x200 player viewport).
@@ -464,11 +451,22 @@ export function RoomScreen({
       ? (Platform.OS === "ios" ? keyboardHeight : androidKeyboardPadding) + KEYBOARD_GAP
       : 0;
 
+  // Animated on the UI thread: the panel's width drives the flex layout, so the video (sized in
+  // percentages below) shrinks/grows natively each frame instead of snapping after an onLayout.
+  const chatPanelWidth = useSharedValue(showLandscapeChatOverlay ? landscapeChatPanelWidth : 0);
+  useEffect(() => {
+    chatPanelWidth.set(
+      withTiming(showLandscapeChatOverlay ? landscapeChatPanelWidth : 0, CHAT_PANEL_ANIMATION),
+    );
+  }, [chatPanelWidth, landscapeChatPanelWidth, showLandscapeChatOverlay]);
+  const chatPanelAnimatedStyle = useAnimatedStyle(() => ({ width: chatPanelWidth.get() }));
+
   return (
     <KeyboardAvoidingView
-      className={`flex-1 ${isYoutubeLandscape ? "bg-black" : "bg-[#0A0A0A]"}`}
+      className="flex-1 bg-background"
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      enabled={!isYoutubeLandscape}
+      // The queue drawer handles its own keyboard; resizing the room under it is wasted work.
+      enabled={!isYoutubeLandscape && !isQueueDrawerOpen}
       // The KAV frame already starts below the SafeAreaView's top padding (frame.y = insets.top),
       // so an extra insets.top offset double-counts the notch and leaves a gap above the keyboard.
       keyboardVerticalOffset={0}
@@ -486,11 +484,11 @@ export function RoomScreen({
               className="w-10 h-10 rounded-full items-center justify-center"
               onPress={onLeaveRoom}
             >
-              <Ionicons name="arrow-back" size={22} color="#FFFFFF" />
+              <Ionicons name="arrow-back" size={22} color={theme.fg} />
             </Pressable>
 
             <View className="flex-1 items-start">
-              <Text className="text-[16px] font-bold text-white" numberOfLines={1}>
+              <Text className="text-[16px] font-bold text-fg" numberOfLines={1}>
                 {viewModel.roomTitle}
               </Text>
               <View className="flex-row items-center gap-1.5">
@@ -498,7 +496,7 @@ export function RoomScreen({
                   className="w-1.5 h-1.5 rounded-full"
                   style={{ backgroundColor: syncDotColor }}
                 />
-                <Text className="text-[11px] text-[#A3A3A3]" numberOfLines={1}>
+                <Text className="text-[11px] text-fg-muted" numberOfLines={1}>
                   {headerSyncText}
                 </Text>
               </View>
@@ -517,10 +515,10 @@ export function RoomScreen({
                 disabled={!canShareInviteCode}
                 className={`h-9 px-2.5 rounded-full border flex-row items-center justify-center gap-1.5 ${
                   copiedNotice
-                    ? "bg-[#143326] border-[#22C55E]"
+                    ? "bg-success-surface border-[#22C55E]"
                     : canShareInviteCode
-                      ? "bg-[#1A1A1A] border-[#2C2C2C] active:bg-[#262626]"
-                      : "bg-[#161616] border-[#242424] opacity-50"
+                      ? "bg-surface-2 border-line active:bg-surface-3"
+                      : "bg-surface border-line opacity-50"
                 }`}
                 onPress={() => {
                   void handleCopyPress();
@@ -529,11 +527,11 @@ export function RoomScreen({
                 <Ionicons
                   name={copiedNotice ? "checkmark-circle" : "copy-outline"}
                   size={14}
-                  color={copiedNotice ? "#4ADE80" : "#E5E5E5"}
+                  color={copiedNotice ? theme.success : theme.fgSoft}
                 />
                 <Text
                   className={`text-[11px] font-extrabold tracking-wider ${
-                    copiedNotice ? "text-[#86EFAC]" : "text-white"
+                    copiedNotice ? "text-success" : "text-fg"
                   }`}
                 >
                   {copiedNotice ? "Copied!" : viewModel.inviteCode}
@@ -544,7 +542,7 @@ export function RoomScreen({
                 className="w-10 h-10 rounded-full items-center justify-center"
                 onPress={() => setShowMenu((prev) => !prev)}
               >
-                <Ionicons name="ellipsis-horizontal" size={20} color="#FFFFFF" />
+                <Ionicons name="ellipsis-horizontal" size={20} color={theme.fg} />
               </Pressable>
             </View>
           </View>
@@ -568,21 +566,21 @@ export function RoomScreen({
               />
               <View
                 style={{ position: "absolute", top: 50, right: 14, width: 188 }}
-                className="p-1.5 rounded-2xl bg-[#161616] border border-[#262626] gap-1"
+                className="p-1.5 rounded-2xl bg-surface border border-line gap-1"
               >
                 <Pressable
-                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#242424]"
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-surface-3"
                   disabled={!canShareInviteCode || isSharing}
                   onPress={() => {
                     setShowMenu(false);
                     void handleSharePress();
                   }}
                 >
-                  <Ionicons name="share-outline" size={16} color="#E5E5E5" />
-                  <Text className="text-xs font-semibold text-white">Share Code</Text>
+                  <Ionicons name="share-outline" size={16} color={theme.fgSoft} />
+                  <Text className="text-xs font-semibold text-fg">Share Code</Text>
                 </Pressable>
                 <Pressable
-                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#242424]"
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-surface-3"
                   disabled={!canSwitchMode}
                   onPress={() => {
                     setShowMenu(false);
@@ -592,9 +590,9 @@ export function RoomScreen({
                   <Ionicons
                     name={viewModel.mode === "MUSIC" ? "logo-youtube" : "musical-notes-outline"}
                     size={16}
-                    color="#FFFFFF"
+                    color={theme.fg}
                   />
-                  <Text className="text-xs font-semibold text-white">
+                  <Text className="text-xs font-semibold text-fg">
                     {isSwitchingMode
                       ? "Switching..."
                       : viewModel.mode === "MUSIC"
@@ -602,16 +600,16 @@ export function RoomScreen({
                         : "Music Mode"}
                   </Text>
                 </Pressable>
-                <View className="h-[1px] bg-[#242424] mx-2" />
+                <View className="h-[1px] bg-surface-3 mx-2" />
                 <Pressable
-                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-[#311722]"
+                  className="min-h-[40px] px-3 rounded-xl flex-row items-center gap-2.5 active:bg-danger-surface"
                   onPress={() => {
                     setShowMenu(false);
                     onLeaveRoom();
                   }}
                 >
-                  <Ionicons name="exit-outline" size={16} color="#FCA5A5" />
-                  <Text className="text-xs font-semibold text-[#FCA5A5]">Leave Room</Text>
+                  <Ionicons name="exit-outline" size={16} color={theme.danger} />
+                  <Text className="text-xs font-semibold text-danger">Leave Room</Text>
                 </Pressable>
               </View>
             </View>
@@ -624,32 +622,47 @@ export function RoomScreen({
           testID="room-sync-skeleton"
           className="aspect-video w-full items-center justify-center bg-black"
         >
-          <ActivityIndicator size="small" color="#FF6B4A" />
+          <ActivityIndicator size="small" color={colors.primary.DEFAULT} />
         </View>
       ) : viewModel.mode === "YOUTUBE" ? (
-        <View className={isYoutubeLandscape ? "flex-1 flex-row bg-black" : undefined}>
+        <View className={isYoutubeLandscape ? "flex-1 flex-row" : undefined}>
           <View
             className={
               isYoutubeLandscape
                 ? "flex-1 h-full bg-black overflow-hidden items-center justify-start"
                 : "aspect-video w-full bg-black overflow-hidden"
             }
-            onLayout={handleStageLayout}
           >
-            {youtubeVideoId && !youtubeError && !viewModel.isEmptyRoom && playerWidth > 0 ? (
-              <YoutubeSyncPlayer
-                videoId={youtubeVideoId}
-                isPlaying={viewModel.isPlaying}
-                playbackPositionMs={viewModel.playbackPositionMs}
-                serverTimestampMs={viewModel.serverTimestampMs}
-                durationMs={viewModel.durationMs}
-                clockOffsetMs={clockOffsetMs}
-                width={playerWidth}
-                height={playerHeight}
-                onUserPlayStateChange={handleYoutubePlayStateChange}
-                onUserSeek={onSeek}
-                onPlayerError={handleYoutubePlayerError}
-              />
+            {youtubeVideoId && !youtubeError && !viewModel.isEmptyRoom ? (
+              <View
+                // Landscape: a 16:9 box pinned to the top (the keyboard then covers empty space),
+                // at least 200px tall (YouTube minimum); the player letterboxes if it is clamped.
+                style={
+                  isYoutubeLandscape
+                    ? {
+                        width: "100%",
+                        aspectRatio: 16 / 9,
+                        maxHeight: "100%",
+                        minHeight: MIN_YOUTUBE_PLAYER_SIZE,
+                      }
+                    : { width: "100%", height: "100%" }
+                }
+              >
+                <YoutubeSyncPlayer
+                  videoId={youtubeVideoId}
+                  isPlaying={viewModel.isPlaying}
+                  playbackPositionMs={viewModel.playbackPositionMs}
+                  serverTimestampMs={viewModel.serverTimestampMs}
+                  durationMs={viewModel.durationMs}
+                  clockOffsetMs={clockOffsetMs}
+                  width="100%"
+                  height="100%"
+                  onUserPlayStateChange={handleYoutubePlayStateChange}
+                  onUserSeek={onSeek}
+                  onPlayerError={handleYoutubePlayerError}
+                  onEnded={onTrackEnded}
+                />
+              </View>
             ) : viewModel.thumbnailUrl ? (
               <Image
                 source={{ uri: viewModel.thumbnailUrl }}
@@ -657,50 +670,72 @@ export function RoomScreen({
                 resizeMode={isYoutubeLandscape ? "contain" : "cover"}
               />
             ) : (
-              <View className="w-full h-full items-center justify-center px-6 bg-[#141414]">
-                <Text className="text-xs text-[#A3A3A3] text-center">
-                  Pick a video or switch to Music to start watching together.
+              <View className="w-full h-full items-center justify-center px-6 gap-3 bg-surface">
+                <Text className="text-xs text-fg-muted text-center">
+                  Nothing playing. Pick a video to start watching together.
                 </Text>
+                <Pressable
+                  testID="empty-stage-search-video"
+                  accessibilityRole="button"
+                  className="min-h-[40px] px-4 rounded-xl bg-primary flex-row items-center gap-1.5 active:opacity-90"
+                  onPress={() => openQueueDrawer("ADD")}
+                >
+                  <Ionicons name="search" size={15} color={theme.primaryForeground} />
+                  <Text className="text-xs font-bold text-primary-foreground">
+                    Search for a video
+                  </Text>
+                </Pressable>
               </View>
             )}
           </View>
 
-          {showLandscapeChatOverlay ? (
-            <View
+          {isYoutubeLandscape ? (
+            <Animated.View
               testID="landscape-youtube-chat-panel"
-              className="bg-[#0A0A0A] border-l border-[#1F1F1F] px-3 pt-2"
-              style={{
-                width: landscapeChatPanelWidth,
-                paddingBottom: landscapeChatKeyboardPadding > 0 ? landscapeChatKeyboardPadding : 8,
-              }}
+              // Content keeps its full width and is anchored to the rail, so it slides out of
+              // the rail while the clip widens (no text reflow mid-animation).
+              className="overflow-hidden items-end"
+              style={chatPanelAnimatedStyle}
+              pointerEvents={showLandscapeChatOverlay ? "auto" : "none"}
+              accessibilityElementsHidden={!showLandscapeChatOverlay}
+              importantForAccessibility={showLandscapeChatOverlay ? "auto" : "no-hide-descendants"}
             >
-              {/* Compact one-line header; the rail's chat button (top-right) closes the panel. */}
-              <View className="flex-row items-baseline gap-1.5 pb-1.5 border-b border-[#1F1F1F]">
-                <Text className="text-sm font-bold text-white">Chat</Text>
-                <Text className="text-[11px] text-[#A3A3A3]" numberOfLines={1}>
-                  · {listenerLabel}
-                </Text>
+              <View
+                className="flex-1 bg-background border-r border-line px-3 pt-2"
+                style={{
+                  width: landscapeChatPanelWidth,
+                  paddingBottom:
+                    landscapeChatKeyboardPadding > 0 ? landscapeChatKeyboardPadding : 8,
+                }}
+              >
+                {/* Compact one-line header; the rail's chat button (top-right) closes the panel. */}
+                <View className="flex-row items-baseline gap-1.5 pb-1.5 border-b border-line">
+                  <Text className="text-sm font-bold text-fg">Chat</Text>
+                  <Text className="text-[11px] text-fg-muted" numberOfLines={1}>
+                    · {listenerLabel}
+                  </Text>
+                </View>
+
+                <RoomChatList
+                  messages={messages}
+                  currentUserId={currentUserId}
+                  isOffline={viewModel.isConnectionLost}
+                  compact
+                  emptySubtitle={`Send a message, or tap ${DEFAULT_REACTION} to react.`}
+                  onRetryMessage={onRetryMessage}
+                />
+
+                <ChatComposer
+                  inputRef={landscapeChatInputRef}
+                  testID="landscape-chat-input"
+                  placeholder="Message..."
+                  value={draftMessage}
+                  onChangeText={setDraftMessage}
+                  onSend={handleSendPress}
+                  onSendReaction={onSendReaction}
+                />
               </View>
-
-              <RoomChatList
-                messages={messages}
-                currentUserId={currentUserId}
-                isOffline={viewModel.isConnectionLost}
-                compact
-                emptySubtitle={`Send a message, or tap ${DEFAULT_REACTION} to react.`}
-                onRetryMessage={onRetryMessage}
-              />
-
-              <ChatComposer
-                inputRef={landscapeChatInputRef}
-                testID="landscape-chat-input"
-                placeholder="Message..."
-                value={draftMessage}
-                onChangeText={setDraftMessage}
-                onSend={handleSendPress}
-                onSendReaction={onSendReaction}
-              />
-            </View>
+            </Animated.View>
           ) : null}
 
           {/* Landscape controls live in a rail at the right edge, never on top of the video
@@ -708,7 +743,7 @@ export function RoomScreen({
           {isYoutubeLandscape ? (
             <View
               testID="landscape-control-rail"
-              className="items-center justify-between py-3 border-l border-[#1F1F1F]"
+              className="items-center justify-between py-3 bg-background"
               style={{ width: LANDSCAPE_RAIL_WIDTH }}
             >
               <Pressable
@@ -720,8 +755,8 @@ export function RoomScreen({
                 accessibilityState={{ expanded: showLandscapeChatOverlay }}
                 className={`w-11 h-11 rounded-full items-center justify-center ${
                   showLandscapeChatOverlay
-                    ? "bg-[#262626] active:bg-[#333333]"
-                    : "bg-[#FF6B4A] active:opacity-90"
+                    ? "bg-surface-3 active:bg-surface-3"
+                    : "bg-primary active:opacity-90"
                 }`}
                 onPress={() => {
                   void handleLandscapeChatTap();
@@ -731,170 +766,222 @@ export function RoomScreen({
                 <Ionicons
                   name={showLandscapeChatOverlay ? "close" : "chatbubble-ellipses"}
                   size={showLandscapeChatOverlay ? 22 : 19}
-                  color={showLandscapeChatOverlay ? "#FFFFFF" : "#0A0A0A"}
+                  color={showLandscapeChatOverlay ? theme.fg : theme.primaryForeground}
                 />
               </Pressable>
+
+              <View className="items-center gap-2">
+                <Pressable
+                  testID="landscape-previous-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Previous video"
+                  className="w-11 h-11 rounded-full items-center justify-center active:bg-surface-3"
+                  onPress={() => onPreviousTrack?.()}
+                >
+                  <Ionicons name="play-skip-back" size={19} color={theme.fg} />
+                </Pressable>
+                <Pressable
+                  testID="landscape-next-button"
+                  accessibilityRole="button"
+                  accessibilityLabel="Next video"
+                  accessibilityState={{ disabled: !canSkipNextVideo }}
+                  disabled={!canSkipNextVideo}
+                  className="w-11 h-11 rounded-full items-center justify-center active:bg-surface-3"
+                  onPress={() => onNextTrack?.()}
+                >
+                  <Ionicons
+                    name="play-skip-forward"
+                    size={19}
+                    color={canSkipNextVideo ? theme.fg : theme.fgFaint}
+                  />
+                </Pressable>
+              </View>
 
               <Pressable
                 testID="exit-landscape-button"
                 accessibilityRole="button"
                 accessibilityLabel="Exit Landscape"
-                className="w-11 h-11 rounded-full bg-[#1A1A1A] border border-white/15 items-center justify-center active:bg-[#262626]"
+                className="w-11 h-11 rounded-full bg-surface-2 border border-line items-center justify-center active:bg-surface-3"
                 onPress={() => {
                   void handleExitLandscape();
                 }}
               >
-                <Ionicons name="contract-outline" size={20} color="#FFFFFF" />
+                <Ionicons name="contract-outline" size={20} color={theme.fg} />
               </Pressable>
             </View>
           ) : null}
 
-          {!isYoutubeLandscape ? (
-            <View className="px-4 pt-2.5 pb-1 flex-row items-center gap-3">
-              <View className="flex-1 gap-0.5">
-                <Text className="text-[15px] font-semibold text-white" numberOfLines={1}>
+          {!isYoutubeLandscape && !viewModel.isEmptyRoom ? (
+            <View className="px-4 pt-2.5 pb-1 flex-row items-center gap-1">
+              <View className="flex-1 gap-0.5 pr-2">
+                <Text className="text-[15px] font-semibold text-fg" numberOfLines={1}>
                   {viewModel.playerTitle}
                 </Text>
                 {youtubeError ? (
-                  <Text className="text-xs text-[#FCA5A5]" numberOfLines={1}>
+                  <Text className="text-xs text-danger" numberOfLines={1}>
                     Playback error ({youtubeError})
                   </Text>
                 ) : null}
               </View>
               <Pressable
+                testID="youtube-previous-button"
+                accessibilityRole="button"
+                accessibilityLabel="Previous video"
+                className="w-10 h-10 rounded-full items-center justify-center active:bg-surface-2"
+                hitSlop={4}
+                onPress={() => onPreviousTrack?.()}
+              >
+                <Ionicons name="play-skip-back" size={19} color={theme.fgSoft} />
+              </Pressable>
+              <Pressable
+                testID="youtube-next-button"
+                accessibilityRole="button"
+                accessibilityLabel={
+                  canSkipNextVideo ? `Next video: ${nextQueueItem?.title ?? ""}` : "Next video"
+                }
+                accessibilityHint={canSkipNextVideo ? undefined : "Add a video to the queue first"}
+                accessibilityState={{ disabled: !canSkipNextVideo }}
+                disabled={!canSkipNextVideo}
+                className="w-10 h-10 rounded-full items-center justify-center active:bg-surface-2"
+                hitSlop={4}
+                onPress={() => onNextTrack?.()}
+              >
+                <Ionicons
+                  name="play-skip-forward"
+                  size={19}
+                  color={canSkipNextVideo ? theme.fgSoft : theme.fgFaint}
+                />
+              </Pressable>
+              <Pressable
                 testID="enter-landscape-button"
                 accessibilityRole="button"
                 accessibilityLabel="Enter Landscape"
-                className="w-11 h-11 rounded-full bg-[#1A1A1A] border border-[#2C2C2C] items-center justify-center active:bg-[#262626]"
+                className="w-11 h-11 rounded-full bg-surface-2 border border-line items-center justify-center active:bg-surface-3"
                 hitSlop={4}
                 onPress={handleEnterLandscape}
               >
-                <Ionicons name="expand-outline" size={20} color="#F5F5F5" />
+                <Ionicons name="expand-outline" size={20} color={theme.fgSoft} />
               </Pressable>
             </View>
+          ) : null}
+
+          {!isYoutubeLandscape && !isKeyboardVisible && !viewModel.isEmptyRoom ? (
+            <View className="px-4">{renderUpNextRow("")}</View>
           ) : null}
         </View>
       ) : (
         <View className="px-4">
-          <View className="bg-[#141414] rounded-2xl px-3.5 pt-3.5 pb-2 gap-3">
-            <View className="flex-row items-center gap-3">
-              <View className="w-14 h-14 rounded-xl bg-[#1F1F1F] overflow-hidden items-center justify-center">
-                {viewModel.thumbnailUrl ? (
-                  <Image
-                    source={{ uri: viewModel.thumbnailUrl }}
-                    className="w-full h-full"
-                    resizeMode="cover"
-                  />
-                ) : (
-                  <Ionicons name="musical-notes" size={22} color="#737373" />
-                )}
-              </View>
-              <View className="flex-1 gap-0.5">
-                <Text className="text-[15px] font-semibold text-white" numberOfLines={2}>
-                  {viewModel.playerTitle}
+          <View className="bg-surface rounded-2xl px-3.5 pt-3.5 pb-2 gap-3">
+            {viewModel.isEmptyRoom ? (
+              <View className="items-center gap-3 py-4">
+                <View className="w-14 h-14 rounded-xl bg-surface-2 items-center justify-center">
+                  <Ionicons name="musical-notes" size={22} color={theme.fgSubtle} />
+                </View>
+                <Text className="text-xs text-fg-muted text-center">
+                  Nothing playing. Pick a song to start listening together.
                 </Text>
-                <Text className="text-xs text-[#8A8A8A]">
-                  {formatDuration(displayElapsedMs)}
-                  {activeDurationMs > 0 ? ` / ${formatDuration(activeDurationMs)}` : ""}
-                  {audioPlayer.isLoading ? " · Loading..." : ""}
-                </Text>
+                <Pressable
+                  testID="empty-stage-search-song"
+                  accessibilityRole="button"
+                  className="min-h-[40px] px-4 rounded-xl bg-primary flex-row items-center gap-1.5 active:opacity-90"
+                  onPress={() => openQueueDrawer("ADD")}
+                >
+                  <Ionicons name="search" size={15} color={theme.primaryForeground} />
+                  <Text className="text-xs font-bold text-primary-foreground">
+                    Search for a song
+                  </Text>
+                </Pressable>
               </View>
-            </View>
+            ) : (
+              <>
+                <View className="flex-row items-center gap-3">
+                  <View className="w-14 h-14 rounded-xl bg-surface-2 overflow-hidden items-center justify-center">
+                    {viewModel.thumbnailUrl ? (
+                      <Image
+                        source={{ uri: viewModel.thumbnailUrl }}
+                        className="w-full h-full"
+                        resizeMode="cover"
+                      />
+                    ) : (
+                      <Ionicons name="musical-notes" size={22} color={theme.fgSubtle} />
+                    )}
+                  </View>
+                  <View className="flex-1 gap-0.5">
+                    <Text className="text-[15px] font-semibold text-fg" numberOfLines={2}>
+                      {viewModel.playerTitle}
+                    </Text>
+                    <Text className="text-xs text-fg-subtle">
+                      {formatDuration(displayElapsedMs)}
+                      {activeDurationMs > 0 ? ` / ${formatDuration(activeDurationMs)}` : ""}
+                      {audioPlayer.isLoading ? " · Loading..." : ""}
+                    </Text>
+                  </View>
+                </View>
 
-            <SyncSeekBar
-              positionMs={activePositionMs}
-              durationMs={activeDurationMs}
-              disabled={viewModel.isEmptyRoom}
-              trackBgClassName="bg-[#262626]"
-              onScrubPreview={setScrubPreviewMs}
-              onSeekComplete={handleSeekComplete}
-            />
-
-            <View className="flex-row items-center justify-center gap-8">
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Previous track"
-                className="w-10 h-10 items-center justify-center active:opacity-60"
-                hitSlop={6}
-                disabled={viewModel.isEmptyRoom}
-                onPress={() => {
-                  setScrubPreviewMs(null);
-                  onPreviousTrack?.();
-                }}
-              >
-                <Ionicons name="play-skip-back" size={20} color="#A3A3A3" />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={viewModel.isPlaying ? "Pause" : "Play"}
-                className="w-12 h-12 rounded-full bg-[#FF6B4A] items-center justify-center active:opacity-90"
-                disabled={viewModel.isEmptyRoom}
-                onPress={() => onTogglePlayPause(displayElapsedMs)}
-              >
-                <Ionicons
-                  name={viewModel.isPlaying ? "pause" : "play"}
-                  size={22}
-                  color="#0A0A0A"
-                  style={viewModel.isPlaying ? undefined : { marginLeft: 2 }}
+                <SyncSeekBar
+                  positionMs={activePositionMs}
+                  durationMs={activeDurationMs}
+                  disabled={viewModel.isEmptyRoom}
+                  trackBgClassName="bg-surface-3"
+                  onScrubPreview={setScrubPreviewMs}
+                  onSeekComplete={handleSeekComplete}
                 />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Next track"
-                className="w-10 h-10 items-center justify-center active:opacity-60"
-                hitSlop={6}
-                disabled={viewModel.isEmptyRoom}
-                onPress={() => {
-                  setScrubPreviewMs(null);
-                  onNextTrack?.();
-                }}
-              >
-                <Ionicons name="play-skip-forward" size={20} color="#A3A3A3" />
-              </Pressable>
-            </View>
 
-            {viewModel.showSongQueue && !isKeyboardVisible ? (
-              <Pressable
-                testID="up-next-row"
-                accessibilityRole="button"
-                accessibilityLabel={
-                  nextQueueItem
-                    ? `Up next: ${nextQueueItem.title}. Open queue`
-                    : "Queue is empty. Add a song"
-                }
-                className="-mx-3.5 px-3.5 min-h-[40px] border-t border-[#222222] flex-row items-center gap-2 active:opacity-70"
-                onPress={() => openQueueDrawer(nextQueueItem ? "QUEUE" : "ADD")}
-              >
-                <Ionicons name="list" size={15} color="#737373" />
-                <Text className="text-xs text-[#737373]">Up next</Text>
-                {nextQueueItem ? (
-                  <>
-                    <Text className="flex-1 text-xs font-medium text-[#D4D4D4]" numberOfLines={1}>
-                      {nextQueueItem.title}
-                    </Text>
-                    {queue.length > 1 ? (
-                      <Text className="text-xs text-[#737373]">+{queue.length - 1}</Text>
-                    ) : null}
-                    <Ionicons name="chevron-forward" size={14} color="#737373" />
-                  </>
-                ) : (
-                  <>
-                    <Text className="flex-1 text-xs text-[#525252]" numberOfLines={1}>
-                      Nothing queued
-                    </Text>
-                    <Ionicons name="add" size={14} color="#FF6B4A" />
-                    <Text className="text-xs font-semibold text-[#FF6B4A]">Add song</Text>
-                  </>
-                )}
-              </Pressable>
-            ) : null}
+                <View className="flex-row items-center justify-center gap-8">
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Previous track"
+                    className="w-10 h-10 items-center justify-center active:opacity-60"
+                    hitSlop={6}
+                    disabled={viewModel.isEmptyRoom}
+                    onPress={() => {
+                      setScrubPreviewMs(null);
+                      onPreviousTrack?.();
+                    }}
+                  >
+                    <Ionicons name="play-skip-back" size={20} color={theme.fgMuted} />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={viewModel.isPlaying ? "Pause" : "Play"}
+                    className="w-12 h-12 rounded-full bg-primary items-center justify-center active:opacity-90"
+                    disabled={viewModel.isEmptyRoom}
+                    onPress={() => onTogglePlayPause(displayElapsedMs)}
+                  >
+                    <Ionicons
+                      name={viewModel.isPlaying ? "pause" : "play"}
+                      size={22}
+                      color={theme.primaryForeground}
+                      style={viewModel.isPlaying ? undefined : { marginLeft: 2 }}
+                    />
+                  </Pressable>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Next track"
+                    className="w-10 h-10 items-center justify-center active:opacity-60"
+                    hitSlop={6}
+                    disabled={viewModel.isEmptyRoom}
+                    onPress={() => {
+                      setScrubPreviewMs(null);
+                      onNextTrack?.();
+                    }}
+                  >
+                    <Ionicons name="play-skip-forward" size={20} color={theme.fgMuted} />
+                  </Pressable>
+                </View>
+              </>
+            )}
+
+            {!isKeyboardVisible && !viewModel.isEmptyRoom
+              ? renderUpNextRow("-mx-3.5 px-3.5")
+              : null}
           </View>
         </View>
       )}
 
       {!isYoutubeLandscape ? (
         <View
-          className="flex-1 px-4 mt-2 border-t border-[#1A1A1A]"
+          className="flex-1 px-4 mt-2 border-t border-line"
           style={{ paddingBottom: chatBottomPadding }}
         >
           <RoomChatList
@@ -919,7 +1006,7 @@ export function RoomScreen({
         </View>
       ) : null}
 
-      {viewModel.showSongQueue && onSearchQueueSongs && onAddSongToQueue ? (
+      {onSearchQueueSongs && onAddSongToQueue ? (
         <SharedQueueDrawer
           visible={isQueueDrawerOpen}
           activeTab={queueDrawerTab}
@@ -927,9 +1014,12 @@ export function RoomScreen({
           queue={queue}
           currentUserId={currentUserId}
           onClose={() => setIsQueueDrawerOpen(false)}
-          onSearchSongs={onSearchQueueSongs}
-          onAddSong={onAddSongToQueue}
+          mode={viewModel.mode}
+          isStageEmpty={viewModel.isEmptyRoom}
+          onSearch={onSearchQueueSongs}
+          onAdd={onAddSongToQueue}
           onReorderQueue={onReorderQueue}
+          suggestionSource={searchSuggestionSource}
         />
       ) : null}
     </KeyboardAvoidingView>

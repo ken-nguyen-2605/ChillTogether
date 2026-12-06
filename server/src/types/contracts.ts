@@ -4,13 +4,13 @@
  */
 
 export type ErrorCode =
-  | 'INVALID_REQUEST'
-  | 'INVALID_MEDIA_ID'
-  | 'FORBIDDEN'
-  | 'NOT_GROUP_MEMBER'
-  | 'ROOM_NOT_FOUND'
-  | 'SESSION_ALREADY_ACTIVE'
-  | 'INVALID_ACTION';
+  | "INVALID_REQUEST"
+  | "INVALID_MEDIA_ID"
+  | "FORBIDDEN"
+  | "NOT_GROUP_MEMBER"
+  | "ROOM_NOT_FOUND"
+  | "SESSION_ALREADY_ACTIVE"
+  | "INVALID_ACTION";
 
 export interface ErrorEnvelope {
   error: {
@@ -20,11 +20,11 @@ export interface ErrorEnvelope {
   };
 }
 
-export type SessionType = 'MUSIC' | 'YOUTUBE' | 'WATCH_PARTY';
-export type PermissionMode = 'HOST_ONLY' | 'ALL_MEMBERS';
-export type PlaybackAction = 'PLAY' | 'PAUSE' | 'SEEK';
-export type MessageType = 'TEXT' | 'SYSTEM' | 'REACTION';
-export type MediaItemType = 'AUDIO' | 'VIDEO' | 'SONG' | 'YOUTUBE';
+export type SessionType = "MUSIC" | "YOUTUBE" | "WATCH_PARTY";
+export type PermissionMode = "HOST_ONLY" | "ALL_MEMBERS";
+export type PlaybackAction = "PLAY" | "PAUSE" | "SEEK";
+export type MessageType = "TEXT" | "SYSTEM" | "REACTION";
+export type MediaItemType = "AUDIO" | "VIDEO" | "SONG" | "YOUTUBE";
 
 export interface MediaItemDto {
   id: string;
@@ -48,6 +48,9 @@ export interface QueueItemDto {
   title: string;
   requester_id: string;
   position: number;
+  /** Copied from the media when queued so clients can show the row without another lookup. */
+  thumbnail_url?: string | null;
+  duration_ms?: number;
 }
 
 export interface MediaSearchResponse {
@@ -114,7 +117,7 @@ export interface ControlActionPayload {
 
 export interface TrackChangePayload {
   group_id: string;
-  direction: 'NEXT' | 'PREV';
+  direction: "NEXT" | "PREV";
   expected_media_id?: string;
 }
 
@@ -175,6 +178,6 @@ export interface ChatSendPayload {
 
 export interface RoomModeSwitchPayload {
   group_id: string;
-  target_mode: 'MUSIC' | 'YOUTUBE';
+  target_mode: "MUSIC" | "YOUTUBE";
   triggered_by: string;
 }
