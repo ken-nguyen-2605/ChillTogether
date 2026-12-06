@@ -16,7 +16,7 @@ import {
 } from "../../repositories/local/display-name.store";
 import { useTheme } from "../theme/ThemeProvider";
 import { AppearancePicker } from "../components/AppearancePicker";
-import { BrandMark } from "../components/BrandMark";
+import { BrandLockup } from "../components/BrandMark";
 
 export interface WelcomeNameScreenProps {
   onSaveName: (name: string) => Promise<void>;
@@ -110,7 +110,7 @@ export function WelcomeNameScreen({ onSaveName }: WelcomeNameScreenProps): React
         {step === 0 ? (
           <View className="gap-8">
             <View className="gap-5">
-              <BrandMark size="lg" />
+              <BrandLockup height={36} />
               <View className="gap-2">
                 <Text className="text-[30px] leading-[36px] font-bold tracking-tight text-fg">
                   Listen and watch together, in sync.
