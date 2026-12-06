@@ -11,6 +11,9 @@ importers:
       '@pulumi/aws':
         specifier: ^6.70.0
         version: 6.83.4(typescript@5.9.3)
+      '@pulumi/docker-build':
+        specifier: ^0.0.23
+        version: 0.0.23(typescript@5.9.3)
       '@pulumi/pulumi':
         specifier: ^3.150.0
         version: 3.277.0(typescript@5.9.3)
@@ -189,6 +192,9 @@ packages:
 
   '@pulumi/aws@6.83.4':
     resolution: {integrity: sha512-mk3LhRJF6BdOq7VAWtrZpv+loLdaPxvbOVTESommiYXlSX87xXA8mytQCaeIXaivtpdj+xcBOJ8vz0A0Ktmw9g==}
+
+  '@pulumi/docker-build@0.0.23':
+    resolution: {integrity: sha512-ggnIlbBvDst1LSTfsAvg7ZoJrZphm9pxCW2+L5c2qCSLg7ZcYcAP4iHaUfFonHhXp3dK2yNHDwFCCw8x+/xy6Q==}
 
   '@pulumi/pulumi@3.277.0':
     resolution: {integrity: sha512-EvvBo55xmGByLRWjIqp24k4vzmPoKmZ6nTmK8EHzRb9veLCNISN3/Fq4RlJxrEt5+HmNkZveEasI+z0UCgkMxw==}
@@ -630,6 +636,14 @@ snapshots:
     dependencies:
       '@pulumi/pulumi': 3.277.0(typescript@5.9.3)
       mime: 2.6.0
+    transitivePeerDependencies:
+      - supports-color
+      - ts-node
+      - typescript
+
+  '@pulumi/docker-build@0.0.23(typescript@5.9.3)':
+    dependencies:
+      '@pulumi/pulumi': 3.277.0(typescript@5.9.3)
     transitivePeerDependencies:
       - supports-color
       - ts-node

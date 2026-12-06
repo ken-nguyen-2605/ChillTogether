@@ -7,6 +7,7 @@
   },
   "dependencies": {
     "@pulumi/aws": "^6.70.0",
+    "@pulumi/docker-build": "^0.0.23",
     "@pulumi/pulumi": "^3.150.0"
   },
   "devDependencies": {

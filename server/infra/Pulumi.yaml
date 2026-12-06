@@ -1,5 +1,5 @@
 name: chilltogether-server
-description: Serverless AWS infrastructure (DynamoDB, Lambda, API Gateway HTTP & WebSocket) for ChillTogether
+description: ChillTogether server on AWS (EC2 + Docker, DynamoDB, ECR, CloudFront)
 runtime:
   name: nodejs
   options:
