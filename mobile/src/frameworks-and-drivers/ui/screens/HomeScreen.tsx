@@ -3,7 +3,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import type { RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
-import { BrandMark } from "../components/BrandMark";
+import { BrandLockup } from "../components/BrandMark";
 import { MediaDiscoverySections } from "../components/MediaDiscoverySections";
 import { RoomCodeJoinBar } from "../components/RoomCodeJoinBar";
 import { MediaDiscoverySkeleton } from "../components/MediaDiscoverySkeleton";
@@ -45,10 +45,7 @@ export function HomeScreen({
     >
       {/* Top App Bar */}
       <View className="flex-row items-center justify-between">
-        <View className="flex-row items-center gap-2.5">
-          <BrandMark />
-          <Text className="text-[20px] font-bold text-fg tracking-tight">ChillTogether</Text>
-        </View>
+        <BrandLockup height={30} />
         <View className="flex-row items-center gap-2">
           {/* Notifications are not implemented yet — restore this button (and `setStatusMessage`
               from useMediaDiscovery above) once there is a notification feed.
