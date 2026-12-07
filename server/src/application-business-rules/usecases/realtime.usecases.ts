@@ -125,24 +125,25 @@ export class HandlePlaybackControlUseCase {
     userId: string;
     payload: ControlActionPayload;
   }): Promise<{ ok: true; state: StateUpdatedPayload }> {
-    const room = await this.roomRepo.findByGroupId(input.payload.group_id);
-    if (!room) {
-      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
-    }
+    const { room, nowMs } = await this.roomRepo.updateRoom(input.payload.group_id, (room) => {
+      if (!room) {
+        throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
+      }
 
-    assertValidPlaybackControl(input.payload.action, input.payload.target_position_ms);
+      assertValidPlaybackControl(input.payload.action, input.payload.target_position_ms);
 
-    const nowMs = Date.now();
-    if (input.payload.action === 'PLAY') {
-      room.isPlaying = true;
-    } else if (input.payload.action === 'PAUSE') {
-      room.isPlaying = false;
-    }
-    // SEEK intentionally preserves the current room.isPlaying state.
+      const nowMs = Date.now();
+      if (input.payload.action === 'PLAY') {
+        room.isPlaying = true;
+      } else if (input.payload.action === 'PAUSE') {
+        room.isPlaying = false;
+      }
+      // SEEK intentionally preserves the current room.isPlaying state.
 
-    room.playbackPositionMs = clampPlaybackPositionMs(room, input.payload.target_position_ms);
-    room.updatedAtMs = nowMs;
-    await this.roomRepo.saveRoom(room);
+      room.playbackPositionMs = clampPlaybackPositionMs(room, input.payload.target_position_ms);
+      room.updatedAtMs = nowMs;
+      return { room, result: { room, nowMs } };
+    });
 
     const stateUpdate = toStateUpdate(room, input.userId, input.payload.action, nowMs);
     await this.broadcaster.broadcastToRoom(room.groupId, 'session:state_updated', stateUpdate);
@@ -162,30 +163,35 @@ export class HandleQueueAddUseCase {
     userId: string;
     payload: QueueAddPayload;
   }): Promise<{ ok: true; queue: QueueItemDto[]; added_item: QueueItemDto }> {
-    const room = await this.roomRepo.findByGroupId(input.payload.group_id);
-    if (!room) {
-      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
-    }
-
+    // The catalog lookup does not depend on the room, so it stays outside the (retryable) update.
     const media = await this.mediaRepo.findById(input.payload.media_id);
-    const { item, queue } = appendToQueue(room, media, input.userId);
 
-    const nowMs = Date.now();
-    // Nothing is playing (fresh mode switch, or the last YouTube video ended): start the added
-    // item right away instead of parking it in the queue.
-    const startsImmediately = !room.currentMedia && media !== null;
-    if (startsImmediately) {
-      room.currentMedia = media;
-      room.isPlaying = true;
-      room.playbackPositionMs = 0;
-      room.updatedAtMs = nowMs;
-      room.queue = queue
-        .filter((entry) => entry.id !== item.id)
-        .map((entry, idx) => ({ ...entry, position: idx }));
-    } else {
-      room.queue = queue;
-    }
-    await this.roomRepo.saveRoom(room);
+    const { room, item, startsImmediately, nowMs } = await this.roomRepo.updateRoom(
+      input.payload.group_id,
+      (room) => {
+        if (!room) {
+          throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
+        }
+        const { item, queue } = appendToQueue(room, media, input.userId);
+
+        const nowMs = Date.now();
+        // Nothing is playing (fresh mode switch, or the last YouTube video ended): start the added
+        // item right away instead of parking it in the queue.
+        const startsImmediately = !room.currentMedia && media !== null;
+        if (startsImmediately) {
+          room.currentMedia = media;
+          room.isPlaying = true;
+          room.playbackPositionMs = 0;
+          room.updatedAtMs = nowMs;
+          room.queue = queue
+            .filter((entry) => entry.id !== item.id)
+            .map((entry, idx) => ({ ...entry, position: idx }));
+        } else {
+          room.queue = queue;
+        }
+        return { room, result: { room, item, startsImmediately, nowMs } };
+      },
+    );
 
     const broadcastPayload: QueueUpdatedPayload = {
       group_id: room.groupId,
@@ -303,34 +309,41 @@ export class HandleRoomModeSwitchUseCase {
     if (input.payload.target_mode !== 'MUSIC' && input.payload.target_mode !== 'YOUTUBE') {
       throw new DomainError(400, 'INVALID_REQUEST', 'Room mode must be MUSIC or YOUTUBE.');
     }
-    const room = await this.roomRepo.findByGroupId(input.payload.group_id);
-    if (!room || !isRoomAlive(room)) {
-      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
-    }
+    const targetMode = input.payload.target_mode;
+    const { event, switched } = await this.roomRepo.updateRoom(input.payload.group_id, (room) => {
+      if (!room || !isRoomAlive(room)) {
+        throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
+      }
 
-    const event = {
-      group_id: room.groupId,
-      session_type: input.payload.target_mode,
-      triggered_by: input.userId,
-      server_timestamp_ms: Date.now(),
-    };
-    if (room.sessionType === input.payload.target_mode) {
-      return { ok: true, ...event };
-    }
+      const event = {
+        group_id: room.groupId,
+        session_type: targetMode,
+        triggered_by: input.userId,
+        server_timestamp_ms: Date.now(),
+      };
+      if (room.sessionType === targetMode) {
+        return { room: null, result: { event, switched: false } };
+      }
 
-    await this.roomRepo.saveRoom({
-      ...room,
-      sessionType: input.payload.target_mode,
-      currentMedia: null,
-      isPlaying: false,
-      playbackPositionMs: 0,
-      queue: [],
-      // History holds media of the previous mode; PREV must not jump back across modes.
-      history: [],
-      updatedAtMs: event.server_timestamp_ms,
+      return {
+        room: {
+          ...room,
+          sessionType: targetMode,
+          currentMedia: null,
+          isPlaying: false,
+          playbackPositionMs: 0,
+          queue: [],
+          // History holds media of the previous mode; PREV must not jump back across modes.
+          history: [],
+          updatedAtMs: event.server_timestamp_ms,
+        },
+        result: { event, switched: true },
+      };
     });
 
-    await this.broadcaster.broadcastToRoom(room.groupId, 'room:mode_switched', event);
+    if (switched) {
+      await this.broadcaster.broadcastToRoom(event.group_id, 'room:mode_switched', event);
+    }
     return { ok: true, ...event };
   }
 }
@@ -349,106 +362,102 @@ export class HandleTrackChangeUseCase {
     userId: string;
     payload: TrackChangePayload;
   }): Promise<{ ok: true; state: StateUpdatedPayload; queue: QueueItemDto[] }> {
-    const room = await this.roomRepo.findByGroupId(input.payload.group_id);
-    if (!room || !isRoomAlive(room)) {
-      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
-    }
+    // The mutation only reads the catalog, so it is safe to re-run after a write conflict.
+    const outcome = await this.roomRepo.updateRoom<TrackChangeOutcome>(
+      input.payload.group_id,
+      async (room) => {
+        if (!room || !isRoomAlive(room)) {
+          throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
+        }
 
-    if (input.payload.direction !== 'NEXT' && input.payload.direction !== 'PREV') {
-      throw new DomainError(400, 'INVALID_ACTION', 'Track direction must be NEXT or PREV.');
-    }
+        if (input.payload.direction !== 'NEXT' && input.payload.direction !== 'PREV') {
+          throw new DomainError(400, 'INVALID_ACTION', 'Track direction must be NEXT or PREV.');
+        }
 
-    const nowMs = Date.now();
-    // Guard against duplicate auto-advance triggers when multiple devices finish a song together.
-    if (
-      input.payload.expected_media_id &&
-      room.currentMedia?.id &&
-      room.currentMedia.id !== input.payload.expected_media_id
-    ) {
-      return {
-        ok: true,
-        state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
-        queue: room.queue,
-      };
-    }
+        const nowMs = Date.now();
+        // Guard against duplicate auto-advance triggers when multiple devices finish a song together.
+        if (
+          input.payload.expected_media_id &&
+          room.currentMedia?.id &&
+          room.currentMedia.id !== input.payload.expected_media_id
+        ) {
+          return {
+            room: null,
+            result: { room, nowMs, queueChanged: false, stateChanged: false },
+          };
+        }
 
-    const history = [...(room.history ?? [])];
-    let queueChanged = false;
+        const history = [...(room.history ?? [])];
+        let queueChanged = false;
 
-    if (input.payload.direction === 'PREV') {
-      const previousMedia = history.pop();
-      if (previousMedia) {
-        room.currentMedia = previousMedia;
-      }
-      room.history = history;
-      room.playbackPositionMs = 0;
-      room.isPlaying = true;
-      room.updatedAtMs = nowMs;
-    } else {
-      let nextMedia: MediaItemDto | null = null;
-      if (room.queue.length > 0) {
-        const remainingQueue = [...room.queue];
-        while (remainingQueue.length > 0 && !nextMedia) {
-          const nextItem = remainingQueue.shift()!;
-          const candidate = await this.mediaRepo.findById(nextItem.media_id);
-          if (candidate && isMediaPlayableInMode(room.sessionType, candidate)) {
-            nextMedia = candidate;
+        if (input.payload.direction === 'PREV') {
+          const previousMedia = history.pop();
+          if (previousMedia) {
+            room.currentMedia = previousMedia;
           }
+          room.history = history;
+          room.playbackPositionMs = 0;
+          room.isPlaying = true;
+          room.updatedAtMs = nowMs;
+        } else {
+          let nextMedia: MediaItemDto | null = null;
+          if (room.queue.length > 0) {
+            const remainingQueue = [...room.queue];
+            while (remainingQueue.length > 0 && !nextMedia) {
+              const nextItem = remainingQueue.shift()!;
+              const candidate = await this.mediaRepo.findById(nextItem.media_id);
+              if (candidate && isMediaPlayableInMode(room.sessionType, candidate)) {
+                nextMedia = candidate;
+              }
+            }
+            room.queue = remainingQueue.map((item, idx) => ({ ...item, position: idx }));
+            queueChanged = true;
+          }
+
+          // Watch party with nothing queued: a manual NEXT keeps the current video, while a
+          // finished video (expected_media_id set by auto-advance) clears the stage so everyone
+          // sees the "search for a video" prompt instead of a random song.
+          const isWatchParty = room.sessionType !== 'MUSIC';
+          if (!nextMedia && isWatchParty && !input.payload.expected_media_id) {
+            return {
+              room: queueChanged ? room : null,
+              result: { room, nowMs, queueChanged, stateChanged: false },
+            };
+          }
+
+          if (room.currentMedia) {
+            history.push(room.currentMedia);
+            if (history.length > 20) {
+              history.splice(0, history.length - 20);
+            }
+          }
+
+          if (!nextMedia && !isWatchParty) {
+            const candidates = (await this.mediaRepo.searchCatalog('', 'SONG')).filter(
+              (item) => item.type === 'SONG' || item.type === 'AUDIO',
+            );
+            const recentIds = new Set(history.slice(-6).map((m) => m.id));
+            const currentId = room.currentMedia?.id;
+            nextMedia =
+              candidates.find((c) => c.id !== currentId && !recentIds.has(c.id)) ??
+              candidates.find((c) => c.id !== currentId) ??
+              candidates[0] ??
+              room.currentMedia;
+          }
+
+          room.currentMedia = nextMedia;
+          room.history = history;
+          room.playbackPositionMs = 0;
+          room.isPlaying = Boolean(nextMedia);
+          room.updatedAtMs = nowMs;
         }
-        room.queue = remainingQueue.map((item, idx) => ({ ...item, position: idx }));
-        queueChanged = true;
-      }
 
-      // Watch party with nothing queued: a manual NEXT keeps the current video, while a finished
-      // video (expected_media_id set by auto-advance) clears the stage so everyone sees the
-      // "search for a video" prompt instead of a random song.
-      const isWatchParty = room.sessionType !== 'MUSIC';
-      if (!nextMedia && isWatchParty && !input.payload.expected_media_id) {
-        if (queueChanged) {
-          await this.roomRepo.saveRoom(room);
-          await this.broadcaster.broadcastToRoom(room.groupId, 'queue:updated', {
-            group_id: room.groupId,
-            queue: room.queue,
-            server_timestamp_ms: nowMs,
-          } satisfies QueueUpdatedPayload);
-        }
-        return {
-          ok: true,
-          state: toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs),
-          queue: room.queue,
-        };
-      }
+        return { room, result: { room, nowMs, queueChanged, stateChanged: true } };
+      },
+    );
 
-      if (room.currentMedia) {
-        history.push(room.currentMedia);
-        if (history.length > 20) {
-          history.splice(0, history.length - 20);
-        }
-      }
-
-      if (!nextMedia && !isWatchParty) {
-        const candidates = (await this.mediaRepo.searchCatalog('', 'SONG')).filter(
-          (item) => item.type === 'SONG' || item.type === 'AUDIO',
-        );
-        const recentIds = new Set(history.slice(-6).map((m) => m.id));
-        const currentId = room.currentMedia?.id;
-        nextMedia =
-          candidates.find((c) => c.id !== currentId && !recentIds.has(c.id)) ??
-          candidates.find((c) => c.id !== currentId) ??
-          candidates[0] ??
-          room.currentMedia;
-      }
-
-      room.currentMedia = nextMedia;
-      room.history = history;
-      room.playbackPositionMs = 0;
-      room.isPlaying = Boolean(nextMedia);
-      room.updatedAtMs = nowMs;
-    }
-
-    await this.roomRepo.saveRoom(room);
-
-    if (queueChanged) {
+    const { room, nowMs } = outcome;
+    if (outcome.queueChanged) {
       const queuePayload: QueueUpdatedPayload = {
         group_id: room.groupId,
         queue: room.queue,
@@ -458,7 +467,16 @@ export class HandleTrackChangeUseCase {
     }
 
     const stateUpdate = toStateUpdate(room, input.userId, room.isPlaying ? 'PLAY' : 'PAUSE', nowMs);
-    await this.broadcaster.broadcastToRoom(room.groupId, 'session:state_updated', stateUpdate);
+    if (outcome.stateChanged) {
+      await this.broadcaster.broadcastToRoom(room.groupId, 'session:state_updated', stateUpdate);
+    }
     return { ok: true, state: stateUpdate, queue: room.queue };
   }
+}
+
+interface TrackChangeOutcome {
+  room: RoomRuntimeState;
+  nowMs: number;
+  queueChanged: boolean;
+  stateChanged: boolean;
 }

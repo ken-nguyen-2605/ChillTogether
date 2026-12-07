@@ -10,6 +10,7 @@ export type ErrorCode =
   | "NOT_GROUP_MEMBER"
   | "ROOM_NOT_FOUND"
   | "SESSION_ALREADY_ACTIVE"
+  | "ROOM_UPDATE_CONFLICT"
   | "INVALID_ACTION";
 
 export interface ErrorEnvelope {

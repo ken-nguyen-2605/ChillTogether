@@ -11,7 +11,10 @@ import {
   type ChatMessageEntity,
   type RoomRuntimeState,
 } from "../../enterprise-business-rules/entities/index.js";
-import type { IRoomRepository } from "../../application-business-rules/repositories/index.js";
+import type {
+  IRoomRepository,
+  RoomMutation,
+} from "../../application-business-rules/repositories/index.js";
 import { MemoryRoomRepository } from "../memory/room.repository.memory.js";
 
 interface ActiveRoomRow {
@@ -281,54 +284,113 @@ export class PostgresRoomRepository implements IRoomRepository {
     if (!(await this.ensureSchema())) {
       return this.fallback.saveRoom(room);
     }
-    const participantCount = Math.max(1, room.activeParticipantCount);
     const client = await this.pool.connect();
     try {
       await client.query("BEGIN");
-      await client.query(
-        `INSERT INTO active_rooms (
-           group_id, session_id, invite_code, host_user_id, current_media_id, current_media,
-           session_type, is_playing, playback_pos_ms, active_participant_count, queue, updated_at
-         ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11::jsonb, $12)
-         ON CONFLICT (group_id) DO UPDATE SET
-           session_id = EXCLUDED.session_id,
-           invite_code = EXCLUDED.invite_code,
-           host_user_id = EXCLUDED.host_user_id,
-           current_media_id = EXCLUDED.current_media_id,
-           current_media = EXCLUDED.current_media,
-           session_type = EXCLUDED.session_type,
-           is_playing = EXCLUDED.is_playing,
-           playback_pos_ms = EXCLUDED.playback_pos_ms,
-           active_participant_count = EXCLUDED.active_participant_count,
-           queue = EXCLUDED.queue,
-           updated_at = EXCLUDED.updated_at`,
-        [
-          room.groupId,
-          room.sessionId,
-          room.inviteCode.trim().toUpperCase(),
-          room.hostUserId,
-          room.currentMedia?.id ?? null,
-          room.currentMedia ? JSON.stringify(room.currentMedia) : null,
-          room.sessionType,
-          room.isPlaying,
-          Math.max(0, Math.round(room.playbackPositionMs)),
-          participantCount,
-          JSON.stringify(room.queue),
-          new Date(room.updatedAtMs),
-        ],
-      );
-      await client.query("DELETE FROM queue_items WHERE group_id = $1", [
-        room.groupId,
-      ]);
-      if (room.queue.length > 0) {
-        await this.insertQueueItems(client, room.groupId, room.queue);
-      }
+      await this.writeRoom(client, room);
       await client.query("COMMIT");
     } catch (err) {
       await client.query("ROLLBACK");
       throw err;
     } finally {
       client.release();
+    }
+  }
+
+  /**
+   * One transaction per update: an advisory lock on the group ID serializes updates of the same
+   * room (also while the room does not exist yet), and `FOR UPDATE` orders them with
+   * `reorderQueue` and the participant-count update.
+   */
+  async updateRoom<T>(groupId: string, mutate: RoomMutation<T>): Promise<T> {
+    if (!(await this.ensureSchema())) {
+      return this.fallback.updateRoom(groupId, mutate);
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [
+        `room:${groupId}`,
+      ]);
+      const roomRes = await client.query<ActiveRoomRow>(
+        `SELECT group_id, session_id, invite_code, host_user_id, current_media_id, current_media,
+                session_type, is_playing, playback_pos_ms, active_participant_count, queue, updated_at
+         FROM active_rooms
+         WHERE group_id = $1 AND active_participant_count >= 1
+         FOR UPDATE`,
+        [groupId],
+      );
+      let current: RoomRuntimeState | null = null;
+      if (roomRes.rows[0]) {
+        const queueRes = await client.query<QueueItemRow>(
+          `SELECT id, media_id, title, requester_id, position, thumbnail_url, duration_ms
+           FROM queue_items
+           WHERE group_id = $1
+           ORDER BY position ASC`,
+          [groupId],
+        );
+        current = mapRowToRoomRuntimeState(
+          roomRes.rows[0],
+          queueRes.rows.map(mapQueueItemRowToDto),
+        );
+      }
+      const { room, result } = await mutate(current);
+      if (room) {
+        if (room.groupId !== groupId) {
+          throw new Error(`updateRoom(${groupId}) cannot write room ${room.groupId}.`);
+        }
+        await this.writeRoom(client, room);
+      }
+      await client.query("COMMIT");
+      return result;
+    } catch (err) {
+      await client.query("ROLLBACK");
+      throw err;
+    } finally {
+      client.release();
+    }
+  }
+
+  /** Upserts the room row and replaces its queue rows; the caller owns the transaction. */
+  private async writeRoom(client: PoolClient, room: RoomRuntimeState): Promise<void> {
+    const participantCount = Math.max(1, room.activeParticipantCount);
+    await client.query(
+      `INSERT INTO active_rooms (
+         group_id, session_id, invite_code, host_user_id, current_media_id, current_media,
+         session_type, is_playing, playback_pos_ms, active_participant_count, queue, updated_at
+       ) VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, $10, $11::jsonb, $12)
+       ON CONFLICT (group_id) DO UPDATE SET
+         session_id = EXCLUDED.session_id,
+         invite_code = EXCLUDED.invite_code,
+         host_user_id = EXCLUDED.host_user_id,
+         current_media_id = EXCLUDED.current_media_id,
+         current_media = EXCLUDED.current_media,
+         session_type = EXCLUDED.session_type,
+         is_playing = EXCLUDED.is_playing,
+         playback_pos_ms = EXCLUDED.playback_pos_ms,
+         active_participant_count = EXCLUDED.active_participant_count,
+         queue = EXCLUDED.queue,
+         updated_at = EXCLUDED.updated_at`,
+      [
+        room.groupId,
+        room.sessionId,
+        room.inviteCode.trim().toUpperCase(),
+        room.hostUserId,
+        room.currentMedia?.id ?? null,
+        room.currentMedia ? JSON.stringify(room.currentMedia) : null,
+        room.sessionType,
+        room.isPlaying,
+        Math.max(0, Math.round(room.playbackPositionMs)),
+        participantCount,
+        JSON.stringify(room.queue),
+        new Date(room.updatedAtMs),
+      ],
+    );
+    await client.query("DELETE FROM queue_items WHERE group_id = $1", [
+      room.groupId,
+    ]);
+    if (room.queue.length > 0) {
+      await this.insertQueueItems(client, room.groupId, room.queue);
     }
   }
 

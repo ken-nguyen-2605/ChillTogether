@@ -18,6 +18,15 @@ import {
 import type { IMediaCatalogRepository, IRoomRepository } from '../repositories/index.js';
 import type { IRealtimeBroadcaster } from '../services/index.js';
 
+/** Picks a random invite code that no live room uses. */
+async function generateUnusedInviteCode(roomRepo: IRoomRepository): Promise<string> {
+  let inviteCode = generateInviteCode();
+  while (await roomRepo.findByInviteCode(inviteCode)) {
+    inviteCode = generateInviteCode();
+  }
+  return inviteCode;
+}
+
 /** UC-03/UC-04: Start a synchronized Music or Watch Party session and auto-provision invite code. */
 export class StartRoomSessionUseCase {
   constructor(
@@ -39,45 +48,45 @@ export class StartRoomSessionUseCase {
       );
     }
 
-    const existing = await this.roomRepo.findByGroupId(input.groupId);
-    if (existing && existing.currentMedia) {
-      throw new DomainError(
-        409,
-        'SESSION_ALREADY_ACTIVE',
-        'An active session already exists for this group.',
-      );
-    }
-
-    let inviteCode = existing?.inviteCode ?? generateInviteCode();
-    if (!existing) {
-      while (await this.roomRepo.findByInviteCode(inviteCode)) {
-        inviteCode = generateInviteCode();
+    // Kept across retries of the update so a conflict does not pick a second code.
+    let newInviteCode: string | null = null;
+    const { room, nowMs } = await this.roomRepo.updateRoom(input.groupId, async (existing) => {
+      // Checked inside the update, so two simultaneous starts cannot both succeed.
+      if (existing && existing.currentMedia) {
+        throw new DomainError(
+          409,
+          'SESSION_ALREADY_ACTIVE',
+          'An active session already exists for this group.',
+        );
       }
-    }
 
-    const room: RoomRuntimeState = existing ?? {
-      sessionId: `sess_${crypto.randomBytes(4).toString('hex')}`,
-      groupId: input.groupId,
-      inviteCode,
-      hostUserId: input.hostUserId,
-      sessionType: input.body.session_type ?? 'MUSIC',
-      currentMedia: null,
-      isPlaying: false,
-      playbackPositionMs: 0,
-      updatedAtMs: Date.now(),
-      activeParticipantCount: 1,
-      queue: [],
-    };
+      if (!existing && !newInviteCode) {
+        newInviteCode = await generateUnusedInviteCode(this.roomRepo);
+      }
 
-    const nowMs = Date.now();
-    room.sessionType = input.body.session_type ?? 'MUSIC';
-    room.currentMedia = media;
-    room.isPlaying = true;
-    room.playbackPositionMs = clampPlaybackPositionMs(room, input.body.initial_position_ms ?? 0);
-    room.activeParticipantCount = Math.max(1, room.activeParticipantCount);
-    room.updatedAtMs = nowMs;
+      const room: RoomRuntimeState = existing ?? {
+        sessionId: `sess_${crypto.randomBytes(4).toString('hex')}`,
+        groupId: input.groupId,
+        inviteCode: newInviteCode!,
+        hostUserId: input.hostUserId,
+        sessionType: input.body.session_type ?? 'MUSIC',
+        currentMedia: null,
+        isPlaying: false,
+        playbackPositionMs: 0,
+        updatedAtMs: Date.now(),
+        activeParticipantCount: 1,
+        queue: [],
+      };
 
-    await this.roomRepo.saveRoom(room);
+      const nowMs = Date.now();
+      room.sessionType = input.body.session_type ?? 'MUSIC';
+      room.currentMedia = media;
+      room.isPlaying = true;
+      room.playbackPositionMs = clampPlaybackPositionMs(room, input.body.initial_position_ms ?? 0);
+      room.activeParticipantCount = Math.max(1, room.activeParticipantCount);
+      room.updatedAtMs = nowMs;
+      return { room, result: { room, nowMs } };
+    });
 
     return {
       session_id: room.sessionId,
@@ -157,22 +166,29 @@ export class PostChatMessageUseCase {
 
     const existingRoom = await this.roomRepo.findByGroupId(input.groupId);
     if (!existingRoom) {
-      let inviteCode = generateInviteCode();
-      while (await this.roomRepo.findByInviteCode(inviteCode)) {
-        inviteCode = generateInviteCode();
-      }
-      await this.roomRepo.saveRoom({
-        sessionId: `sess_${crypto.randomBytes(4).toString('hex')}`,
-        groupId: input.groupId,
-        inviteCode,
-        hostUserId: input.senderId,
-        sessionType: 'MUSIC',
-        currentMedia: null,
-        isPlaying: false,
-        playbackPositionMs: 0,
-        updatedAtMs: Date.now(),
-        activeParticipantCount: 1,
-        queue: [],
+      let inviteCode: string | null = null;
+      // Create the room only if it still does not exist, so a concurrent start is not overwritten.
+      await this.roomRepo.updateRoom(input.groupId, async (current) => {
+        if (current) {
+          return { room: null, result: undefined };
+        }
+        inviteCode ??= await generateUnusedInviteCode(this.roomRepo);
+        return {
+          room: {
+            sessionId: `sess_${crypto.randomBytes(4).toString('hex')}`,
+            groupId: input.groupId,
+            inviteCode,
+            hostUserId: input.senderId,
+            sessionType: 'MUSIC',
+            currentMedia: null,
+            isPlaying: false,
+            playbackPositionMs: 0,
+            updatedAtMs: Date.now(),
+            activeParticipantCount: 1,
+            queue: [],
+          },
+          result: undefined,
+        };
       });
     }
 

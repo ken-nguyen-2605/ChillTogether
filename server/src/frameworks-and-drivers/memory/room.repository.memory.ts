@@ -5,7 +5,10 @@ import {
   type RoomRuntimeState,
 } from '../../enterprise-business-rules/entities/index.js';
 import type { QueueItemDto } from '../../types/contracts.js';
-import type { IRoomRepository } from '../../application-business-rules/repositories/index.js';
+import type {
+  IRoomRepository,
+  RoomMutation,
+} from '../../application-business-rules/repositories/index.js';
 
 /**
  * Layer 4 (Frameworks & Drivers): In-memory Room & Chat repository for local dev.
@@ -15,6 +18,8 @@ export class MemoryRoomRepository implements IRoomRepository {
   private readonly groupIdByInviteCode = new Map<string, string>();
   private readonly messagesByGroupId = new Map<string, ChatMessageEntity[]>();
   private readonly seenClientMessageIds = new Map<string, ChatMessageEntity>();
+  /** Tail of each room's update chain; updates of one room run one at a time. */
+  private readonly roomLocks = new Map<string, Promise<void>>();
 
   async findByGroupId(groupId: string): Promise<RoomRuntimeState | null> {
     return this.roomsByGroupId.get(groupId) ?? null;
@@ -33,6 +38,18 @@ export class MemoryRoomRepository implements IRoomRepository {
     this.groupIdByInviteCode.set(room.inviteCode.toUpperCase(), room.groupId);
   }
 
+  async updateRoom<T>(groupId: string, mutate: RoomMutation<T>): Promise<T> {
+    return this.withRoomLock(groupId, async () => {
+      const current = this.roomsByGroupId.get(groupId);
+      // Mutate a copy so a throwing mutation leaves the stored room untouched.
+      const { room, result } = await mutate(current ? structuredClone(current) : null);
+      if (room) {
+        await this.saveRoom(room);
+      }
+      return result;
+    });
+  }
+
   async updateParticipantCount(
     groupId: string,
     activeParticipantCount: number,
@@ -41,13 +58,13 @@ export class MemoryRoomRepository implements IRoomRepository {
       await this.deleteRoom(groupId);
       return null;
     }
-    const existing = this.roomsByGroupId.get(groupId);
-    if (!existing) {
-      return null;
-    }
-    existing.activeParticipantCount = activeParticipantCount;
-    this.roomsByGroupId.set(groupId, existing);
-    return existing;
+    return this.updateRoom(groupId, (existing) => {
+      if (!existing) {
+        return { room: null, result: null };
+      }
+      existing.activeParticipantCount = activeParticipantCount;
+      return { room: existing, result: existing };
+    });
   }
 
   async deleteRoom(groupId: string): Promise<void> {
@@ -59,14 +76,13 @@ export class MemoryRoomRepository implements IRoomRepository {
   }
 
   async reorderQueue(groupId: string, fromIndex: number, toIndex: number): Promise<QueueItemDto[]> {
-    const existing = this.roomsByGroupId.get(groupId);
-    if (!existing) {
-      throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
-    }
-    const reordered = reorderQueueItems(existing.queue, fromIndex, toIndex);
-    existing.queue = reordered;
-    this.roomsByGroupId.set(groupId, existing);
-    return reordered;
+    return this.updateRoom(groupId, (existing) => {
+      if (!existing) {
+        throw new DomainError(404, 'ROOM_NOT_FOUND', 'Active room not found.');
+      }
+      existing.queue = reorderQueueItems(existing.queue, fromIndex, toIndex);
+      return { room: existing, result: existing.queue };
+    });
   }
 
   async findMessageByClientId(clientMessageId: string): Promise<ChatMessageEntity | null> {
@@ -86,5 +102,24 @@ export class MemoryRoomRepository implements IRoomRepository {
   async listMessages(groupId: string, limit = 100): Promise<ChatMessageEntity[]> {
     const list = this.messagesByGroupId.get(groupId) ?? [];
     return list.slice(-limit);
+  }
+
+  private async withRoomLock<T>(groupId: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.roomLocks.get(groupId) ?? Promise.resolve();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const tail = previous.then(() => gate);
+    this.roomLocks.set(groupId, tail);
+    await previous;
+    try {
+      return await work();
+    } finally {
+      release();
+      if (this.roomLocks.get(groupId) === tail) {
+        this.roomLocks.delete(groupId);
+      }
+    }
   }
 }

@@ -112,7 +112,7 @@ Open **Settings** to change your display name. Your display name and recent sear
 
 The active account-oriented UC-01/UC-02 code, endpoints and configuration have been consolidated into this guest flow by team decision. The historical change log below records the earlier implementation and this scope revision.
 
-Run `pnpm --filter @chilltogether/mobile run test:guest` and `pnpm --filter @chilltogether/server run test:guest` for guest identity, settings, HTTP and WebSocket regression checks. Set `TEST_DATABASE_URL` to a dedicated PostgreSQL test database to include persistence checks; CI provisions one automatically.
+Run `pnpm --filter @chilltogether/mobile run test:guest` and `pnpm --filter @chilltogether/server run test:guest` for guest identity, settings, HTTP and WebSocket regression checks, and `pnpm --filter @chilltogether/server run test:concurrency` to check that simultaneous room edits are never lost (memory, DynamoDB, and PostgreSQL drivers). Set `TEST_DATABASE_URL` to a dedicated PostgreSQL test database to include persistence checks; CI provisions one automatically.
 
 ## Room Chat While Playing + SQLite Cache (UC-09)
 

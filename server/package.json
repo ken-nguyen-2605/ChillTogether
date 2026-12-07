@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "test:room-mode": "tsx --test tests/room-mode-switch.test.ts",
     "test:chat": "tsx --test tests/room-chat.test.ts",
-    "test:guest": "tsx --test tests/guest-room-flow.test.ts"
+    "test:guest": "tsx --test tests/guest-room-flow.test.ts",
+    "test:concurrency": "tsx --test tests/room-concurrency.test.ts"
   },
   "dependencies": {
     "@aws-sdk/client-apigatewaymanagementapi": "^3.1175.0",
