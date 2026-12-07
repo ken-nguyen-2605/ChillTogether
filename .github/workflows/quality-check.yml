@@ -106,3 +106,8 @@ jobs:
         run: pnpm --filter @chilltogether/server run test:guest
         env:
           TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/chilltogether_test
+
+      - name: Room concurrency tests
+        run: pnpm --filter @chilltogether/server run test:concurrency
+        env:
+          TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/chilltogether_test
