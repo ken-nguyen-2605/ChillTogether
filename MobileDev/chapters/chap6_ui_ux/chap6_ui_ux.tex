@@ -2,9 +2,9 @@
 \label{chap:uiux}
 
 This chapter describes the user interface as implemented in
-\path{mobile/src/frameworks-and-drivers/ui}. The high-fidelity Figma mockups from Assignment~01
-are kept in Section~\ref{sec:early-mockups} as design history; where the delivered app differs
-from them, this chapter follows the app.
+\path{mobile/src/frameworks-and-drivers/ui}. The high-fidelity Figma mockups made before implementation
+are shown in Section~\ref{sec:figma-mockups}; where the delivered app differs from them, this
+chapter follows the app.
 
 \section{Information Architecture and User Flows}
 \subsection{Navigation Structure}
@@ -55,7 +55,8 @@ shows the screen flow.
 \end{figure}
 
 \subsection{Primary User Flows}
-\paragraph{Onboarding.} Step~1 shows the app logo, the headline ``Listen and watch together, in
+\paragraph{Onboarding.} Step~1 shows the app logo (\texttt{BrandLockup}: the mark with the
+``chill''/``together'' wordmark, also used in the Feed header next to the search icon), the headline ``Listen and watch together, in
 sync.'', three highlights (``Music and YouTube rooms'', ``Join with a 6-character code'', ``Chat
 and a shared queue'') and a Light/Dark Appearance switch that applies immediately. Step~2 asks
 ``What should friends call you?'' and finishes with \texttt{Start Listening}. Both steps use the
@@ -82,7 +83,8 @@ listed in \texttt{REPORT\_UPDATE\_README.md}.
 
 \paragraph{Feed, Search, and History.} Cards show the thumbnail, title, type, and duration. The
 History tab lists the last 10 played items, with \texttt{Clear} and an empty state
-(``Nothing saved yet'' with a \texttt{Browse Media} button).
+(``No history yet'', ``Start a song or YouTube video from Feed to build your history.'', and a
+\texttt{Browse Media} button).
 
 \begin{figure}[H]
 \centering
@@ -129,15 +131,20 @@ Landscape} button rotates the screen.
 \label{fig:app-rooms}
 \end{figure}
 
-\paragraph{Shared queue drawer.} The drawer has two tabs. \textbf{Up Next} lists queued items,
+\paragraph{Shared queue drawer.} The drawer has two tabs, labelled \texttt{Up Next ($n$)} and
+\texttt{Add Song} (or \texttt{Add Video} in a Watch Party). \textbf{Up Next} lists queued items,
 which can be reordered by long-press and drag (\texttt{DraggableQueueList}); the empty state is
-``Nothing queued yet''. \textbf{Add} first lists trending items for the room's mode. Typing only
+``Nothing queued yet'', and an \texttt{Add Another Song}/\texttt{Video} button leads to the Add
+tab. \textbf{Add} first lists trending items for the room's mode (``Trending songs'' or
+``Trending on YouTube''). Typing only
 shows autocomplete suggestions (Google's free suggest endpoint) and recent searches; the catalog
 search runs once when the user presses Search or taps a suggestion, is limited to songs in a
 Music room or videos in a Watch Party (\texttt{type=SONG|YOUTUBE}), and is cached for five minutes.
-This keeps YouTube Data API usage (100 quota units per search) to one call per submitted query.
-Each result has a round add button that turns into a check mark once the item is queued, or a
-play button when nothing is playing.
+This keeps YouTube Data API usage (100 quota units per search) to one call per submitted query;
+an empty search shows ``No songs found'' or ``No videos found''. Each result has a round add
+button, or a play button when nothing is playing. After a tap the button shows a check mark for
+about 1.5 seconds, and results that are already queued are marked ``In queue''. The same item can
+still be added again.
 
 \paragraph{Track controls.} A Music room has previous, play/pause and next buttons under the seek
 bar. A Watch Party adds previous and next buttons beside the video title (and in the landscape
@@ -148,8 +155,8 @@ rail); next is enabled only when a video is queued. When nothing is playing, bot
 control rail on the right with a Chat button and \texttt{Exit Landscape}. Tapping Chat shrinks
 the video and opens a chat panel beside it with the keyboard already open
 (Figure~\ref{fig:app-landscape}). Nothing is drawn on top of the video, as the YouTube IFrame
-API policy requires. This replaces the Assignment~01 design, in which a translucent chat overlay
-covered part of the video and sending a message rotated the phone back to portrait.
+API policy requires. A translucent chat overlay on the video was considered and rejected for
+this reason, as was rotating the phone back to portrait to send a message, which interrupts viewing.
 
 \begin{figure}[H]
 \centering
@@ -160,10 +167,14 @@ covered part of the video and sending a message rotated the phone back to portra
 
 \paragraph{Settings and Appearance.} Settings is a grouped list. The Display name row is an
 editable field (``Shown next to your messages in room chat''); a \texttt{Save} action appears
-only when the name has changed, and saving shows ``Display name updated''. The Appearance row
-holds the Light/Dark switch. All colors come from design tokens: one
-\texttt{palette.json} defines the brand primary color (\#FF6B4A) and a light and a dark token set
-(background, surfaces, lines, four text levels, danger, success). \texttt{ThemeProvider} exposes
+only when the name has changed, and saving shows ``Display name updated''. The Appearance
+section holds the Theme row with the Light/Dark switch (``Applies to every screen right
+away.''). Development builds add a \textit{Developer} section with \texttt{Reset local data},
+which asks ``Reset local data?'' (``You will go back to onboarding.'') and then returns to
+onboarding (the text after Table~\ref{tab:local-storage} lists what is cleared). All colors come from design
+tokens: one \texttt{palette.json} defines the brand primary color (\#FF6B4A) and a light and a
+dark token set (background, surfaces, lines, five text levels from \texttt{fg} to
+\texttt{fg-faint}, and danger and success with their surface and line variants). \texttt{ThemeProvider} exposes
 the active set as CSS variables, so every screen switches theme immediately and no screen
 contains hard-coded colors.
 
@@ -190,9 +201,10 @@ contains hard-coded colors.
 loading. A room opens immediately with a centered spinner (\path{room-sync-skeleton}) until the
 first snapshot arrives; the header reads ``Syncing''.
 
-\paragraph{Empty.} A Music room without media shows the title ``THE ROOM IS READY''. An empty
-Watch Party stage (for example after the last video ends or after a mode switch) shows ``Pick a
-video to start watching together.'' with a \texttt{Search for a video} button that opens the
+\paragraph{Empty.} A Music room without media shows ``Nothing playing. Pick a song to start
+listening together.'' with a \texttt{Search for a song} button. An empty Watch Party stage (for
+example after the last video ends or after a mode switch) shows ``Nothing playing. Pick a video
+to start watching together.'' with a \texttt{Search for a video} button. Both buttons open the
 queue drawer on its Add tab. An empty chat shows ``Say hi to the room'' and ``Tap a reaction
 above or send a message below.''
 
@@ -220,73 +232,76 @@ jumping. A failed mode switch shows the alert ``Couldn't switch modes'' (``Pleas
 \label{fig:app-states}
 \end{figure}
 
-\section{Early Design Mockups (Assignment 01)}
-\label{sec:early-mockups}
-The figures below are the Figma mockups produced before implementation. They are kept to show
-how the design evolved. Differences from the delivered app: the tabs were Feed, Groups,
-Library, and Profile (now Feed, Search, History, Settings, because the release has no groups or
-accounts); the Feed showed ``Live now'' rooms (now a room-code bar and trending media); the
-landscape chat was an overlay on the video (now a side panel); the accent was purple (now the
-\#FF6B4A primary token); and the connection-lost design used a large banner with a
-\texttt{Retry Sync} button (now the header status with automatic resync).
+\section{Figma Design Mockups}
+\label{sec:figma-mockups}
+The figures below are the Figma mockups produced before implementation to explore layout and
+visual style. The delivered app differs from them in these points: its tabs are Feed, History,
+and Settings, with Search opened from Feed (the mockups show Feed, Groups, Library, and Profile,
+which need accounts); the Feed has a room-code bar and trending media instead of ``Live now''
+rooms; landscape chat is a side panel instead of an overlay on the video; the accent is the
+\#FF6B4A primary token instead of purple; and a lost connection is shown in the header status
+with automatic resync instead of a large banner with a \texttt{Retry Sync} button.
 
 \begin{figure}[H]
 \centering
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-home.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-feed.png}
   \caption{Social feed}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-group-room.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-music-room.png}
   \caption{Music room}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-group-room-keyboard.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-music-room-keyboard.png}
   \caption{Music room, keyboard}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-portrait.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-watch-party-portrait.png}
   \caption{Watch Party portrait}
 \end{subfigure}
-\caption{Assignment 01 mockups: feed and rooms}
+\caption{Figma mockups: feed and rooms}
 \label{fig:ui-mockups-1}
 \end{figure}
 
 \begin{figure}[H]
 \centering
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-watch-party-keyboard.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-watch-party-keyboard.png}
   \caption{Watch Party, keyboard}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-room-loading.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-room-loading.png}
   \caption{Loading}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-room-empty.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-room-empty.png}
   \caption{Empty room}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{ui/syncwave-connection-lost.png}
+  \includegraphics[width=\linewidth]{mockups/mockup-connection-lost.png}
   \caption{Connection lost}
 \end{subfigure}
-\caption{Assignment 01 mockups: keyboard and room states}
+\caption{Figma mockups: keyboard and room states}
 \label{fig:ui-mockups-2}
 \end{figure}
 
 \begin{figure}[H]
 \centering
-\includegraphics[width=0.75\textwidth]{ui/syncwave-watch-party-landscape.png}
-\caption{Assignment 01 mockup: landscape Watch Party with a chat overlay (replaced by the side panel)}
+\includegraphics[width=0.75\textwidth]{mockups/mockup-watch-party-landscape.png}
+\caption{Figma mockup: landscape Watch Party with a chat overlay (not adopted; the app uses a side panel)}
 \label{fig:ui-watch-party-landscape}
 \end{figure}
 
 \section{Prototype and Accessibility}
-\textbf{Figma prototype (Assignment 01):}
+\textbf{Figma prototype:}
 \url{https://www.figma.com/make/GmS9SNlnkOWBC2BywdJ27D/ChillTogether-Social-Streaming-App?fullscreen=1&t=tUrCXHP3euYcxDFD-1&code-node-id=0-6}
 
-\textbf{Running build:} the app can be run with Expo (\texttt{pnpm --filter
-@chilltogether/mobile start}); see the repository \texttt{README.md}.
+\textbf{Running build:} for development the app runs with Expo (\texttt{pnpm --filter
+@chilltogether/mobile start}); see the repository \texttt{README.md}. For the demo, the Android
+APK is built with EAS Build (\texttt{eas build -p android --profile preview}). On iPhone, testers
+open the project in Expo Go, which loads the latest bundle from the EAS Update \texttt{preview}
+branch. Both use the deployed CloudFront API.
 
 \textbf{Accessibility.} Both themes use high-contrast text tokens (for example \#FFFFFF on
 \#0A0A0A in Dark and \#0A0A0A on \#F5F5F5 in Light). Main touch targets (Join, Send, player

@@ -29,10 +29,12 @@
  title VARCHAR(255)\\
  requester\_id VARCHAR(128) \textit{(guest ID)}\\
  position INT $\ge 0$\\
+ thumbnail\_url TEXT\\
+ duration\_ms BIGINT \textit{(default 0)}\\
  created\_at TIMESTAMPTZ\\
  \textit{index (group\_id, position)}};
 
-\node[entity] (msg) at (9.0,-4.9) {\textbf{room\_messages}
+\node[entity] (msg) at (9.0,-5.8) {\textbf{room\_messages}
  \nodepart{second}
  \underline{id} VARCHAR(128) PK\\
  client\_message\_id VARCHAR(128) UNIQUE\\
@@ -56,7 +58,7 @@
 % active_rooms 1 : N queue_items (foreign key)
 \draw[rel] (room.east |- 0,-1.6) -- node[lbl, above=1pt]{1 : N} (queue.west |- 0,-1.6);
 % active_rooms 1 : N room_messages (logical, by group_id)
-\draw[rel, dashed] (room.east |- 0,-5.25) -- node[lbl, above=1pt]{1 : N (by group\_id)} (msg.west |- 0,-5.25);
+\draw[rel, dashed] (room.east |- 0,-5.5) -| node[lbl, pos=0.25, above=1pt]{1 : N (by group\_id)} ([xshift=-0.6cm]msg.west) -- (msg.west);
 % active_rooms 0..1 current media (copied as JSON)
 \draw[rel, dashed] (room.south) -- node[lbl, right=2pt]{0..1 current media (copied as JSON)} (media.north);
 \end{tikzpicture}

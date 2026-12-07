@@ -14,7 +14,7 @@ its playback state, queue, and chat messages. People appear only as guest IDs
 (\texttt{host\_user\_id}, \texttt{requester\_id}, \texttt{sender\_id}) and the display name stored
 with each message. Figure~\ref{fig:erd} shows the PostgreSQL schema.
 
-\input{chapters/chap5_analysis_design/data_model_erd}
+\input{chapters/chap5_data_api/data_model_erd}
 
 \begin{longtable}{@{}p{2.4cm}p{6.0cm}p{\dimexpr\textwidth-8.4cm-4\tabcolsep\relax}@{}}
 \caption{Logical entity definitions}\label{tab:entities}\\
@@ -27,18 +27,24 @@ with each message. Figure~\ref{fig:erd} shows the PostgreSQL schema.
 \midrule
 \endhead
 \texttt{active\_rooms} & group\_id (PK), invite\_code (unique), host\_user\_id, current\_media (JSON), session\_type, is\_playing, playback\_pos\_ms, active\_participant\_count, updated\_at & One row per live room. A room is alive while \texttt{active\_participant\_count} $\ge 1$. The playback position is stored with \texttt{updated\_at}, so clients can project the current position. \\
-\texttt{queue\_items} & id (PK), group\_id (FK), media\_id, title, requester\_id, position & Ordered queue of a room (zero-based, contiguous). Items must match the room mode. Deleted with the room (cascade) and cleared on a mode switch. \\
+\texttt{queue\_items} & id (PK), group\_id (FK), media\_id, title, requester\_id, position, thumbnail\_url, duration\_ms & Ordered queue of a room (zero-based, contiguous). Items must match the room mode. The thumbnail and duration are copied from the media when it is queued, so clients can draw the row without another lookup. Deleted with the room (cascade) and cleared on a mode switch. \\
 \texttt{room\_messages} & id (PK), client\_message\_id (unique), group\_id, sender\_id, sender\_name, content, msg\_type, created\_at & Chat history. The unique \texttt{client\_message\_id} makes retries idempotent. Messages are kept across mode switches. \\
 \texttt{media\_items} & id (PK), title, type, stream\_url, duration\_ms, thumbnail\_url & Built-in fallback catalog. Search results from YouTube and Audius are cached by the server and copied into the room as JSON when played. \\
 \bottomrule
 \end{longtable}
 
 \subsection{DynamoDB Single-Table Design (AWS Driver)}
-The serverless deployment stores the same aggregates in one pay-per-request DynamoDB table with
-a generic partition key (\texttt{PK}), sort key (\texttt{SK}), and one global secondary index
-(\texttt{GSI1}). Queue and current media are stored inside the room item and updated with
-conditional writes. A \texttt{ttl} attribute removes stale connections and cached media after 24
-hours.
+The AWS deployment stores the same aggregates in one DynamoDB table, \texttt{chilltogether},
+with a generic partition key (\texttt{PK}), sort key (\texttt{SK}), and one global secondary
+index (\texttt{GSI1}). The table and the index are provisioned at 10 read and 10 write capacity
+units each. Queue and current media are stored inside the room item, together with a numeric
+\texttt{version}. Each update reads the room with a strongly consistent read, applies the change,
+and writes the whole item back with a \texttt{PutItem} conditioned on
+\texttt{version = <version read>}, incrementing the version. If another update won the race, the
+condition fails and the change is re-applied to the fresh room, so concurrent updates are never
+lost (optimistic locking). A \texttt{ttl} attribute removes cached media after 24
+hours. Connection items are written only by the WebSocket Lambda handler, which is not deployed:
+the ECS server tracks Socket.IO connections in memory.
 
 \begin{table}[H]
 \centering\small
@@ -49,7 +55,7 @@ hours.
 Room state & \texttt{ROOM\#<group\_id>} / \texttt{STATE} & \texttt{INVITE\#<CODE>} / \texttt{ROOM} & Load a room; join by invite code. \\
 Chat message & \texttt{ROOM\#<group\_id>} / \texttt{MSG\#<created\_at>\#<id>} & \texttt{CLIENT\_MSG\#<id>} / \texttt{MSG} & History in time order; idempotency check. \\
 Media item & \texttt{MEDIA\#<id>} / \texttt{ITEM} & -- & Resolve a media ID (24 h TTL). \\
-Connection & \texttt{CONN\#<connection\_id>} / \texttt{META} & \texttt{GROUP\_CONN\#<group\_id>} / \texttt{CONN\#<id>} & Fan out broadcasts to a room's WebSocket connections (24 h TTL). \\
+Connection & \texttt{CONN\#<connection\_id>} / \texttt{META} & \texttt{GROUP\_CONN\#<group\_id>} / \texttt{CONN\#<id>} & Fan out broadcasts to a room's WebSocket connections (24 h TTL; Lambda path only, not deployed). \\
 \bottomrule
 \end{tabularx}
 \caption{DynamoDB key schema}
@@ -79,6 +85,11 @@ SQLite \texttt{cached\_groups}, \texttt{media\_cache\_metadata} & group summary;
 \caption{On-device storage schema and policy}
 \label{tab:local-storage}
 \end{table}
+
+In development builds only, \textit{Settings $\rightarrow$ Developer $\rightarrow$ Reset local data}
+(\path{local-data-reset.ts}) deletes the display name, theme, and recent media keys and empties
+the SQLite \texttt{messages} and \texttt{recent\_searches} tables, so onboarding shows again. It
+keeps \texttt{chilltogether\_guest\_id}, so the device's server-side identity does not change.
 
 \section{API Contract Specifications}
 All REST paths are under \texttt{/api/v1}. Room and chat endpoints require the header
@@ -158,7 +169,9 @@ broadcast session:state_updated
 broadcast queue:updated
 { "group_id": "grp_7f3a9c", "server_timestamp_ms": 1796515270000,
   "queue": [ { "id": "q_1", "media_id": "yt_abc", "title": "Next video",
-               "requester_id": "guest_9p...", "position": 0 } ] }
+               "requester_id": "guest_9p...", "position": 0,
+               "thumbnail_url": "https://i.ytimg.com/...",
+               "duration_ms": 245000 } ] }
 
 error envelope (REST body or socket ack)
 { "error": { "code": "ROOM_NOT_FOUND",
@@ -169,8 +182,9 @@ error envelope (REST body or socket ack)
 Error codes: \texttt{INVALID\_REQUEST} (400, for example a bad guest ID or an empty or too long
 message), \texttt{INVALID\_MEDIA\_ID} (400, unknown media or media that does not match the room
 mode),
-\texttt{INVALID\_ACTION} (400), \texttt{ROOM\_NOT\_FOUND} (404), and
-\texttt{SESSION\_ALREADY\_ACTIVE} (409). \texttt{FORBIDDEN} and \texttt{NOT\_GROUP\_MEMBER} are
+\texttt{INVALID\_ACTION} (400), \texttt{ROOM\_NOT\_FOUND} (404),
+\texttt{SESSION\_ALREADY\_ACTIVE} (409), and \texttt{ROOM\_UPDATE\_CONFLICT} (409, only if a room
+keeps changing during 8 update attempts). \texttt{FORBIDDEN} and \texttt{NOT\_GROUP\_MEMBER} are
 reserved for role-based authorization, which is future work.
 
 \subsection{Search and message payload examples}

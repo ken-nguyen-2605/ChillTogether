@@ -3,8 +3,6 @@
 
 This chapter establishes the functional scope and system boundaries for \textbf{ChillTogether}, a mobile social entertainment application enabling synchronized music streaming, collaborative YouTube co-watching, and real-time messaging within one interface. The implemented release uses \textbf{guest access}: on first launch the app creates a device-local guest identity and asks only for a display name and a preferred appearance (Light or Dark), so friends can start listening together without registering an account. ChillTogether then provides a \textbf{unified media discovery and media-first room workflow}: searching presents a prominent \textbf{Top Result Hero Card} above two horizontally scrollable carousels for \textbf{Songs} and \textbf{YouTube Videos}. Playing any item immediately starts playback, automatically provisions a synchronized room, and generates a six-character invite code that others enter on the Feed screen to join. Throughout this specification, \textbf{Media} refers to behavior shared by Songs and YouTube Videos; mode-specific behavior (Music room versus YouTube Watch Party) is scoped explicitly.
 
-\paragraph{Scope revision.} The Assignment~01 specification planned email/OTP sign-up and Email/Password or Google OAuth sign-in (former FR-01, UC-01, UC-02), a Music-only queue, and a configurable landscape chat option. By team decision these were revised during implementation: accounts were consolidated into guest access, the shared queue was extended to YouTube Watch Parties, and landscape chat was standardized on a side-by-side panel. Table~\ref{tab:scope_changes} in Chapter~\ref{chap:traceability-governance} records every change.
-
 % ==============================================================================
 % 2.1 USER STORIES
 % ==============================================================================
@@ -372,7 +370,7 @@ UC-11 & Chat Beside Video in Landscape & End User & Extends \textit{UC-09} for Y
 \textbf{Preconditions} & The user is inside a room. \\
 \textbf{Postconditions} & The invite code is on the clipboard or sent through the native share sheet. \\
 \textbf{Main Flow}
- & 1. End User taps the invite-code chip in the room header; the System copies the code and shows a ``Copied'' confirmation. \\
+ & 1. End User taps the invite-code chip in the room header; the System copies the code and shows a ``Copied!'' confirmation. \\
  & 2. Alternatively, End User opens the room menu and taps \texttt{Share Code}; the System opens the native share sheet. \\
 \textbf{Acceptance}
  & \textbf{Given} an active room, \textbf{When} the user taps the code chip, \textbf{Then} the code is copied immediately and the chip confirms it. \\
@@ -405,7 +403,7 @@ UC-11 & Chat Beside Video in Landscape & End User & Extends \textit{UC-09} for Y
  & 2. System validates the code and joins the room's real-time channel. \\
  & 3. \textbf{Include (UC-06):} the client measures its clock offset and aligns playback to the room's authoritative timestamp. \\
 \textbf{Exceptions}
- & \textbf{E1. Invalid or closed room:} ``Room not found or session ended.'' \\
+ & \textbf{E1. Malformed code:} the app rejects it without a request: ``Room codes are 6 characters.'' or ``Room codes only use letters A--Z and numbers 0--9.'' \textbf{E2. Invalid or closed room:} ``Room not found or session ended.'' \\
 \textbf{Acceptance}
  & \textbf{Given} a room playing at position $t$, \textbf{When} a participant enters its code, \textbf{Then} they join within $< 1.5\text{ s}$ and play from $t$ within the UC-06 drift bounds. \\
 \end{longtable}
@@ -476,7 +474,7 @@ UC-11 & Chat Beside Video in Landscape & End User & Extends \textit{UC-09} for Y
  & \textbf{4b. Item ends:} the next queued item plays automatically. With an empty queue a Music room continues with a trending song, while a Watch Party clears the stage and shows the \texttt{Search for a video} prompt. \\
  & \textbf{4c. Mode switched:} switching modes clears the stage, and the drawer opens on the Add tab for the user who switched. \\
 \textbf{Exceptions}
- & \textbf{E1. Wrong media type:} ``Only audio songs can be queued in a Music room.'' / ``Only YouTube videos can be queued in a Watch Party.'' \\
+ & \textbf{E1. Wrong media type:} the app blocks the add with ``Only songs can be added in a Music room.'' / ``Only YouTube videos can be added in a Watch Party.''; the server enforces the same rule (``Only songs can be queued in a Music room.'' / ``Only YouTube videos can be queued in a Watch Party room.''). \\
 \textbf{Acceptance}
  & \textbf{Given} a room, \textbf{When} a user adds an item, \textbf{Then} it appears in every member's queue within $< 400\text{ ms}$, or starts playing for everyone if the stage was empty. \\
 \end{longtable}

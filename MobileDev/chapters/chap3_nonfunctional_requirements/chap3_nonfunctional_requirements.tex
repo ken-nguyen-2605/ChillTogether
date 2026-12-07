@@ -17,8 +17,8 @@ result unless it is explicitly labelled as measured.
 \midrule
 \endhead
 NFR-P01 & Screen transition & Under 300 ms P95 from tap to a stable local screen. Rooms open immediately with a skeleton (\path{room-sync-skeleton}) while the snapshot loads. \\
-NFR-P02 & REST response & Under 2 s P95 for non-streaming calls. Search results from YouTube and Audius are cached for 5 minutes on the server; suggestion calls time out after 1.5 s and degrade to an empty list. \\
-NFR-P03 & Realtime event & At most 150 ms (proposal) for chat and control delivery over Socket.IO (local server) or API Gateway WebSocket (AWS). \\
+NFR-P02 & REST response & Under 2 s P95 for non-streaming calls. Search results from YouTube and Audius are cached for 5 minutes on the server. YouTube calls time out after 4 s and Audius calls after 5 s; suggestion calls time out after 1.5 s and degrade to an empty list. The YouTube trending list uses one \texttt{videos.list} (\texttt{chart=mostPopular}, 1 quota unit, localised by \texttt{YOUTUBE\_REGION\_CODE}) instead of a 100-unit \texttt{search.list}; searches return 25 results per call. The queue drawer also caches results on the client for 5 minutes per mode and query. \\
+NFR-P03 & Realtime event & At most 150 ms (proposal) for chat and control delivery over Socket.IO, both on a local server and in the AWS deployment (WebSocket through CloudFront). \\
 NFR-P04 & First frame & At most 1.5 s (proposal) from the play action to the first audio or video frame. \\
 NFR-P05 & Synchronization & \textbf{Music:} the client estimates its clock offset with NTP-style \texttt{sync:ping} exchanges, projects the expected position from the server timestamp, and seeks when drift exceeds 300 ms (\texttt{DRIFT\_CORRECTION\_THRESHOLD\_MS}); bound $\le 500$ ms. \textbf{Watch Party:} the YouTube IFrame player cannot be nudged with 0.95$\times$/1.05$\times$ playback rates, and hard seeks cause buffering jitter. It therefore seeks only above 600 ms, adds an adaptive buffer-lag lead (initial 450 ms, capped at 1200 ms), waits a 4 s cooldown after each correction, and debounces pause events by 600 ms. \\
 NFR-P06 & Crash reliability & At least 99.9\% crash-free sessions over a 7-day acceptance run (provisional). Report the device, OS, and session count. \\
@@ -45,25 +45,34 @@ The client generates a random guest ID of the form \texttt{guest\_...}, stores i
 SecureStore (Keychain/Keystore on device; \texttt{localStorage} on web), and sends it as the
 \texttt{X-Guest-Id} header and the socket \texttt{guest\_id}. The server validates the format
 (\texttt{\^{}guest\_[a-z0-9\_-]\{8,64\}\$}) on every room and chat request and rejects invalid
-IDs with \texttt{400 INVALID\_REQUEST}. The deployed APIs are served over HTTPS and WSS through
-API Gateway. A guest ID is an anonymous identifier, not proof of identity. Signed-in accounts and
+IDs with \texttt{400 INVALID\_REQUEST}. In the deployment, HTTPS and WSS terminate at Amazon
+CloudFront, which redirects plain HTTP to HTTPS. CloudFront reaches the server container over
+HTTP on port 4000, and the instance's security group accepts that port only from CloudFront's
+origin-facing address ranges, so clients cannot bypass TLS by calling the instance directly. The
+YouTube API key is stored as an encrypted SSM parameter and injected into the container by ECS;
+it is never shipped in the app. A guest ID is an anonymous identifier, not proof of identity. Signed-in accounts and
 server-side authorization by role are future work (Chapter~\ref{chap:traceability-governance}).
 
 \textbf{NFR-S02 (input and data):} chat content is trimmed and limited to 1000 characters; the
 display name is limited to 32 characters; media IDs and room modes are validated against the
-domain rules (for example, only songs are accepted in a Music room). DynamoDB items for
-connections and cached media expire after 24 hours through the table's TTL attribute. The app
+domain rules (for example, only songs are accepted in a Music room). Cached media
+items in DynamoDB expire after 24 hours through the table's TTL attribute (connection items of
+the undeployed Lambda path use the same 24-hour TTL). The app
 collects no e-mail, password, location, or contact data. A retention and deletion policy for
 chat history must still be defined before a public release; this specification does not claim
 legal compliance.
 
-\textbf{NFR-S03 (permissions):} Android requests foreground-service media-playback permissions
-for background audio. The app requests no camera, photo, or notification permission.
+\textbf{NFR-S03 (permissions):} the Android manifest (\path{app.json}) declares
+\texttt{FOREGROUND\_SERVICE} and \texttt{FOREGROUND\_SERVICE\_MEDIA\_PLAYBACK} for background
+audio, plus \texttt{MODIFY\_AUDIO\_SETTINGS} and \texttt{RECORD\_AUDIO}. The app never records
+audio, so \texttt{RECORD\_AUDIO} is unused and should be removed (or justified) before a store
+release. The app requests no camera, photo, location, or notification permission.
 
 \section{Device and Resource Constraints}
 \textbf{NFR-D01:} the app targets the minimum Android and iOS versions supported by Expo SDK~58
 (confirm the exact versions in the Expo SDK~58 release notes). It supports portrait and
-landscape (\texttt{"orientation": "default"}) and Light and Dark themes. YouTube playback keeps
+landscape (\texttt{"orientation": "default"}) and Light and Dark themes (the app defaults
+to Dark, and Settings switches the theme). YouTube playback keeps
 the player at least $200\times200$ pt and never overlays it, as the YouTube IFrame API policy
 requires.
 
@@ -72,6 +81,13 @@ requires.
 audio and chat, below 350 MB for video sessions, and sustained CPU below 30\% of one core.
 Profile these on documented reference devices and revise the budgets if the baseline requires it.
 
-\textbf{NFR-D03 (backend scale and cost):} the AWS deployment uses on-demand resources: Lambda
-functions (Node.js 22, 256 MB, 15 s timeout) and a pay-per-request DynamoDB table, so idle
-cost is near zero and capacity scales with traffic.
+\textbf{NFR-D03 (backend scale and cost):} the AWS deployment is sized for a class demo at
+free-tier cost. One server container runs on a single EC2 \texttt{t3.micro} instance
+(ECS-optimized Amazon Linux 2023, CPU credits set to \texttt{standard} so no surplus credits are
+billed). The container reserves 256 MiB and is capped at 768 MiB. The DynamoDB table is
+provisioned at 10 read and 10 write capacity units on both the table and its GSI, inside the
+always-free tier; a configuration switch (\texttt{dynamoOnDemand}) changes it to
+pay-per-request. CloudFront and CloudWatch Logs (kept 7 days) also fit their free tiers. The
+deployment does not scale horizontally: Socket.IO rooms live in one process, so more instances
+would need a shared adapter (for example Redis) and sticky sessions
+(Chapter~\ref{chap:traceability-governance}).

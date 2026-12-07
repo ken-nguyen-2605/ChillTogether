@@ -53,11 +53,13 @@ technologies.
 \hline
 \textbf{Persistence drivers} & In-memory, \textbf{PostgreSQL} (\texttt{pg}), \textbf{Amazon DynamoDB} & Chosen at start-up: DynamoDB when \texttt{DYNAMODB\_TABLE\_NAME} is set, otherwise PostgreSQL when \texttt{DATABASE\_URL} is set, otherwise in-memory for local development and tests. \\
 \hline
-\textbf{Cloud \& IaC} & AWS Lambda (Node.js 22), API Gateway v2 (HTTP + WebSocket), DynamoDB; \textbf{Pulumi} & Serverless deployment target provisioned as code in \texttt{server/infra}: separate \texttt{media}, \texttt{rooms}, and \texttt{realtime} functions and one pay-per-request table. \\
+\textbf{Cloud \& IaC} & Amazon ECS on EC2, ECR, CloudFront, DynamoDB, SSM Parameter Store, CloudWatch Logs; \textbf{Pulumi} (TypeScript, with \path{@pulumi/docker-build}) & One \texttt{prod} stack in \path{server/infra}: Pulumi builds the server's Docker image, pushes it to ECR, and runs it as an ECS service on one \texttt{t3.micro} instance behind CloudFront, with a provisioned DynamoDB table. One \texttt{pulumi destroy} removes everything. \\
+\hline
+\textbf{App delivery} & \textbf{EAS Build}, \textbf{EAS Update}, Expo Go & The \texttt{preview} build profile produces an installable Android APK; iPhone testers open the \texttt{preview} update branch in Expo Go. Both point to the deployed API through \texttt{EXPO\_PUBLIC\_API\_URL}. \\
 \hline
 \textbf{External services} & \textbf{YouTube Data API v3}, \textbf{Audius API} & Video search and trending (\texttt{chart=mostPopular}); song search, trending, and audio streams. Both are proxied and cached by the server so the API key never ships in the app. \\
 \hline
-\textbf{Quality} & ESLint, Prettier, \texttt{tsc}, \texttt{node:test} via \texttt{tsx}, GitHub Actions & The \textit{Quality Check} workflow runs lint, format check, type check, and tests for both packages on every pull request to \texttt{main}. \\
+\textbf{Quality} & ESLint, Prettier, \texttt{tsc}, \texttt{node:test} via \texttt{tsx}, GitHub Actions & The \textit{Quality Check} workflow runs lint, format check, type check, and tests for both packages on every pull request to \texttt{main}. The manually triggered \textit{Deploy Server} workflow runs \texttt{pulumi preview}, \texttt{up}, or \texttt{destroy}, signing in to AWS through GitHub OIDC (no stored AWS keys). \\
 \end{longtable}
 }
 
@@ -70,9 +72,9 @@ technologies.
 
 \subsection{Why One Backend Codebase with Swappable Drivers}
 \begin{itemize}
-    \item \textbf{Unified Express + Socket.IO process:} the local server (\path{local-dev-server.ts}) mounts REST routes and the Socket.IO gateway on one HTTP server. Rooms generate bursty, I/O-bound traffic (provider searches, playback events, chat) that a single Node.js event loop handles well.
-    \item \textbf{Same use cases, different infrastructure:} controllers and use cases depend on repository interfaces (\texttt{IRoomRepository}, \texttt{IMediaCatalogRepository}, \texttt{IConnectionRepository}). The memory, PostgreSQL, and DynamoDB implementations all pass the same behavior tests, and the Lambda handlers reuse the same controllers.
-    \item \textbf{Atomic room updates:} queue reordering and mode switching are done in one transaction (PostgreSQL) or one conditional write (DynamoDB), so concurrent edits from several members cannot corrupt the queue.
+    \item \textbf{Unified Express + Socket.IO process:} the server entry point (\path{local-dev-server.ts}, started by \path{index.ts}) mounts REST routes and the Socket.IO gateway on one HTTP server. The same process runs on a developer machine and, packaged by the server's \path{Dockerfile}, in the deployed ECS container. Rooms generate bursty, I/O-bound traffic (provider searches, playback events, chat) that a single Node.js event loop handles well.
+    \item \textbf{Same use cases, different infrastructure:} controllers and use cases depend on repository interfaces (\texttt{IRoomRepository}, \texttt{IMediaCatalogRepository}, \texttt{IConnectionRepository}). The memory, PostgreSQL, and DynamoDB implementations all pass the same behavior tests. Lambda handlers (\path{frameworks-and-drivers/lambda}) that reuse the same controllers remain in the codebase, but they are not deployed.
+    \item \textbf{Room update consistency:} every room change (playback, queue add and reorder, track change, mode switch, session start, participant count) goes through one repository method, \texttt{updateRoom(groupId, mutate)}, which owns the read--change--write, so two members who change the same room at the same moment never overwrite each other. PostgreSQL runs it in one transaction with an advisory lock on the group ID and \texttt{SELECT \ldots{} FOR UPDATE}. The DynamoDB driver used in the deployment uses \textbf{optimistic locking}: the room item carries a \texttt{version}, the write is a conditional \texttt{PutItem} that succeeds only if the version is unchanged, and on a conflict the server re-reads the room and re-applies the change (up to 8 attempts, then \texttt{409 ROOM\_UPDATE\_CONFLICT}). The in-memory driver uses a per-room lock. Because a change may be applied more than once, broadcasts are sent only after the update has been stored. This also means that two simultaneous session starts cannot both succeed.
 \end{itemize}
 
 % ==============================================================================
@@ -109,40 +111,41 @@ only metadata and synchronization events pass through the backend.
     \scriptsize SecureStore: guest ID, name, theme
 };
 
-% Backend: one codebase, two runtimes
-\node[box, minimum width=4.8cm, minimum height=2.3cm] (backend) at (9.0,1.45) {
+% Backend: one server, run locally or as an ECS container behind CloudFront
+\node[box, minimum width=4.8cm, minimum height=2.7cm] (backend) at (9.0,1.6) {
     \textbf{Unified Node.js Server}\\
     \scriptsize Express REST \texttt{/api/v1/*} + Socket.IO\\
     \scriptsize Controllers $\rightarrow$ Use Cases\\
-    \scriptsize YouTube / Audius proxy (5 min cache)
+    \scriptsize YouTube / Audius proxy (5 min cache)\\[3pt]
+    \scriptsize \textbf{AWS:} Docker container on ECS\\
+    \scriptsize (one EC2 \texttt{t3.micro}, image in ECR)
 };
-\node[box, fill=white, dashed, minimum width=4.8cm, minimum height=2.1cm] (aws) at (9.0,-1.6) {
-    \textbf{AWS Serverless Target (Pulumi)}\\
-    \scriptsize HTTP API $\rightarrow$ \texttt{media}, \texttt{rooms} Lambdas\\
-    \scriptsize WebSocket API $\rightarrow$ \texttt{realtime} Lambda\\
-    \scriptsize same controllers and use cases
+\node[box, fill=white, minimum width=4.8cm, minimum height=1.6cm] (cdn) at (9.0,-1.6) {
+    \textbf{Amazon CloudFront}\\
+    \scriptsize HTTPS / WSS termination, no caching\\
+    \scriptsize origin port 4000 open to CloudFront only
 };
-\node[draw=gray!70!black, dotted, thick, rounded corners=6pt, fit=(backend)(aws), inner sep=7pt] (tier) {};
-\node[anchor=south, font=\scriptsize\itshape, text=gray!40!black] at (tier.north) {Backend: one codebase, two runtimes};
+\node[draw=gray!70!black, dotted, thick, rounded corners=6pt, fit=(backend)(cdn), inner sep=7pt] (tier) {};
+\node[anchor=south, font=\scriptsize\itshape, text=gray!40!black] at (tier.north) {Backend: one server, local or on AWS (Pulumi \texttt{prod} stack)};
 
 % Data stores (driver chosen at start-up)
-\node[dbbox] (mem) at (14.9,2.25) {\textbf{In-memory}\\\tiny default (dev, tests)};
-\node[dbbox] (pg) at (14.9,0.55) {\textbf{PostgreSQL}\\\tiny if \texttt{DATABASE\_URL}};
-\node[dbbox] (ddb) at (14.9,-1.6) {\textbf{DynamoDB}\\\tiny if \texttt{DYNAMODB\_TABLE\_NAME}};
+\node[dbbox] (mem) at (14.9,2.8) {\textbf{In-memory}\\\tiny default (dev, tests)};
+\node[dbbox] (pg) at (14.9,0.95) {\textbf{PostgreSQL}\\\tiny if \texttt{DATABASE\_URL}};
+\node[dbbox] (ddb) at (14.9,-1.15) {\textbf{DynamoDB}\\\tiny if \texttt{DYNAMODB\_TABLE\_NAME}\\\tiny (AWS deployment)};
 
 % External providers
 \node[extbox] (yt) at (0.9,-5.4) {\textbf{YouTube}\\\scriptsize Data API v3 $\cdot$ IFrame player};
 \node[extbox] (audius) at (9.6,-5.4) {\textbf{Audius}\\\scriptsize search $\cdot$ trending $\cdot$ streams};
 
 % Client <-> backend
-\draw[arrow, <->] (client.east |- 0,2.0) -- node[lbl, above=2pt]{HTTPS REST (JSON)} (backend.west |- 0,2.0);
-\draw[arrow, <->] (client.east |- 0,0.8) -- node[lbl, below=2pt]{Socket.IO events} (backend.west |- 0,0.8);
-\draw[arrow, <->, dashed] (client.east |- 0,-1.6) -- node[lbl, above=2pt]{HTTPS / WSS} (aws.west);
+\draw[arrow, <->, dashed] (client.east |- 0,1.6) -- node[lbl, above=2pt]{local dev:\\REST + Socket.IO} (backend.west |- 0,1.6);
+\draw[arrow, <->] (client.east |- 0,-1.6) -- node[lbl, above=2pt]{deployed: HTTPS REST\\+ Socket.IO over WSS} (cdn.west);
+\draw[arrow, <->] (cdn.north) -- node[lbl, right=2pt]{HTTP :4000} (backend.south);
 
 % Backend <-> stores
 \draw[arrow, <->] (backend.east) -- (mem.west);
 \draw[arrow, <->] (backend.east) -- (pg.west);
-\draw[arrow, <->] (aws.east) -- (ddb.west);
+\draw[arrow, <->] (backend.east) -- (ddb.west);
 
 % Providers
 \draw[arrow] ([xshift=0.6cm]tier.south) -- node[lbl, right=2pt, pos=0.45]{catalog search\\(server-side API key)} ([xshift=0.6cm]tier.south |- audius.north);
@@ -160,7 +163,9 @@ only metadata and synchronization events pass through the backend.
     \item \textbf{REST control plane:} media search and suggestions, room creation with media (\texttt{POST} \path{/api/v1/groups/:id/session/start}), join by invite code (\texttt{POST} \path{/api/v1/rooms/join}), and chat persistence and history. Room and chat routes require the \texttt{X-Guest-Id} header (Chapter~\ref{chap:data-api}).
     \item \textbf{Real-time plane:} Socket.IO connections join a room channel keyed by the group ID. The server broadcasts \texttt{session:state\_updated}, \texttt{queue:updated}, \texttt{chat:message}, \texttt{room:mode\_switched}, and \texttt{room:participants\_updated}. All state changes go through the server, which stamps them with \texttt{server\_timestamp\_ms}.
     \item \textbf{Direct media plane:} audio streams come straight from Audius, and video plays in the YouTube IFrame player, so the backend never carries media bytes.
-    \item \textbf{Deployment:} for development and the demo, the Express + Socket.IO server runs locally (or in any Node.js host) with the in-memory or PostgreSQL driver; the app points to it with \texttt{EXPO\_PUBLIC\_API\_URL}. A serverless deployment is provisioned with Pulumi: the \texttt{media} and \texttt{rooms} Lambdas sit behind an HTTP API, and the \texttt{realtime} Lambda sits behind a WebSocket API with action-based routing (\texttt{\$request.body.action}) and a connection table in DynamoDB. The mobile client currently speaks the Socket.IO protocol, so the WebSocket Lambda path needs a thin client adapter before production use (Chapter~\ref{chap:traceability-governance}).
+    \item \textbf{Local development:} the Express + Socket.IO server runs on a developer machine with the in-memory (or PostgreSQL) driver, and the app points to it with \texttt{EXPO\_PUBLIC\_API\_URL}.
+    \item \textbf{AWS deployment:} a single Pulumi stack (\texttt{prod}, region \texttt{ap-southeast-1}) in \path{server/infra} provisions all resources. Pulumi builds the server's Docker image (\texttt{linux/amd64}) and pushes it to ECR. An ECS service on the EC2 launch type runs one task on one \texttt{t3.micro} container instance (bridge networking, host port 4000), with a container health check on \path{/health}, a deployment circuit breaker that rolls back a failing release, and ECS Exec for shell access instead of SSH. The task role grants access only to the DynamoDB table; the YouTube API key is an SSM SecureString injected at task start; logs go to CloudWatch. CloudFront is the public HTTPS endpoint, forwarding all headers and query strings with caching disabled so that REST calls, the \texttt{X-Guest-Id} header, and the Socket.IO WebSocket upgrade reach the server. The origin is the instance's public DNS name; there is no Elastic IP, because a deploy replaces only the container. A release is started from GitHub Actions (\textit{Deploy Server} workflow, \texttt{up}), which builds the new image, registers a new task definition, and lets ECS replace the container (about 10--30 s of downtime with one instance). The YouTube key and the trending region (\texttt{YOUTUBE\_REGION\_CODE}, \texttt{VN}) come from a GitHub secret and a repository variable.
+    \item \textbf{App delivery:} the Android app is built in the cloud with EAS Build (\texttt{preview} profile, APK). iPhone testers scan the project in Expo Go and load the latest JavaScript bundle from the EAS Update \texttt{preview} branch. Both builds use the CloudFront URL as \texttt{EXPO\_PUBLIC\_API\_URL} and \texttt{EXPO\_PUBLIC\_USE\_MOCKS=false}.
     \item \textbf{Mock mode:} with \texttt{EXPO\_PUBLIC\_USE\_MOCKS=true} the app uses in-process mock repositories, so the UI can be demonstrated without a backend.
 \end{enumerate}
 
@@ -254,7 +259,7 @@ databases. Figure~\ref{fig:clean_architecture} shows the mobile client.
 \path{application-business-rules} (\texttt{SearchMediaUseCase}, room and realtime use cases,
 repository interfaces); \path{interface-adapters} (\texttt{MediaController},
 \texttt{RoomController}, \texttt{RealtimeController}, response presenter, guest identity
-validation); and \path{frameworks-and-drivers} (Express/Socket.IO server, Lambda handlers,
+validation); and \path{frameworks-and-drivers} (Express/Socket.IO server, undeployed Lambda handlers,
 memory/PostgreSQL/DynamoDB repositories, YouTube and Audius providers, and the dependency
 container).
 

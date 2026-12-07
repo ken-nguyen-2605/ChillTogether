@@ -15,9 +15,9 @@
 Student survey & Proposal: quick survey of 50; 84\% share links, 35\% watch immediately, 78\% want in-chat sync. & Questionnaire, dates, and raw data absent; do not generalize. \\
 Interviews & None. & Do not fabricate quotations. \\
 Competitors & Qualitative desk comparison (Chapter~\ref{chap:executive-summary}). & Not a current benchmark. \\
-Implementation & Working mobile app and backend in the project repository (pnpm + Turborepo monorepo). & Runs locally with Expo and the Node.js server; AWS stack defined with Pulumi. \\
-Automated tests & 34 tests in five suites (Table~\ref{tab:automated-tests}); CI runs them on pull requests. & 32 pass, 2 skipped (need \texttt{TEST\_DATABASE\_URL}), 0 fail on 6 December 2026. \\
-Screens & Implemented screens (Chapter~\ref{chap:uiux}) and Assignment 01 Figma mockups. & Some screenshots still pending. \\
+Implementation & Working mobile app and backend in the project repository (pnpm + Turborepo monorepo). & Runs locally with Expo and the Node.js server. Deployed to AWS (Pulumi \texttt{prod} stack, \textit{Deploy Server} workflow); on 7 December 2026 \path{/health} through CloudFront returned \texttt{"database": "connected"} (the DynamoDB driver is active; the endpoint does not query the table) and a Socket.IO WebSocket connection through CloudFront succeeded. Android APK built with EAS Build; iPhone runs through Expo Go and EAS Update. \\
+Automated tests & 46 tests in six suites (Table~\ref{tab:automated-tests}); CI runs them on pull requests. & All 46 pass on 7 December 2026, run with a PostgreSQL 16 test database so the persistence tests also ran. \\
+Screens & Implemented screens and Figma mockups (Chapter~\ref{chap:uiux}). & Some screenshots still pending. \\
 Measurements & None yet. & Latency, drift, battery, memory: see TC-11, TC-13. \\
 \bottomrule
 \end{longtable}
@@ -25,11 +25,12 @@ Measurements & None yet. & Latency, drift, battery, memory: see TC-11, TC-13. \\
 \section{Automated test evidence}
 Each suite runs with Node's built-in test runner through \texttt{tsx}
 (\texttt{pnpm --filter <package> run <script>}). The GitHub Actions \textit{Quality Check}
-workflow runs lint, format check, type check, and these suites for both packages; in CI a
-PostgreSQL service is provided, so the two persistence tests also run there.
+workflow runs lint, format check, type check, and these suites for both packages. The three
+PostgreSQL persistence tests are skipped unless \texttt{TEST\_DATABASE\_URL} points to a test
+database; CI provides one, and the local run below used a PostgreSQL 16 container.
 
 \begin{longtable}{@{}p{1.0cm}p{3.6cm}p{\dimexpr\textwidth-7.8cm-8\tabcolsep\relax}p{1.2cm}p{1.6cm}@{}}
-\caption{Automated test suites and results (local run, 6 December 2026)}\label{tab:automated-tests}\\
+\caption{Automated test suites and results (local run with PostgreSQL, 7 December 2026)}\label{tab:automated-tests}\\
 \toprule
 \textbf{ID} & \textbf{Suite (script)} & \textbf{What it checks} & \textbf{Tests} & \textbf{Result} \\
 \midrule
@@ -40,11 +41,12 @@ PostgreSQL service is provided, so the two persistence tests also run there.
 \endhead
 AT-01 & mobile \texttt{test:guest} & Guest ID stays stable across concurrent calls and restarts; invalid stored IDs are replaced; storage failure falls back to memory; requests send one identity and surface server errors. & 4 & 4 pass \\
 AT-02 & mobile \texttt{test:chat} & SQLite keeps the latest 100 sent messages per room plus pending ones; legacy table migration; offline PENDING messages flush idempotently on reconnect; 4xx becomes FAILED and retries with the same \texttt{client\_message\_id}; two clients sync chat and reactions against a real server; display name rules; recent media keeps the latest 10. & 7 & 7 pass \\
-AT-03 & server \texttt{test:guest} & Guests discover media and use room routes without an account; two guest sockets stay consistent for host, chat, queue, and mode; Lambda routes accept the same identity; PostgreSQL persistence. & 4 & 3 pass, 1 skipped \\
+AT-03 & server \texttt{test:guest} & Guests discover media and use room routes without an account; two guest sockets stay consistent for host, chat, queue, and mode; the (undeployed) Lambda routes accept the same identity; PostgreSQL persistence. & 4 & 4 pass \\
 AT-04 & server \path{test:room-mode} & Mode switch resets media/queue/history but keeps room and chat; repeated, invalid, and failed switches; NEXT/PREV and autoplay; joiners keep the playback position; Watch Party queue (first video plays at once, songs rejected); last video clears the stage. & 12 & 12 pass \\
-AT-05 & server \texttt{test:chat} & Messages persist once and broadcast once (also under concurrent duplicates); empty, oversized, and invalid messages are rejected; history limit 1--100 in order; REST + Socket.IO end to end; PostgreSQL persistence. & 7 & 6 pass, 1 skipped \\
+AT-05 & server \texttt{test:chat} & Messages persist once and broadcast once (also under concurrent duplicates); empty, oversized, and invalid messages are rejected; history limit 1--100 in order; REST + Socket.IO end to end; PostgreSQL persistence. & 7 & 7 pass \\
+AT-06 & server \path{test:concurrency} & Simultaneous room edits are never lost on the memory, DynamoDB, and PostgreSQL drivers: ten parallel queue adds are all kept, a parallel reorder and add are both kept, and only one of two parallel session starts succeeds. DynamoDB (fake client with atomic condition checks): writes conflict and retry, give up with \texttt{ROOM\_UPDATE\_CONFLICT} after 8 attempts, report a room deleted mid-update as not found, and upgrade items without a version. & 12 & 12 pass \\
 \midrule
- & \textbf{Total} & & \textbf{34} & \textbf{32 pass, 2 skipped} \\
+ & \textbf{Total} & & \textbf{46} & \textbf{46 pass} \\
 \bottomrule
 \end{longtable}
 
@@ -79,5 +81,6 @@ TC-10 & Appearance & Switch Light/Dark in Settings; every tab and the room updat
 TC-11 & Latency & Measure tap-to-screen, REST, event delivery, and first frame on the agreed network profile. & NFR-P01--P04 \\
 TC-12 & Reconnect & During playback disable network for 10 s on B; header shows ``Reconnecting''; after restoring, B realigns within 5 s. & NFR-O02 \\
 TC-13 & Device \& resources & Background audio with screen locked; battery, memory, and CPU over 30 minutes on named devices. & NFR-D01--D02 \\
+TC-14 & Deployment smoke test & After a \textit{Deploy Server} \texttt{up} run, open \path{/health} on the CloudFront URL (\texttt{"status": "ok"}, \texttt{"database": "connected"}); install the EAS APK on Android and open the EAS Update in Expo Go on iPhone; create a room on one device and join it from the other over mobile data. Redeploy while the room is open: both clients show ``Reconnecting'', then resync, and the room and chat are still there (they are stored in DynamoDB). & NFR-S01, NFR-D03 \\
 \bottomrule
 \end{longtable}
