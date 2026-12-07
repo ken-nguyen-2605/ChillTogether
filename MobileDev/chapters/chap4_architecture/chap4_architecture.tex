@@ -237,9 +237,9 @@ databases. Figure~\ref{fig:clean_architecture} shows the mobile client.
 
     \item \textbf{Layer 2 --- Application Business Rules:} each use case has an interface in \texttt{usecases/} and an implementation in \texttt{interactors/}:
     \begin{itemize}
-        \item \textit{Discovery and rooms:} \texttt{SearchMedia}, \texttt{GetSearchSuggestions}, \texttt{GetRecentSearches}, \texttt{RemoveRecentSearch}, \texttt{AutoCreateRoom} (UC-03), \texttt{ShareInviteCode} (UC-04), \texttt{JoinRoomByCode} (UC-05).
-        \item \textit{Playback and queue:} \texttt{SyncPlayState}, \texttt{ObserveRoomSync}, \texttt{ResyncRoom}, \texttt{ChangeTrack} (UC-06), \texttt{AddSongToQueue} (UC-07), \texttt{ReorderSongQueue}, \texttt{ObserveSongQueue} (UC-08).
-        \item \textit{Chat and mode:} \texttt{ChatWhilePlaying}, \texttt{SendChatMessage}, \texttt{LoadCachedChatHistory} (UC-09, UC-11), \texttt{ChangeRoomType} (UC-10).
+        \item \textit{Discovery and rooms:} \texttt{SearchMedia} (UC-04), \texttt{GetSearchSuggestions}, \texttt{GetRecentSearches}, \texttt{RemoveRecentSearch} (UC-05), \texttt{AutoCreateRoom} (UC-06, UC-07), \texttt{ShareInviteCode} (UC-08), \texttt{JoinRoomByCode} (UC-09).
+        \item \textit{Playback and queue:} \texttt{SyncPlayState}, \texttt{ObserveRoomSync}, \texttt{ResyncRoom} (UC-11), \texttt{ChangeTrack} (UC-12), \texttt{AddSongToQueue} (UC-13), \texttt{ReorderSongQueue}, \texttt{ObserveSongQueue} (UC-14).
+        \item \textit{Chat and mode:} \texttt{ChatWhilePlaying}, \texttt{SendChatMessage}, \texttt{LoadCachedChatHistory} (UC-15), \texttt{ChangeRoomType} (UC-17).
         \item \textit{Repository interfaces:} \texttt{IMediaRepository}, \texttt{IRoomSyncRepository}, \texttt{ISongQueueRepository}, \texttt{IChatRepository}, and \texttt{ISearchHistoryRepository}. Interactors depend only on these interfaces.
     \end{itemize}
 
@@ -272,10 +272,10 @@ The three diagrams below model the main flows of Chapter~\ref{chap:requirements}
 are requests or emitted events; dashed arrows are responses or server broadcasts.
 
 % ------------------------------------------------------------------------------
-\subsection{Flow 1: Search, Auto-Create Room, Share and Join (UC-03 -- UC-05)}
-Searching returns the Top Result and the Songs/YouTube carousels (UC-03). Tapping an item creates
-a room with that media and an invite code; the host shares the code (UC-04), and a participant
-joins and aligns playback with the room clock (UC-05, including UC-06).
+\subsection{Flow 1: Search, Auto-Create Room, Share and Join (UC-04 -- UC-09)}
+Searching returns the Top Result and the Songs/YouTube carousels (UC-04). Tapping an item creates
+a room with that media and an invite code (UC-06); the host shares the code (UC-08), and a participant
+joins and aligns playback with the room clock (UC-09, using the UC-11 rules).
 
 \begin{figure}[H]
 \centering
@@ -307,16 +307,16 @@ joins and aligns playback with the room clock (UC-05, including UC-06).
 \seqself{13.4}{-10.5}{clock offset $\rightarrow$\\seek to projected position}
 \end{tikzpicture}
 \end{adjustbox}
-\caption{Sequence Diagram: Search, Auto-Create Room, Share and Join (UC-03 -- UC-05)}
+\caption{Sequence Diagram: Search, Auto-Create Room, Share and Join (UC-04 -- UC-09)}
 \label{fig:seq_room_lifecycle}
 \end{figure}
 
 % ------------------------------------------------------------------------------
-\subsection{Flow 2: Playback Sync and Shared Queue (UC-06 -- UC-08)}
+\subsection{Flow 2: Playback Sync and Shared Queue (UC-11 -- UC-14)}
 A control action is stamped by the server and broadcast; each client projects the expected
-position and corrects drift (UC-06). Adding to the queue either appends the item or, when the
-stage is empty, starts it immediately (UC-07). When an item ends, the room advances to the next
-queued item.
+position and corrects drift (UC-11). Adding to the queue either appends the item or, when the
+stage is empty, starts it immediately (UC-13). When an item ends, the room advances to the next
+queued item (UC-12).
 
 \begin{figure}[H]
 \centering
@@ -356,17 +356,17 @@ queued item.
 \seqret{4.2}{11.6}{-12.0}{session:state\_updated + queue:updated (both members)}
 \end{tikzpicture}
 \end{adjustbox}
-\caption{Sequence Diagram: Synchronized Playback and Shared Queue (UC-06 -- UC-08)}
+\caption{Sequence Diagram: Synchronized Playback and Shared Queue (UC-11 -- UC-14)}
 \label{fig:seq_sync_queue}
 \end{figure}
 
 \noindent The \texttt{expected\_media\_id} in \texttt{session:change\_track} makes the advance idempotent: when several members reach the end at the same moment, only the first request advances the track and the others are ignored.
 
 % ------------------------------------------------------------------------------
-\subsection{Flow 3: Chat, Landscape Chat Panel and Room Mode Switch (UC-09 -- UC-11)}
-Messages are cached as pending, persisted idempotently, and broadcast (UC-09). In a landscape
-Watch Party, Chat opens a side panel without covering the video (UC-11). Switching the room mode
-clears media, queue, and history for everyone while keeping members and chat (UC-10).
+\subsection{Flow 3: Chat, Landscape Chat Panel and Room Mode Switch (UC-15 -- UC-17)}
+Messages are cached as pending, persisted idempotently, and broadcast (UC-15). In a landscape
+Watch Party (UC-16), Chat opens a side panel without covering the video (UC-15, landscape layout). Switching the room mode
+clears media, queue, and history for everyone while keeping members and chat (UC-17).
 
 \begin{figure}[H]
 \centering
@@ -399,6 +399,6 @@ clears media, queue, and history for everyone while keeping members and chat (UC
 \seqself{0}{-9.7}{switch layout}
 \end{tikzpicture}
 \end{adjustbox}
-\caption{Sequence Diagram: Chat, Landscape Chat Panel and Room Mode Switch (UC-09 -- UC-11)}
+\caption{Sequence Diagram: Chat, Landscape Chat Panel and Room Mode Switch (UC-15 -- UC-17)}
 \label{fig:seq_chat_mode}
 \end{figure}

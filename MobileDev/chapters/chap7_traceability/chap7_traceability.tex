@@ -19,19 +19,20 @@ acceptance test case.
 \textbf{Req.} & \textbf{Requirement} & \textbf{Use case} & \textbf{Screen} & \textbf{Implementing components / contracts} & \textbf{Verified by} \\
 \midrule
 \endhead
-FR-01 / US-01 & Guest access \& display name & UC-01, UC-02 & Onboarding, Settings & \texttt{DevicePreferencesRepository}, \texttt{DisplayNameStore}, \texttt{X-Guest-Id}, \texttt{resolveGuestId} & AT-01--03, TC-01 \\
-FR-02 / US-02 & Unified search \& auto-room play & UC-03 & Feed, Search, History & \texttt{SearchMedia}, \texttt{AutoCreateRoom}, \texttt{GET /media}, \texttt{POST} \path{/groups/:id/session/start}, YouTube/Audius proxy & AT-03, TC-02 \\
-FR-03 / US-02 & Invite code, join \& persistence & UC-04, UC-05 & Room header, Feed code bar & \texttt{ShareInviteCode}, \texttt{JoinRoomByCode}, \texttt{POST} \path{/rooms/join}, \texttt{room:join} & AT-03, TC-03 \\
-FR-04 / US-03 & Synchronized playback & UC-06 & Music Room, Watch Party & \texttt{SyncPlayState}, \texttt{useAudioSyncPlayer}, \texttt{YoutubeSyncPlayer}, \texttt{session:control\_action}, \texttt{sync:ping} & AT-04, TC-04, TC-05 \\
-FR-05 / US-03 & Shared queue (both modes) & UC-07, UC-08 & Up next row, queue drawer & \texttt{AddSongToQueue}, \texttt{ReorderSongQueue}, \texttt{queue:add}, \texttt{queue:reorder}, \texttt{session:change\_track}, \texttt{updateRoom} & AT-04, AT-06, TC-06 \\
-FR-06 / US-04 & Real-time chat \& cache & UC-09 & Room chat & \texttt{ChatWhilePlaying}, SQLite \texttt{messages}, \texttt{POST} \path{/groups/:id/messages}, \texttt{chat:message} & AT-02, AT-05, TC-07 \\
-FR-07 / US-04 & Room mode switch & UC-10 & Room menu & \texttt{ChangeRoomType}, \texttt{room:mode\_switch}, \texttt{room:mode\_switched} & AT-04, AT-06, TC-08 \\
-FR-08 / US-05 & Landscape chat panel & UC-11 & Landscape Watch Party & \texttt{RoomScreen} landscape split view, \texttt{useFullscreenOrientation}, \path{expo-screen-orientation} & TC-09 \\
-FR-09 & Light / Dark appearance & UC-01, UC-02 & Onboarding, Settings, all & \texttt{ThemeProvider}, \texttt{AppearancePicker}, \texttt{palette.json}, \texttt{ThemePreferenceStore} & TC-10 \\
-FR-10 & Floating reactions & -- & -- & Not implemented (quick reactions are sent as chat messages) & -- \\
-NFR-P01--P04 & Latency targets & UC-03--09 & All & Skeleton states, 5-minute provider cache, Socket.IO & TC-11 (to measure) \\
-NFR-P05 & Drift bounds & UC-06 & Players & NTP-style offset, 300/600 ms thresholds, lead compensation & AT-04, TC-04, TC-05 \\
-NFR-O01/O02 & Offline \& reconnect & UC-06, UC-09 & Room status, chat & SQLite cache, PENDING/FAILED retry, \texttt{ResyncRoom}, foreground resync & AT-02, TC-07, TC-12 \\
+FR-01 / US-01, US-02 & Guest access \& display name & UC-01, UC-02 & Onboarding, Settings & \texttt{DevicePreferencesRepository}, \texttt{DisplayNameStore}, \texttt{X-Guest-Id}, \texttt{resolveGuestId} & AT-01--03, TC-01, TC-18 \\
+FR-02 / US-04, US-05 & Media discovery \& search with suggestions & UC-04, UC-05 & Feed, Search & \texttt{SearchMedia}, \texttt{GetSearchSuggestions}, \texttt{GetRecentSearches}, SQLite \texttt{recent\_searches}, \texttt{GET /media}, \texttt{GET /media/suggestions}, YouTube/Audius/Google Suggest proxy & AT-03, TC-02, TC-15 \\
+FR-03 / US-07--US-10 & Room creation, invite code, join \& leave & UC-06, UC-08--UC-10 & Feed code bar, Room header \& menu & \texttt{AutoCreateRoom}, \texttt{ShareInviteCode}, \texttt{JoinRoomByCode}, \texttt{POST} \path{/groups/:id/session/start}, \texttt{POST} \path{/rooms/join}, \texttt{room:join}/\texttt{room:leave} & AT-03, TC-02, TC-03, TC-17 \\
+FR-04 / US-11 & Synchronized playback & UC-11 & Music Room, Watch Party & \texttt{SyncPlayState}, \texttt{useAudioSyncPlayer}, \texttt{YoutubeSyncPlayer}, \texttt{session:control\_action}, \texttt{sync:ping} & AT-04, TC-04, TC-05 \\
+FR-05 / US-12--US-14 & Shared queue \& track navigation & UC-12--UC-14 & Up next row, queue drawer, track controls & \texttt{ChangeTrack}, \texttt{AddSongToQueue}, \texttt{ReorderSongQueue}, \texttt{queue:add}, \texttt{queue:reorder}, \texttt{session:change\_track}, \texttt{updateRoom} & AT-04, AT-06, TC-06 \\
+FR-06 / US-15, US-16 & Real-time chat, reactions \& cache & UC-15 & Room chat (portrait and landscape) & \texttt{ChatWhilePlaying}, SQLite \texttt{messages}, \texttt{POST} \path{/groups/:id/messages}, \texttt{chat:message} & AT-02, AT-05, TC-07 \\
+FR-07 / US-19 & Room mode switch & UC-17 & Room menu & \texttt{ChangeRoomType}, \texttt{room:mode\_switch}, \texttt{room:mode\_switched} & AT-04, AT-06, TC-08 \\
+FR-08 / US-17, US-18 & Landscape Watch Party (rotation, control rail, chat panel) & UC-16, UC-15 & Landscape Watch Party & \texttt{RoomScreen} landscape split view, \texttt{useFullscreenOrientation}, \path{expo-screen-orientation}, \path{expo-sensors} accelerometer & TC-09 \\
+FR-09 / US-03 & Light / Dark appearance & UC-03 & Onboarding, Settings, all & \texttt{ThemeProvider}, \texttt{AppearancePicker}, \texttt{palette.json}, \texttt{ThemePreferenceStore} & TC-10 \\
+FR-10 / US-06 & Playback history & UC-07 & History & \texttt{RecentMediaStore}, \texttt{HistoryScreen}, \texttt{AutoCreateRoom} & TC-16 \\
+FR-11 & Floating reactions & -- & -- & Not implemented (quick reactions are sent as chat messages) & -- \\
+NFR-P01--P04 & Latency targets & UC-04--UC-15 & All & Skeleton states, 5-minute provider cache, Socket.IO & TC-11 (to measure) \\
+NFR-P05 & Drift bounds & UC-09, UC-11 & Players & NTP-style offset, 300/600 ms thresholds, lead compensation & AT-04, TC-04, TC-05 \\
+NFR-O01/O02 & Offline \& reconnect & UC-05, UC-11, UC-15 & Room status, chat & SQLite cache, PENDING/FAILED retry, \texttt{ResyncRoom}, foreground resync & AT-02, TC-07, TC-12 \\
 NFR-S01--S03 & Security \& privacy & all & -- & Guest ID validation, HTTPS/WSS at CloudFront, CloudFront-only origin port, key in SSM, input limits, DynamoDB TTL & AT-01, AT-03, AT-05 \\
 NFR-D01--D03 & Device \& resources & all & All & Expo SDK 58, orientation default, one ECS container on an EC2 \texttt{t3.micro}, provisioned DynamoDB (10/10) & TC-13 (to measure), TC-14 \\
 \bottomrule
@@ -67,7 +68,7 @@ App delivery & Android APK from EAS Build; iPhone through Expo Go and EAS Update
     \item \textbf{Single server instance:} Socket.IO rooms and connections live in one process on one EC2 instance. Scaling out would need a shared Socket.IO adapter (for example Redis) and sticky sessions, and there is no failover if the instance stops.
     \item \textbf{Deploy downtime:} with one instance and a fixed host port, ECS stops the old container before starting the new one, so each deploy causes about 10--30 seconds of downtime; clients reconnect and resync automatically. Stopping and starting the instance changes its public DNS name, which requires another \texttt{up} run to repoint CloudFront.
     \item \textbf{Undeployed Lambda handlers:} the Lambda and WebSocket handlers in \path{server/src/frameworks-and-drivers/lambda} are kept in the code but are not deployed; their action-based WebSocket protocol would also need a client adapter, because the app uses Socket.IO.
-    \item \textbf{Floating reactions (FR-10)}, picture-in-picture, and notifications are not implemented.
+    \item \textbf{Floating reactions (FR-11)}, picture-in-picture, and notifications are not implemented.
     \item \textbf{System appearance:} the app offers Light and Dark only; following the OS setting requires \texttt{userInterfaceStyle: "automatic"} and a native rebuild.
     \item \textbf{Measurements:} latency, drift, battery, and memory targets have not yet been measured on reference devices.
 \end{itemize}

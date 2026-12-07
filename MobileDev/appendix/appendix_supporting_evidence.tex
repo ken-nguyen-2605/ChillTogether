@@ -58,7 +58,7 @@ reconnecting; battery at most 8\%/hour for background audio and 15\%/hour for vi
 brightness. Memory and CPU budgets in Chapter~\ref{chap:nfr} are provisional.
 
 \section{Manual acceptance test cases}
-\begin{longtable}{@{}p{1.0cm}p{3.0cm}p{\dimexpr\textwidth-6.8cm-6\tabcolsep\relax}p{2.0cm}@{}}
+\begin{longtable}{@{}p{1.0cm}p{2.6cm}p{\dimexpr\textwidth-6.6cm-6\tabcolsep\relax}>{\raggedright\arraybackslash}p{3.0cm}@{}}
 \caption{Manual acceptance test cases (two devices unless stated)}\label{tab:test-cases}\\
 \toprule
 \textbf{ID} & \textbf{Scenario} & \textbf{Procedure and expected result} & \textbf{Trace} \\
@@ -68,19 +68,23 @@ brightness. Memory and CPU budgets in Chapter~\ref{chap:nfr} are provisional.
 \textbf{ID} & \textbf{Scenario} & \textbf{Procedure and expected result} & \textbf{Trace} \\
 \midrule
 \endhead
-TC-01 & Onboarding & Fresh install: pick Light, enter an empty name (error), a 33-character name (error), then a valid name; Feed opens in Light and the name appears on chat messages. & FR-01, FR-09 \\
-TC-02 & Search \& play & Search ``lofi''; Top Result, Songs, and YouTube appear; tap a song; a Music room opens with an invite code and the item appears in History. & FR-02 \\
-TC-03 & Share \& join & Tap the code chip (``Copied!''), use Share Code; on device B enter the code; B joins at the same position. Wrong code shows ``Room not found or session ended.'' & FR-03 \\
-TC-04 & Music sync & A pauses, plays, and seeks; B follows; record drift (target $\le 500$ ms). & FR-04, NFR-P05 \\
-TC-05 & Watch Party sync & Seek to 05:30 on A; B aligns within $\le 600$ ms without repeated buffering. & FR-04, NFR-P05 \\
-TC-06 & Queue & Add two items, reorder by drag on B, let the current item end; the first queued item plays on both. In a Watch Party with nothing playing, the play button on a result starts the video; \texttt{Next} skips to the first queued video; a song cannot be added. & FR-05 \\
-TC-07 & Chat offline & Turn off network on A, send a message (``Queued offline''), restore network; the message arrives once on B. & FR-06, NFR-O01 \\
-TC-08 & Mode switch & A switches to YouTube Mode; B changes layout within 1 s; chat history stays; switching back does not restore the old queue. & FR-07 \\
-TC-09 & Landscape chat & In a Watch Party, rotate or tap Enter Landscape; tap Chat; the panel opens beside the video with the keyboard; the video is not covered. & FR-08 \\
-TC-10 & Appearance & Switch Light/Dark in Settings; every tab and the room update at once; restart keeps the choice. & FR-09 \\
+TC-01 & Onboarding & Fresh install (one device): pick Light; with an empty name \texttt{Start Listening} is disabled; the field stops at 32 characters; enter ``Alex Tran'' with extra spaces; Feed opens in Light and chat messages show ``Alex Tran''. Restart: Feed opens directly. & FR-01, FR-09; UC-01 AC1--2 \\
+TC-02 & Search \& play & Search ``lofi''; Top Result, Songs, and YouTube appear; tap \texttt{Songs} (only songs remain); tap a song; a Music room opens with an invite code and the item is first in History. & FR-02, FR-03; UC-04 AC1--2, UC-06 \\
+TC-03 & Share \& join & Tap the code chip (``Copied!''), use Share Code; on device B enter the code; B joins at the same position and A shows ``2 listeners''. Code ``ABC12'' shows ``Room codes are 6 characters.''; an unknown code shows ``Room not found or session ended.'' & FR-03; UC-08 AC1, UC-09 AC1--2 \\
+TC-04 & Music sync & A pauses, plays, and seeks; B follows; record drift (target $\le 500$ ms). & FR-04, NFR-P05; UC-11 AC1 \\
+TC-05 & Watch Party sync & Seek to 05:30 on A; B aligns within $\le 600$ ms without repeated buffering. & FR-04, NFR-P05; UC-11 AC1 \\
+TC-06 & Queue \& skip & Add two items, reorder by drag on B, tap \texttt{Next} on A; both play the first queued item and the queue shrinks; tap \texttt{Previous}; both return to the earlier item. Let an item end; the next queued item plays once on both. In a Watch Party with nothing playing, the play button on a result starts the video; a song cannot be added. & FR-05; UC-12 AC1--2, UC-13 AC1--2, UC-14 AC1 \\
+TC-07 & Chat offline & Turn off network on A, send a message (``Queued offline''), restore network; the message arrives once on B and the pending mark disappears. & FR-06, NFR-O01; UC-15 AC1--2 \\
+TC-08 & Mode switch & A switches to YouTube Mode; B changes layout within 1 s; chat history stays; switching back does not restore the old queue. & FR-07; UC-17 AC1 \\
+TC-09 & Landscape watch \& chat & In a Watch Party tap \texttt{Enter Landscape}: the video fills the screen and stays in sync; tap Chat: the panel opens beside the video with the keyboard and the video stays visible; tap \texttt{Exit Landscape}: portrait returns. With the phone's rotation lock on, turning the phone keeps portrait; with it off, turning the phone enters and leaves landscape. & FR-08; UC-15 AC3, UC-16 AC1--2 \\
+TC-10 & Appearance & Switch Light/Dark in Settings; every tab and the room update at once; restart keeps the choice. & FR-09; UC-03 AC1 \\
 TC-11 & Latency & Measure tap-to-screen, REST, event delivery, and first frame on the agreed network profile. & NFR-P01--P04 \\
 TC-12 & Reconnect & During playback disable network for 10 s on B; header shows ``Reconnecting''; after restoring, B realigns within 5 s. & NFR-O02 \\
 TC-13 & Device \& resources & Background audio with screen locked; battery, memory, and CPU over 30 minutes on named devices. & NFR-D01--D02 \\
 TC-14 & Deployment smoke test & After a \textit{Deploy Server} \texttt{up} run, open \path{/health} on the CloudFront URL (\texttt{"status": "ok"}, \texttt{"database": "connected"}); install the EAS APK on Android and open the EAS Update in Expo Go on iPhone; create a room on one device and join it from the other over mobile data. Redeploy while the room is open: both clients show ``Reconnecting'', then resync, and the room and chat are still there (they are stored in DynamoDB). & NFR-S01, NFR-D03 \\
+TC-15 & Search suggestions & (One device.) Search ``lofi'' once, go back, type ``lo'': ``lofi'' is listed first with a clock icon, followed by live suggestions; no results load until Search is pressed. Long-press ``lofi'' and remove it. Turn off network and type again: recent searches still show and no error appears. & FR-02; UC-05 AC1--2 \\
+TC-16 & History & (One device.) Play two items, leave each room, open History: both are listed, newest first; tap one; a new room with a new code plays it. Tap \texttt{Clear}: ``No history yet'' is shown. & FR-10; UC-07 AC1--2 \\
+TC-17 & Leave room & B leaves with the back arrow: A shows ``1 listener''. A leaves with \texttt{Leave Room}; B then enters the old code and sees ``Room not found or session ended.'' & FR-03; UC-10 AC1--2 \\
+TC-18 & Change name & (One device.) In Settings change the name and tap \texttt{Save}: ``Display name updated''; the next chat message shows the new name. & FR-01; UC-02 AC1 \\
 \bottomrule
 \end{longtable}
