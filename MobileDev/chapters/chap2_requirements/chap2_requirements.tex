@@ -178,8 +178,8 @@ AI engine \& TV app (FR-12, FR-13) & Low & High & Thankless Task & Outside a mob
     \item \textbf{Guest User (Primary Actor):} anyone using the app on their phone. A guest completes onboarding, manages their name and appearance, discovers media, starts rooms, and joins rooms by code. No account exists, so there are no administrator or registered-user roles.
     \item \textbf{Room Member (Primary Actor, specializes Guest User):} a guest who is inside a room, whether they started it or joined it. All members have the same rights: they control playback, manage the queue, chat, share the code, switch the mode, and leave.
     \item \textbf{Google Suggest (External Secondary Actor):} Google's public autocomplete service (\texttt{suggestqueries.google.com}, YouTube data set) that supplies query suggestions while the user types.
-    \item \textbf{YouTube (External Secondary Actor):} the YouTube Data API supplies video search results and trending videos; the YouTube IFrame Player plays videos in Watch Parties.
-    \item \textbf{Audius (External Secondary Actor):} the Audius music API supplies song search results, trending songs, and audio streams.
+    \item \textbf{YouTube Data API (External Secondary Actor):} supplies video search results and trending videos. The YouTube IFrame player that plays videos in a Watch Party is embedded in the app as part of its player component, so it is not modeled as an actor.
+    \item \textbf{Audius Music API (External Secondary Actor):} supplies song search results, trending songs, and the audio streams that the app plays.
 \end{itemize}
 
 \subsection{System Use Case Diagram}
@@ -225,19 +225,19 @@ Table~\ref{tab:uc_catalog} lists the use cases of Figure~\ref{fig:use_case_diagr
 UC-01 & Complete Onboarding & Guest User & Extended by UC-03 & FR-01 \\
 UC-02 & Change Display Name & Guest User & -- & FR-01 \\
 UC-03 & Switch Appearance & Guest User & Extends UC-01 & FR-09 \\
-UC-04 & Search Media & (via UC-06, UC-13) & YouTube, Audius; extends UC-06, UC-13; includes UC-05 & FR-02 \\
+UC-04 & Search Media & (via UC-06, UC-13) & YouTube Data API, Audius Music API; extends UC-06, UC-13; includes UC-05 & FR-02 \\
 UC-05 & Get Search Suggestions & (via UC-04) & Google Suggest; included by UC-04 & FR-02 \\
-UC-06 & Start Room by Playing Media & Guest User & YouTube, Audius; extended by UC-04 & FR-02, FR-03 \\
+UC-06 & Start Room by Playing Media & Guest User & YouTube Data API, Audius Music API; extended by UC-04 & FR-02, FR-03 \\
 UC-07 & Replay from History & Guest User & -- & FR-10 \\
 UC-08 & Share Invite Code & Room Member & -- & FR-03 \\
 UC-09 & Join Room by Code & Guest User & -- & FR-03, FR-04 \\
 UC-10 & Leave Room & Room Member & -- & FR-03 \\
-UC-11 & Control Playback (Play / Pause / Seek) & Room Member & YouTube, Audius & FR-04 \\
+UC-11 & Control Playback (Play / Pause / Seek) & Room Member & Audius Music API & FR-04 \\
 UC-12 & Skip to Next / Previous & Room Member & -- & FR-05 \\
-UC-13 & Add Media to Queue & Room Member & YouTube, Audius; extended by UC-04 & FR-05 \\
+UC-13 & Add Media to Queue & Room Member & YouTube Data API, Audius Music API; extended by UC-04 & FR-05 \\
 UC-14 & Reorder Queue & Room Member & -- & FR-05 \\
 UC-15 & Chat While Playing (portrait and landscape layouts) & Room Member & -- & FR-06, FR-08 \\
-UC-16 & Watch in Landscape & Room Member & YouTube (IFrame Player) & FR-08 \\
+UC-16 & Watch in Landscape & Room Member & -- & FR-08 \\
 UC-17 & Switch Room Mode & Room Member & -- & FR-07 \\
 \end{longtable}
 }
@@ -316,7 +316,7 @@ Each specification below describes the flow as implemented. Quoted strings are t
 % -------------------------------------------------------------
 \begin{ucspec}{UC-04 — Search Media}{tab:uc04}
 \textbf{Use Case} & \textbf{UC-04: Search Media} (Extends: \textit{UC-06} and \textit{UC-13} at \textit{Choose media}; Includes: \textit{UC-05}) \\
-\textbf{Actors} & \textbf{Primary:} Guest User or Room Member (through the extended use case) \quad | \quad \textbf{Secondary:} YouTube, Audius \\
+\textbf{Actors} & \textbf{Primary:} Guest User or Room Member (through the extended use case) \quad | \quad \textbf{Secondary:} YouTube Data API, Audius Music API \\
 \textbf{Preconditions} & The device is online, and the user opened a search field: the Search screen from the Feed header (\textit{UC-06}) or the search field on the Add tab of the queue drawer (\textit{UC-13}). \\
 \textbf{Postconditions} & Matching media are shown and the query is stored as a recent search; the user returns to the base use case with the chosen item. \\
 \textbf{Main Flow}
@@ -370,7 +370,7 @@ Each specification below describes the flow as implemented. Quoted strings are t
 % -------------------------------------------------------------
 \begin{ucspec}{UC-06 — Start Room by Playing Media}{tab:uc06}
 \textbf{Use Case} & \textbf{UC-06: Start Room by Playing Media} (Extension point \textit{Choose media}: extended by \textit{UC-04}) \\
-\textbf{Actors} & \textbf{Primary:} Guest User (becomes a Room Member) \quad | \quad \textbf{Secondary:} YouTube, Audius \\
+\textbf{Actors} & \textbf{Primary:} Guest User (becomes a Room Member) \quad | \quad \textbf{Secondary:} YouTube Data API, Audius Music API \\
 \textbf{Preconditions} & Onboarding is complete and the device is online. \\
 \textbf{Postconditions} & A new room exists with a unique invite code; its mode matches the media type; the Guest User is in it as a Room Member; the item is first in History. \\
 \textbf{Main Flow}
@@ -480,7 +480,7 @@ Each specification below describes the flow as implemented. Quoted strings are t
 % -------------------------------------------------------------
 \begin{ucspec}{UC-11 — Control Playback (Play / Pause / Seek)}{tab:uc11}
 \textbf{Use Case} & \textbf{UC-11: Control Playback (Play / Pause / Seek)} [Music \& YouTube] \\
-\textbf{Actors} & \textbf{Primary:} Room Member \quad | \quad \textbf{Secondary:} YouTube (IFrame Player), Audius (audio streams) \\
+\textbf{Actors} & \textbf{Primary:} Room Member \quad | \quad \textbf{Secondary:} Audius Music API (audio streams) \\
 \textbf{Preconditions} & The Room Member is in a room with media loaded. \\
 \textbf{Postconditions} & Every member's player matches the new state and position. \\
 \textbf{Main Flow}
@@ -525,7 +525,7 @@ Each specification below describes the flow as implemented. Quoted strings are t
 % -------------------------------------------------------------
 \begin{ucspec}{UC-13 — Add Media to Queue}{tab:uc13}
 \textbf{Use Case} & \textbf{UC-13: Add Media to Queue} [Music \& YouTube] (Extension point \textit{Choose media}: extended by \textit{UC-04}) \\
-\textbf{Actors} & \textbf{Primary:} Room Member \quad | \quad \textbf{Secondary:} YouTube, Audius \\
+\textbf{Actors} & \textbf{Primary:} Room Member \quad | \quad \textbf{Secondary:} YouTube Data API, Audius Music API \\
 \textbf{Preconditions} & The Room Member is in a room. \\
 \textbf{Postconditions} & The item is in every member's queue, or plays for everyone if nothing was playing. \\
 \textbf{Main Flow}
@@ -594,7 +594,7 @@ Each specification below describes the flow as implemented. Quoted strings are t
 % -------------------------------------------------------------
 \begin{ucspec}{UC-16 — Watch in Landscape}{tab:uc16}
 \textbf{Use Case} & \textbf{UC-16: Watch in Landscape} [YouTube Watch Party] \\
-\textbf{Actors} & \textbf{Primary:} Room Member \quad | \quad \textbf{Secondary:} YouTube (IFrame Player) \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
 \textbf{Preconditions} & The Room Member is in a Watch Party in portrait. \\
 \textbf{Postconditions} & The video is shown in the chosen orientation; playback and chat continue. \\
 \textbf{Main Flow}
