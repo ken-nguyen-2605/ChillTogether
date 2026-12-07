@@ -32,9 +32,11 @@ FR-10 / US-06 & Playback history & UC-07 & History & \texttt{RecentMediaStore}, 
 FR-11 & Floating reactions & -- & -- & Not implemented (quick reactions are sent as chat messages) & -- \\
 NFR-P01--P04 & Latency targets & UC-04--UC-15 & All & Skeleton states, 5-minute provider cache, Socket.IO & TC-11 (to measure) \\
 NFR-P05 & Drift bounds & UC-09, UC-11 & Players & NTP-style offset, 300/600 ms thresholds, lead compensation & AT-04, TC-04, TC-05 \\
-NFR-O01/O02 & Offline \& reconnect & UC-05, UC-11, UC-15 & Room status, chat & SQLite cache, PENDING/FAILED retry, \texttt{ResyncRoom}, foreground resync & AT-02, TC-07, TC-12 \\
+NFR-R01 & Stability & all & All & Error states instead of crashes, REST timeouts & All TCs, TC-13 \\
+NFR-O01--O03 & Offline, reconnect \& degraded use & UC-05, UC-11, UC-15 & Room status, chat, Feed & SQLite cache, PENDING/FAILED retry, \texttt{ResyncRoom}, foreground resync, provider timeouts and fallback catalog & AT-02, TC-07, TC-12 \\
 NFR-S01--S03 & Security \& privacy & all & -- & Guest ID validation, HTTPS/WSS at CloudFront, CloudFront-only origin port, key in SSM, input limits, DynamoDB TTL & AT-01, AT-03, AT-05 \\
 NFR-D01--D03 & Device \& resources & all & All & Expo SDK 58, orientation default, one ECS container on an EC2 \texttt{t3.micro}, provisioned DynamoDB (10/10) & TC-13 (to measure), TC-14 \\
+NFR-M01 & Quality gate & -- & -- & GitHub Actions \textit{Quality Check}, Clean Architecture layers & AT-01--AT-06 \\
 \bottomrule
 \end{longtable}
 }

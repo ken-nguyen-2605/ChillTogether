@@ -51,11 +51,13 @@ AT-06 & server \path{test:concurrency} & Simultaneous room edits are never lost 
 \end{longtable}
 
 \section{Acceptance target checklist}
-The numerical targets to measure on reference devices are: chat/control delivery at most 150 ms;
-first frame at most 1.5 s; Music drift at most 500 ms (correction above 300 ms); Watch Party drift
-at most 600 ms (guarded seeks with adaptive lead compensation); realignment within 5 s after
-reconnecting; battery at most 8\%/hour for background audio and 15\%/hour for video at 50\%
-brightness. Memory and CPU budgets in Chapter~\ref{chap:nfr} are provisional.
+The numerical targets of Chapter~\ref{chap:nfr}, measured under the conditions of
+Section~\ref{sec:nfr-conditions} with TC-04, TC-05, and TC-11 to TC-13, are: screen response at
+most 300 ms; search and server calls at most 2 s; message and control delivery at most 150 ms
+median and 300 ms P95; first audio at most 2 s and first video frame at most 3 s; drift at most
+500 ms (Music) and 1 s (Watch Party); realignment within 10 s after reconnecting; battery at most
+8\%/hour for background music and 20\%/hour for a Watch Party at 50\% brightness; memory below
+250 MB (Music) and 350 MB (Watch Party); CPU below 30\% of one core.
 
 \section{Manual acceptance test cases}
 \begin{longtable}{@{}p{1.0cm}p{2.6cm}p{\dimexpr\textwidth-6.6cm-6\tabcolsep\relax}>{\raggedright\arraybackslash}p{3.0cm}@{}}
@@ -72,15 +74,15 @@ TC-01 & Onboarding & Fresh install (one device): pick Light; with an empty name 
 TC-02 & Search \& play & Search ``lofi''; Top Result, Songs, and YouTube appear; tap \texttt{Songs} (only songs remain); tap a song; a Music room opens with an invite code and the item is first in History. & FR-02, FR-03; UC-04 AC1--2, UC-06 \\
 TC-03 & Share \& join & Tap the code chip (``Copied!''), use Share Code; on device B enter the code; B joins at the same position and A shows ``2 listeners''. Code ``ABC12'' shows ``Room codes are 6 characters.''; an unknown code shows ``Room not found or session ended.'' & FR-03; UC-08 AC1, UC-09 AC1--2 \\
 TC-04 & Music sync & A pauses, plays, and seeks; B follows; record drift (target $\le 500$ ms). & FR-04, NFR-P05; UC-11 AC1 \\
-TC-05 & Watch Party sync & Seek to 05:30 on A; B aligns within $\le 600$ ms without repeated buffering. & FR-04, NFR-P05; UC-11 AC1 \\
+TC-05 & Watch Party sync & Seek to 05:30 on A; within 6 s B is within $\le 1$ s of A without repeated buffering. & FR-04, NFR-P05; UC-11 AC1 \\
 TC-06 & Queue \& skip & Add two items, reorder by drag on B, tap \texttt{Next} on A; both play the first queued item and the queue shrinks; tap \texttt{Previous}; both return to the earlier item. Let an item end; the next queued item plays once on both. In a Watch Party with nothing playing, the play button on a result starts the video; a song cannot be added. & FR-05; UC-12 AC1--2, UC-13 AC1--2, UC-14 AC1 \\
 TC-07 & Chat offline & Turn off network on A, send a message (``Queued offline''), restore network; the message arrives once on B and the pending mark disappears. & FR-06, NFR-O01; UC-15 AC1--2 \\
 TC-08 & Mode switch & A switches to YouTube Mode; B changes layout within 1 s; chat history stays; switching back does not restore the old queue. & FR-07; UC-17 AC1 \\
 TC-09 & Landscape watch \& chat & In a Watch Party tap \texttt{Enter Landscape}: the video fills the screen and stays in sync; tap Chat: the panel opens beside the video with the keyboard and the video stays visible; tap \texttt{Exit Landscape}: portrait returns. With the phone's rotation lock on, turning the phone keeps portrait; with it off, turning the phone enters and leaves landscape. & FR-08; UC-15 AC3, UC-16 AC1--2 \\
 TC-10 & Appearance & Switch Light/Dark in Settings; every tab and the room update at once; restart keeps the choice. & FR-09; UC-03 AC1 \\
-TC-11 & Latency & Measure tap-to-screen, REST, event delivery, and first frame on the agreed network profile. & NFR-P01--P04 \\
-TC-12 & Reconnect & During playback disable network for 10 s on B; header shows ``Reconnecting''; after restoring, B realigns within 5 s. & NFR-O02 \\
-TC-13 & Device \& resources & Background audio with screen locked; battery, memory, and CPU over 30 minutes on named devices. & NFR-D01--D02 \\
+TC-11 & Latency & Under the conditions of Section~\ref{sec:nfr-conditions}, record tap-to-screen, search and other server calls, message and control delivery between two devices, and time to first audio or video frame (20 trials each). & NFR-P01--P04 \\
+TC-12 & Reconnect \& offline & During playback disable network on B for 10 s, then for 60 s; header shows ``Reconnecting''; after restoring, B realigns within 10 s. In airplane mode, open the Feed and start a search: an error appears within 10 s; History and Settings still work. & NFR-O02, NFR-O03 \\
+TC-13 & Device \& resources & 30 minutes each of background music with the screen locked and of a Watch Party at 50\% brightness; record battery, memory, and CPU on the Android device; no crash or frozen screen. & NFR-D01--D02, NFR-R01 \\
 TC-14 & Deployment smoke test & After a \textit{Deploy Server} \texttt{up} run, open \path{/health} on the CloudFront URL (\texttt{"status": "ok"}, \texttt{"database": "connected"}); install the EAS APK on Android and open the EAS Update in Expo Go on iPhone; create a room on one device and join it from the other over mobile data. Redeploy while the room is open: both clients show ``Reconnecting'', then resync, and the room and chat are still there (they are stored in DynamoDB). & NFR-S01, NFR-D03 \\
 TC-15 & Search suggestions & (One device.) Search ``lofi'' once, go back, type ``lo'': ``lofi'' is listed first with a clock icon, followed by live suggestions; no results load until Search is pressed. Long-press ``lofi'' and remove it. Turn off network and type again: recent searches still show and no error appears. & FR-02; UC-05 AC1--2 \\
 TC-16 & History & (One device.) Play two items, leave each room, open History: both are listed, newest first; tap one; a new room with a new code plays it. Tap \texttt{Clear}: ``No history yet'' is shown. & FR-10; UC-07 AC1--2 \\

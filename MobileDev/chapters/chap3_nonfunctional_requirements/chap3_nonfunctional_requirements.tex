@@ -1,93 +1,131 @@
 \chapter{Non-Functional Requirements and Mobile Constraints}
 \label{chap:nfr}
-The limits below are \textbf{acceptance targets}. Each row also names the mechanism that the
-implemented system uses to meet the target. Values marked \textit{(proposal)} come from the
-original proposal; the others are engineering budgets. No figure in this chapter is a measured
-result unless it is explicitly labelled as measured.
+This chapter states \textit{how well} the system must work. Each non-functional requirement (NFR)
+names a quality, a measurable target, the conditions of the measurement, and the test that
+checks it. The NFRs do not say how a target is met: the mechanisms (caches, timeouts, drift
+correction, deployment sizing) are part of the design in Chapter~\ref{chap:architecture} and
+Chapter~\ref{chap:data-api}, and Chapter~\ref{chap:traceability-governance} traces every NFR to its
+mechanism and test. The targets are acceptance thresholds for the implementation; measured values
+are recorded in the test report (Appendix~\ref{app:supporting-evidence}). Section~\ref{sec:constraints}
+lists the constraints that limit the design.
 
-\section{Performance and Reliability}
-\begin{longtable}{@{}p{1.35cm}p{3.0cm}p{\dimexpr\textwidth-4.35cm-4\tabcolsep\relax}@{}}
-\caption{Measurable performance and reliability targets}\label{tab:performance}\\
+\section{Measurement Conditions}
+\label{sec:nfr-conditions}
+Unless a requirement says otherwise, targets are measured under these conditions:
+\begin{itemize}
+    \item \textbf{Devices:} one Android phone and one iPhone, recorded by model and OS version in
+    the test report. Timing and resource targets are measured on the Android release build (EAS
+    APK); the iPhone, which runs the app in Expo Go, is checked for behavior only.
+    \item \textbf{Network:} a typical home or campus Wi-Fi network in Viet Nam; NFR-P03 and
+    NFR-O02 are repeated once on 4G.
+    \item \textbf{Server:} the AWS deployment in \texttt{ap-southeast-1}, reached through
+    CloudFront, after it has been running for at least one minute.
+    \item \textbf{Statistic:} ``P95'' is the 95th percentile of at least 20 trials. Times are read
+    from 60~fps screen recordings; when two devices are involved, both screens are recorded in the
+    same video.
+\end{itemize}
+
+\section{Performance and Synchronization}
+\begin{longtable}{@{}p{1.35cm}p{\dimexpr\textwidth-5.15cm-4\tabcolsep\relax}p{3.8cm}@{}}
+\caption{Performance and synchronization requirements}\label{tab:performance}\\
 \toprule
-\textbf{ID} & \textbf{Metric} & \textbf{Target, implementation mechanism, and test method} \\
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{ID} & \textbf{Metric} & \textbf{Target, implementation mechanism, and test method} \\
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
 \midrule
 \endhead
-NFR-P01 & Screen transition & Under 300 ms P95 from tap to a stable local screen. Rooms open immediately with a skeleton (\path{room-sync-skeleton}) while the snapshot loads. \\
-NFR-P02 & REST response & Under 2 s P95 for non-streaming calls. Search results from YouTube and Audius are cached for 5 minutes on the server. YouTube calls time out after 4 s and Audius calls after 5 s; suggestion calls time out after 1.5 s and degrade to an empty list. The YouTube trending list uses one \texttt{videos.list} (\texttt{chart=mostPopular}, 1 quota unit, localised by \texttt{YOUTUBE\_REGION\_CODE}) instead of a 100-unit \texttt{search.list}; searches return 25 results per call. The queue drawer also caches results on the client for 5 minutes per mode and query. \\
-NFR-P03 & Realtime event & At most 150 ms (proposal) for chat and control delivery over Socket.IO, both on a local server and in the AWS deployment (WebSocket through CloudFront). \\
-NFR-P04 & First frame & At most 1.5 s (proposal) from the play action to the first audio or video frame. \\
-NFR-P05 & Synchronization & \textbf{Music:} the client estimates its clock offset with NTP-style \texttt{sync:ping} exchanges, projects the expected position from the server timestamp, and seeks when drift exceeds 300 ms (\texttt{DRIFT\_CORRECTION\_THRESHOLD\_MS}); bound $\le 500$ ms. \textbf{Watch Party:} the YouTube IFrame player cannot be nudged with 0.95$\times$/1.05$\times$ playback rates, and hard seeks cause buffering jitter. It therefore seeks only above 600 ms, adds an adaptive buffer-lag lead (initial 450 ms, capped at 1200 ms), waits a 4 s cooldown after each correction, and debounces pause events by 600 ms. \\
-NFR-P06 & Crash reliability & At least 99.9\% crash-free sessions over a 7-day acceptance run (provisional). Report the device, OS, and session count. \\
+NFR-P01 & \textbf{Screen response.} After a tap, the next screen (or its loading skeleton) is shown and accepts input within \textbf{300 ms} (P95). & TC-11: 20 tab switches and 20 room openings. \\
+NFR-P02 & \textbf{Search and server calls.} Search results are shown within \textbf{2 s} of pressing Search (P95), and every other server call (start room, join, load chat) completes within \textbf{2 s} (P95). Search suggestions appear within \textbf{1.5 s} of a pause in typing, or are not shown. & TC-11, TC-15: 20 different queries, not repeated, so no cache is hit. \\
+NFR-P03 & \textbf{Real-time delivery.} A chat message, play, pause, seek, or queue change made by one member appears on another member's screen within \textbf{150 ms} median and \textbf{300 ms} P95. & TC-11: 20 messages and 20 controls recorded on two devices. \\
+NFR-P04 & \textbf{Start of playback.} From tapping a media item to the first audio heard or the first video frame: \textbf{2 s} for a song and \textbf{3 s} for a YouTube video (P95). Video gets more time because the YouTube player must load inside a WebView before the video starts. & TC-11: 20 songs and 20 videos from the Feed. \\
+NFR-P05 & \textbf{Synchronization.} During steady playback, the position of any two members differs by at most \textbf{500 ms} in a Music room and \textbf{1 s} in a Watch Party. After play, pause, or seek, all members are back within that bound in \textbf{3 s} (Music) and \textbf{6 s} (Watch Party). The Watch Party bound is wider because the YouTube player can only be corrected with seeks, which cause short re-buffering. & TC-04, TC-05: 10 seeks each; positions read from the timer or video frame of both devices. \\
 \bottomrule
 \end{longtable}
 
-\section{Offline Behavior and Network Handling}
-\textbf{NFR-O01 (chat cache):} the client caches the latest 100 messages per room in SQLite
-(\texttt{MAX\_LOCAL\_CHAT\_HISTORY\_PER\_GROUP}) and shows them before the network responds.
-Outbound messages are stored first with status \texttt{PENDING}, then marked \texttt{SENT} or
-\texttt{FAILED}. Each carries a client-generated \texttt{client\_message\_id}, so retries are
-idempotent: the server unique index on \texttt{client\_message\_id} prevents duplicates.
-Recent searches (max.\ 15) and recently played media (max.\ 10) are also kept on the device.
+\section{Reliability, Offline Behavior, and Network Handling}
+\begin{longtable}{@{}p{1.35cm}p{\dimexpr\textwidth-5.15cm-4\tabcolsep\relax}p{3.8cm}@{}}
+\caption{Reliability, offline, and network requirements}\label{tab:reliability}\\
+\toprule
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
+\midrule
+\endhead
+NFR-R01 & \textbf{Stability.} No crash and no screen that stops responding for more than 5 s during the complete manual test run (TC-01 to TC-18) on each test device, and during a 30-minute room session. & All manual tests; TC-13. \\
+NFR-O01 & \textbf{Offline chat.} On entering a room, the latest \textbf{100} messages stored on the device are shown before the server answers. A message sent without network is shown at once as queued, and is delivered \textbf{exactly once} within \textbf{10 s} after the connection returns. A message the server rejects can be retried without creating a duplicate. & TC-07; AT-02, AT-05. \\
+NFR-O02 & \textbf{Reconnection.} When the connection drops, the room header shows ``Reconnecting'' and music keeps playing from what is already loaded. Within \textbf{10 s} after the network returns (or after the app returns to the foreground), the member is back in the room with the current media, queue, mode, and position (NFR-P05), without leaving the room. & TC-12: network off for 10 s and for 60 s. \\
+NFR-O03 & \textbf{Offline and degraded use.} Without network, the user can still open the app, change the name and appearance, and see History and recent searches. Every function that needs the server shows an error message within \textbf{10 s} instead of loading forever. If YouTube or Audius is slow or unavailable, search still answers within \textbf{6 s} (with built-in results or an error), and suggestions fall back to recent searches. & TC-12; TC-15 in airplane mode. \\
+\bottomrule
+\end{longtable}
 
-\textbf{NFR-O02 (reconnect):} when the socket disconnects, the room header changes from
-``Syncing'' to ``Reconnecting'' and local playback continues from the buffer. On reconnect, or
-when the app returns to the foreground, the client re-joins the room, reloads the authoritative
-snapshot (state, media, queue, mode), re-sends pending messages, and realigns playback with the
-NFR-P05 rules. Target: realigned within 5 s after connectivity returns.
+\section{Security and Privacy}
+\begin{longtable}{@{}p{1.35cm}p{\dimexpr\textwidth-5.15cm-4\tabcolsep\relax}p{3.8cm}@{}}
+\caption{Security and privacy requirements}\label{tab:security}\\
+\toprule
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
+\midrule
+\endhead
+NFR-S01 & \textbf{Identity and transport.} The app has no accounts or passwords. Each install creates a random, anonymous guest ID and keeps it in the platform's secure storage (iOS Keychain, Android Keystore). Every room and chat request carries this ID; the server rejects a missing or malformed ID (\texttt{guest\_} followed by 8--64 characters from \texttt{a-z}, \texttt{0-9}, \texttt{\_}, \texttt{-}) with \texttt{400 INVALID\_REQUEST}. In the deployed system all traffic uses HTTPS and WSS, plain HTTP is redirected to HTTPS, and the server cannot be reached without going through the TLS endpoint. A guest ID identifies a device, not a person, and every member has the same rights in a room. & AT-01, AT-03; TC-14 (HTTP redirect, direct server address refused). \\
+NFR-S02 & \textbf{Secrets and data.} No API key or other secret is stored in the app or in the Git repository; the YouTube key exists only on the server. Input is validated: chat messages have 1--1000 characters after trimming and the queue accepts only media of the room's type (both checked in the app and on the server); display names have 1--32 characters (checked in the app; the server cuts sender names to 64 characters). The app stores no personal data other than the display name and chat text, and collects no e-mail, phone number, location, or contacts. & AT-05; review of the repository and the built app. \\
+NFR-S03 & \textbf{Permissions.} The app shows no runtime permission prompt: it needs no camera, microphone, location, photos, contacts, or notification permission. It declares only what background audio playback needs (Android foreground media-playback service and audio settings; the iOS background audio mode). \textit{Known gap:} the audio library still adds the Android \texttt{RECORD\_AUDIO} permission by default; it is never requested at runtime and must be removed before a store release. & Inspect the permissions of the release APK; first-run check on both devices. \\
+\bottomrule
+\end{longtable}
 
-\section{Security, Privacy, and Compliance}
-\textbf{NFR-S01 (identity and transport):} the release uses guest identities, not accounts.
-The client generates a random guest ID of the form \texttt{guest\_...}, stores it in
-SecureStore (Keychain/Keystore on device; \texttt{localStorage} on web), and sends it as the
-\texttt{X-Guest-Id} header and the socket \texttt{guest\_id}. The server validates the format
-(\texttt{\^{}guest\_[a-z0-9\_-]\{8,64\}\$}) on every room and chat request and rejects invalid
-IDs with \texttt{400 INVALID\_REQUEST}. In the deployment, HTTPS and WSS terminate at Amazon
-CloudFront, which redirects plain HTTP to HTTPS. CloudFront reaches the server container over
-HTTP on port 4000, and the instance's security group accepts that port only from CloudFront's
-origin-facing address ranges, so clients cannot bypass TLS by calling the instance directly. The
-YouTube API key is stored as an encrypted SSM parameter and injected into the container by ECS;
-it is never shipped in the app. A guest ID is an anonymous identifier, not proof of identity. Signed-in accounts and
-server-side authorization by role are future work (Chapter~\ref{chap:traceability-governance}).
+\section{Platform, Device, and Resource Requirements}
+\begin{longtable}{@{}p{1.35cm}p{\dimexpr\textwidth-5.15cm-4\tabcolsep\relax}p{3.8cm}@{}}
+\caption{Platform, device, and resource requirements}\label{tab:device}\\
+\toprule
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
+\midrule
+\endhead
+NFR-D01 & \textbf{Platforms and screens.} The app runs on \textbf{Android 7.0 (API 24) or later} and \textbf{iOS 16.4 or later}, the minimum versions of Expo SDK 58. It targets phones with screen widths from 360 to 430 points, in Light and Dark appearance. Screens are designed for portrait; the Watch Party room also has a landscape layout (UC-16). Tablets and the web build run, but are not optimized. & All manual tests on both devices; layout check on a small and a large emulator. \\
+NFR-D02 & \textbf{Battery, memory, and CPU.} Battery use is at most \textbf{8\% per hour} for music in the background with the screen off, and \textbf{20\% per hour} for a Watch Party at 50\% brightness. Memory stays below \textbf{250 MB} in a Music room and \textbf{350 MB} in a Watch Party; average CPU use during steady playback stays below \textbf{30\%} of one core. & TC-13: 30 minutes per case on the Android device, scaled to one hour; Android battery statistics and profiler. \\
+NFR-D03 & \textbf{Backend availability and capacity.} The deployed server answers its health check, serves at least \textbf{8 members} connected at the same time (for example two rooms of four) while NFR-P03 still holds, and is unavailable for at most \textbf{30 s} during a release; connected apps then reconnect by themselves (NFR-O02). & TC-14; demo rehearsal with all team devices. \\
+\bottomrule
+\end{longtable}
 
-\textbf{NFR-S02 (input and data):} chat content is trimmed and limited to 1000 characters; the
-display name is limited to 32 characters; media IDs and room modes are validated against the
-domain rules (for example, only songs are accepted in a Music room). Cached media
-items in DynamoDB expire after 24 hours through the table's TTL attribute (connection items of
-the undeployed Lambda path use the same 24-hour TTL). The app
-collects no e-mail, password, location, or contact data. A retention and deletion policy for
-chat history must still be defined before a public release; this specification does not claim
-legal compliance.
+\section{Maintainability}
+\textbf{NFR-M01 (quality gate):} every pull request to \texttt{main} passes the \textit{Quality
+Check} workflow before it is merged: linting with no warnings, formatting, and type checking for
+the app and the server, and the automated test suites AT-01 to AT-06
+(Table~\ref{tab:automated-tests}). Code follows the layer rule of the Clean Architecture
+(Chapter~\ref{chap:architecture}): inner layers never import outer ones. \textit{Verification:} the
+GitHub Actions history of merged pull requests; code review.
 
-\textbf{NFR-S03 (permissions):} the Android manifest (\path{app.json}) declares
-\texttt{FOREGROUND\_SERVICE} and \texttt{FOREGROUND\_SERVICE\_MEDIA\_PLAYBACK} for background
-audio, plus \texttt{MODIFY\_AUDIO\_SETTINGS} and \texttt{RECORD\_AUDIO}. The app never records
-audio, so \texttt{RECORD\_AUDIO} is unused and should be removed (or justified) before a store
-release. The app requests no camera, photo, location, or notification permission.
+\section{Constraints}
+\label{sec:constraints}
+Constraints are fixed conditions that the design must accept. Table~\ref{tab:constraints} lists
+them with their effect on the design.
 
-\section{Device and Resource Constraints}
-\textbf{NFR-D01:} the app targets the minimum Android and iOS versions supported by Expo SDK~58
-(confirm the exact versions in the Expo SDK~58 release notes). It supports portrait and
-landscape (\texttt{"orientation": "default"}) and Light and Dark themes (the app defaults
-to Dark, and Settings switches the theme). YouTube playback keeps
-the player at least $200\times200$ pt and never overlays it, as the YouTube IFrame API policy
-requires.
-
-\textbf{NFR-D02:} proposal battery targets are at most 8\%/hour for background audio and
-15\%/hour for Watch Party at 50\% brightness. Provisional budgets are below 250 MB memory for
-audio and chat, below 350 MB for video sessions, and sustained CPU below 30\% of one core.
-Profile these on documented reference devices and revise the budgets if the baseline requires it.
-
-\textbf{NFR-D03 (backend scale and cost):} the AWS deployment is sized for a class demo at
-free-tier cost. One server container runs on a single EC2 \texttt{t3.micro} instance
-(ECS-optimized Amazon Linux 2023, CPU credits set to \texttt{standard} so no surplus credits are
-billed). The container reserves 256 MiB and is capped at 768 MiB. The DynamoDB table is
-provisioned at 10 read and 10 write capacity units on both the table and its GSI, inside the
-always-free tier; a configuration switch (\texttt{dynamoOnDemand}) changes it to
-pay-per-request. CloudFront and CloudWatch Logs (kept 7 days) also fit their free tiers. The
-deployment does not scale horizontally: Socket.IO rooms live in one process, so more instances
-would need a shared adapter (for example Redis) and sticky sessions
-(Chapter~\ref{chap:traceability-governance}).
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-3.2cm-2\tabcolsep\relax}@{}}
+\caption{Design constraints and their effect}\label{tab:constraints}\\
+\toprule
+\textbf{Constraint} & \textbf{Effect on the design} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Constraint} & \textbf{Effect on the design} \\
+\midrule
+\endhead
+YouTube API Services policies & Videos play only in YouTube's official embedded player, at least $200\times200$ pixels, and nothing may be drawn over it. Landscape chat is therefore a side panel beside the video (UC-15), and the app cannot change the playback speed to correct drift (NFR-P05). Videos are never downloaded or stored. \\
+YouTube Data API quota & The default quota is 10,000 units per day for the whole project, and one search costs 100 units, so only about 100 uncached searches are possible per day. Search results are cached on the server for 5 minutes, trending videos use a 1-unit request, and suggestions come from Google Suggest, which has no quota. \\
+External providers & Audius and Google Suggest are free public services without a service-level agreement. Every call has a timeout and a fallback (NFR-O03), and the app hosts no media itself. \\
+Budget & The backend must run within the AWS Free Tier. It is a single server instance without horizontal scaling: Socket.IO rooms live in one process, so more instances would need a shared adapter and sticky sessions (Chapter~\ref{chap:traceability-governance}). NFR-D03 is sized for a class demonstration, not for public traffic. \\
+Platform and delivery & The app is built with the Expo managed workflow (SDK 58), so only libraries that work with Expo are used. Android testers install an EAS APK; iPhone testers run the app in Expo Go. There is no app store release. \\
+Time and team & One semester and a student team: no accounts, moderation, or administrator role. Retention and deletion rules for chat history must be defined before any public release; this specification does not claim legal compliance. \\
+\bottomrule
+\end{longtable}
+}

@@ -387,7 +387,7 @@ Each specification below describes the flow as implemented. Quoted strings are t
 \textbf{Exceptions}
  & \textbf{E1. Room cannot be started (offline or server error):} the user stays on the current screen and an error message is shown (for example ``Unable to start room.''). \\
 \textbf{Acceptance}
- & \textbf{AC1. Given} the Feed, \textbf{when} the user taps a trending song, \textbf{then} a Music room opens immediately with a skeleton (NFR-P01), the first audio frame plays within 1.5 s (NFR-P04), the header shows a six-character code, and the song is first in History. \\
+ & \textbf{AC1. Given} the Feed, \textbf{when} the user taps a trending song, \textbf{then} a Music room opens immediately with a skeleton (NFR-P01), the first audio plays within 2 s (NFR-P04), the header shows a six-character code, and the song is first in History. \\
  & \textbf{AC2. Given} a YouTube search result, \textbf{when} the user taps it, \textbf{then} a Watch Party opens with that video. \\
 \end{ucspec}
 
@@ -451,7 +451,7 @@ Each specification below describes the flow as implemented. Quoted strings are t
  & \textbf{E2. Invalid characters:} ``Room codes only use letters A--Z and numbers 0--9.'' (no request is sent). \\
  & \textbf{E3. Unknown or closed room:} ``Room not found or session ended.'' \\
 \textbf{Acceptance}
- & \textbf{AC1. Given} a room playing at position $t$, \textbf{when} a guest enters its code, \textbf{then} they join within 1.5 s and play from $t$ within the UC-11 drift bounds, and the other members' header shows one more listener. \\
+ & \textbf{AC1. Given} a room playing at position $t$, \textbf{when} a guest enters its code, \textbf{then} they join within 2 s (NFR-P02) and play from $t$ within the UC-11 drift bounds, and the other members' header shows one more listener. \\
  & \textbf{AC2. Given} the code ``ABC12'', \textbf{when} the guest taps \texttt{Join}, \textbf{then} ``Room codes are 6 characters.'' is shown and no request is sent. \\
 \end{ucspec}
 
@@ -493,8 +493,8 @@ Each specification below describes the flow as implemented. Quoted strings are t
 \textbf{Exceptions}
  & \textbf{E1. Connection lost:} the header shows ``Reconnecting'' and the client retries in the background; on reconnect it re-joins and resynchronizes from the room snapshot. \\
 \textbf{Acceptance}
- & \textbf{AC1. Given} two or more members, \textbf{when} any member plays, pauses, or seeks, \textbf{then} Music players converge within 500 ms and Watch Party players within 600 ms without repeated re-buffering. \\
- & \textbf{AC2. Given} a member whose connection drops, \textbf{when} it returns, \textbf{then} the header goes from ``Reconnecting'' to ``Synced'' and the player is realigned within 5 s. \\
+ & \textbf{AC1. Given} two or more members, \textbf{when} any member plays, pauses, or seeks, \textbf{then} all players are back in sync, within 500 ms of each other in 3 s for Music and within 1 s of each other in 6 s for a Watch Party, without repeated re-buffering (NFR-P05). \\
+ & \textbf{AC2. Given} a member whose connection drops, \textbf{when} it returns, \textbf{then} the header goes from ``Reconnecting'' to ``Synced'' and the player is realigned within 10 s (NFR-O02). \\
 \end{ucspec}
 
 % -------------------------------------------------------------

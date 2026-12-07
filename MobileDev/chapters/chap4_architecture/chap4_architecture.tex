@@ -12,7 +12,7 @@ sequence diagrams for the main workflows in Chapter~\ref{chap:requirements}.
 \section{Technology Stack and Justification}
 
 The stack was chosen for cross-platform development speed, low-latency real-time synchronization
-($\le 500\text{ ms}$ Music drift and $\le 600\text{ ms}$ Watch Party drift), and a backend that
+($\le 500\text{ ms}$ Music drift and $\le 1\text{ s}$ Watch Party drift, NFR-P05), and a backend that
 runs the same on a laptop and in the cloud. The repository is a \textbf{pnpm workspace} managed by
 \textbf{Turborepo} with two packages: \texttt{mobile/} (\path{@chilltogether/mobile}) and
 \texttt{server/} (\path{@chilltogether/server}). Table~\ref{tab:tech_stack} lists the main
@@ -168,6 +168,37 @@ only metadata and synchronization events pass through the backend.
     \item \textbf{App delivery:} the Android app is built in the cloud with EAS Build (\texttt{preview} profile, APK). iPhone testers scan the project in Expo Go and load the latest JavaScript bundle from the EAS Update \texttt{preview} branch. Both builds use the CloudFront URL as \texttt{EXPO\_PUBLIC\_API\_URL} and \texttt{EXPO\_PUBLIC\_USE\_MOCKS=false}.
     \item \textbf{Mock mode:} with \texttt{EXPO\_PUBLIC\_USE\_MOCKS=true} the app uses in-process mock repositories, so the UI can be demonstrated without a backend.
 \end{enumerate}
+
+\subsection{How the Design Meets the Non-Functional Requirements}
+\label{sec:nfr-mechanisms}
+Table~\ref{tab:nfr-mechanisms} lists the mechanisms behind the targets of
+Chapter~\ref{chap:nfr}.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-2.3cm-2\tabcolsep\relax}@{}}
+\caption{Design mechanisms for the non-functional requirements}\label{tab:nfr-mechanisms}\\
+\toprule
+\textbf{NFR} & \textbf{Mechanism} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{NFR} & \textbf{Mechanism} \\
+\midrule
+\endhead
+P01, P04 & Rooms open at once with a skeleton (\path{room-sync-skeleton}) while the snapshot loads; songs stream directly from Audius and videos load in the YouTube IFrame player, so the backend never relays media. \\
+P02, O03 & The server queries Audius and YouTube in parallel and caches results for 5 minutes. Calls time out after 4 s (YouTube) and 5 s (Audius) and fall back to the built-in catalog. Trending videos use \texttt{videos.list} (\texttt{chart=mostPopular}, 1 quota unit, region \texttt{YOUTUBE\_REGION\_CODE}) instead of the 100-unit \texttt{search.list}; a search returns 25 results. Suggestions time out after 1.5 s and fall back to recent searches. The queue drawer caches results on the client for 5 minutes per mode and query. Every REST call in the app times out after 10 s and shows an error. \\
+P03 & One Socket.IO channel per room; the server stamps each state change with \texttt{server\_timestamp\_ms} and broadcasts it. Deployed, the WebSocket runs through CloudFront to the server in \texttt{ap-southeast-1}, close to the users in Viet Nam. \\
+P05 & The client estimates its clock offset with NTP-style \texttt{sync:ping} exchanges and projects the expected position from the server timestamp. \textbf{Music} seeks when drift exceeds 300 ms (\texttt{DRIFT\_CORRECTION\_THRESHOLD\_MS}), at most once per 1.2 s. \textbf{Watch Party}: the IFrame player cannot be nudged with playback rates, and seeks cause buffering, so it seeks only above 600 ms, adds an adaptive buffer-lag lead (450 ms initially, at most 1200 ms), waits 4 s after each correction, and debounces pause events by 600 ms. \\
+O01 & SQLite keeps the latest 100 messages per room (\texttt{MAX\_LOCAL\_CHAT\_HISTORY\_PER\_GROUP}) plus all unsent ones. Messages are stored as \texttt{PENDING} first, then \texttt{SENT} or \texttt{FAILED}; each has a client-generated \texttt{client\_message\_id}, and a unique index on the server makes retries idempotent. Pending messages are flushed when the socket reconnects. Recent searches (15) and History (10 items) are also stored on the device. \\
+O02 & Socket.IO reconnects with backoff (1 s, at most 5 s between attempts) and its heartbeat detects a silent drop. On reconnect or return to the foreground, the client re-joins the room, reloads the snapshot (state, media, queue, mode), and realigns playback (\texttt{ResyncRoom}). \\
+S01, S02 & Guest ID in \texttt{expo-secure-store}, sent as \texttt{X-Guest-Id} and socket \texttt{guest\_id}. CloudFront terminates TLS and redirects HTTP; the instance's security group opens port 4000 only to CloudFront's origin-facing address ranges. The YouTube key is an SSM SecureString injected by ECS. Cached media items in DynamoDB expire after 24 hours (TTL attribute). \\
+S03 & \path{app.json} declares \texttt{FOREGROUND\_SERVICE}, \texttt{FOREGROUND\_SERVICE\_MEDIA\_PLAYBACK}, and \texttt{MODIFY\_AUDIO\_SETTINGS}; the \texttt{expo-audio} plugin also adds \texttt{RECORD\_AUDIO}, which its \texttt{recordAudioAndroid: false} option removes. \\
+D01 & Expo SDK 58 with React Native 0.88; \texttt{"orientation": "default"}; landscape is controlled by \texttt{useFullscreenOrientation} (\texttt{expo-screen-orientation} plus the accelerometer, respecting the system rotation lock). \\
+D03 & One ECS task on one EC2 \texttt{t3.micro} (CPU credits \texttt{standard}, so no surplus credits are billed); the container reserves 256 MiB and is capped at 768 MiB. DynamoDB is provisioned at 10 read and 10 write units on the table and its index, inside the always-free tier (\texttt{dynamoOnDemand} switches to pay-per-request). CloudWatch keeps logs for 7 days. A health check on \path{/health} and a deployment circuit breaker roll back a failing release. \\
+M01 & GitHub Actions \textit{Quality Check}: ESLint with \texttt{--max-warnings=0}, Prettier, \texttt{tsc} for both packages, and the test suites of Table~\ref{tab:automated-tests}. \\
+\bottomrule
+\end{longtable}
+}
 
 % ==============================================================================
 % 4.3 IN-APP ARCHITECTURE PATTERN (CLEAN ARCHITECTURE)
