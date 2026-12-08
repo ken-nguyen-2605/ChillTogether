@@ -21,9 +21,14 @@ export interface UseAudioSyncPlayerParams {
   durationMs: number;
   clockOffsetMs: number;
   participantCount?: number;
+  /** Shown in the Android media notification and on the iOS/Android lock screen. */
+  lockScreenTitle?: string;
+  lockScreenArtworkUrl?: string | null;
   onStartFromBeginning?: () => void;
   onTrackEnded?: () => void;
 }
+
+const LOCK_SCREEN_ARTIST = "ChillTogether";
 
 export interface AudioSyncPlayerState {
   positionMs: number;
@@ -44,6 +49,8 @@ export function useAudioSyncPlayer({
   durationMs,
   clockOffsetMs,
   participantCount = 1,
+  lockScreenTitle,
+  lockScreenArtworkUrl,
   onStartFromBeginning,
   onTrackEnded,
 }: UseAudioSyncPlayerParams): AudioSyncPlayerState {
@@ -116,10 +123,48 @@ export function useAudioSyncPlayer({
     void setAudioModeAsync({
       playsInSilentMode: true,
       shouldPlayInBackground: true,
+      // Lock screen controls (below) require exclusive audio focus.
+      interruptionMode: "doNotMix",
     }).catch(() => {
       // Ignore simulator/platform audio session configuration warnings.
     });
   }, [enabled]);
+
+  // Android stops background audio after ~3 minutes unless the player owns the lock screen
+  // controls, which runs it in a media-playback foreground service with a notification.
+  // Seek and track buttons are hidden: the room state is authoritative, so playback is
+  // controlled from the Room screen.
+  const audioUri = audioSource?.uri ?? null;
+  useEffect(() => {
+    if (!audioUri) {
+      return;
+    }
+    try {
+      player.setActiveForLockScreen(
+        true,
+        {
+          title: lockScreenTitle || "Music Room",
+          artist: LOCK_SCREEN_ARTIST,
+          ...(lockScreenArtworkUrl ? { artworkUrl: lockScreenArtworkUrl } : {}),
+        },
+        {
+          showSeekForward: false,
+          showSeekBackward: false,
+          showNextTrack: false,
+          showPreviousTrack: false,
+        },
+      );
+    } catch {
+      // Lock screen controls are unavailable on some platforms (e.g. web); playback still works.
+    }
+    return () => {
+      try {
+        player.setActiveForLockScreen(false);
+      } catch {
+        // The player may already be released when the room screen unmounts.
+      }
+    };
+  }, [audioUri, lockScreenTitle, lockScreenArtworkUrl, player]);
 
   // Initial-join seek-before-play + play/pause synchronization.
   useEffect(() => {
