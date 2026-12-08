@@ -78,7 +78,7 @@ Identity (FR-01) & Guest identity with a display name; no sign-up or password. &
 Queue (FR-05) & Shared queue in both Music rooms and Watch Parties; adding to an empty stage plays immediately; auto-advance at the end of an item. & Members can pick the next video when one ends, not only the next song. \\
 Landscape chat (FR-08, UC-15) & One fixed side panel beside the video. & An overlay would cover the YouTube player (policy), and rotating to portrait interrupts viewing. \\
 Themes (FR-09, NFR-A01) & Light/Dark design tokens on every screen; the brand orange is used as a fill, and a separate \texttt{accent} token (darker in Light) colors orange text and icons. & Consistent appearance in both themes, and text contrast of at least 4.5:1 in the Light theme, where the brand orange reaches only 2.6:1. \\
-UI design process & Screens designed directly as a coded React Native prototype; the hi-fi mockups are captured from it. & The design system (tokens, components) is the code itself, so mockups and the app cannot drift apart, and the installable build serves as the clickable prototype. \\
+UI design process & Screens designed in Figma Make, then built in React Native with shared design tokens. & One set of tokens and components keeps all screens consistent, and the installable build serves as the clickable prototype. \\
 Navigation & Feed, History, and Settings tabs; Search opened from Feed. & Without accounts there are no groups or profiles to show. \\
 Media & Audius streams and the YouTube IFrame player. & No media is hosted by the project. \\
 Backend & Express + Socket.IO with memory, PostgreSQL, and DynamoDB drivers; no Redis. & One server instance is enough for a class demo. \\
@@ -108,7 +108,7 @@ App delivery & Android APK from EAS Build; iPhone through Expo Go and EAS Update
 \textbf{Version} & \textbf{Date} & \textbf{Change} \\
 \midrule
 1.0 & 7 December 2026 & First release: requirements, non-functional requirements, architecture and sequence diagrams, data model and API contracts, UI/UX, deployment, RTM, and test evidence, all describing the implemented source code. \\
-1.1 & 8 December 2026 & AWS deployment diagram and corrected sequence diagrams; ERD, relational mapping, and DynamoDB access patterns; UI/UX chapter rebuilt around hi-fi mockups captured from the app, with design system, user flows, states, and accessibility; accessibility requirement NFR-A01 and test TC-19; FR-04 drift bound aligned with NFR-P05; RTM extended with screens, app and server components, and a coverage check; AI usage declaration updated. \\
+1.1 & 8 December 2026 & AWS deployment diagram and corrected sequence diagrams; ERD, relational mapping, and DynamoDB access patterns; UI/UX chapter rebuilt around hi-fi mockups, with design system, user flows, states, and accessibility; accessibility requirement NFR-A01 and test TC-19; FR-04 drift bound aligned with NFR-P05; RTM extended with screens, app and server components, and a coverage check; AI usage declaration updated. \\
 \bottomrule
 \end{tabularx}
 \caption{Document version history}
@@ -123,26 +123,15 @@ figures and competitor notes come from the proposal and remain unverified.
 The team used two AI tools as assistants. In both cases the team decided what to build and what
 to write, gave the instructions, and reviewed and verified every result before it was kept.
 
-\paragraph{OpenAI ChatGPT} helped organize the first drafts of report text and tables from the
-project proposal and the grading rubric.
+\paragraph{Figma Make} was used to design the screen mockups (Chapter~\ref{chap:uiux}).
 
-\paragraph{Anthropic Claude (through Claude Code)} was used as a coding and writing assistant
-working on the team's repository, one task at a time:
+\paragraph{Anthropic Claude (through Claude Code)} was used as a coding and writing assistant:
 \begin{itemize}
-    \item \textbf{Implementation.} Following the architecture and requirements the team had set,
-    Claude drafted parts of the code: the Pulumi infrastructure (ECS, CloudFront, DynamoDB), the
-    GitHub Actions deploy workflow, the EAS build and update workflows, the Android
-    background-audio and microphone-permission fix, and the accessibility fixes of NFR-A01
-    (\texttt{accent} color token and 44 pt controls). Each change went into a separate branch and
-    pull request; a team member reviewed the diff, ran the app on a phone, and merged it only after
-    the \textit{Quality Check} workflow (lint, format, type check, tests) passed.
-    \item \textbf{Report.} Chapter by chapter, the team asked Claude to check the report against
-    the rubric and the source code, list what was missing or out of date, and propose corrections.
-    It drew the use case, architecture, AWS deployment, sequence, ERD, and screen-flow diagrams
-    from the code, and measured the color contrast ratios. The team decided which changes to make,
-    reviewed every chapter in the compiled PDF, and corrected wording and diagrams where needed.
-    \item \textbf{Mockups.} The team captured every mockup screenshot on its own phones; Claude
-    only named, placed, and captioned them, and blurred personal contacts in one of them.
+    \item \textbf{Implementation.} Claude drafted code following the architecture and requirements
+    set by the team. A team member reviewed every change, ran the app on a phone, and merged it
+    only after the \textit{Quality Check} workflow (lint, format, type check, tests) passed.
+    \item \textbf{Report.} Claude drafted the report outline and checked the report against the
+    grading rubric. The team reviewed all content and drew all diagrams.
 \end{itemize}
 
 \noindent Neither tool produced survey data, interview material, competitor measurements, or
