@@ -1,0 +1,12 @@
+# Builds the Android preview APK on EAS servers (internal distribution).
+# Run: eas workflow:run .eas/workflows/build-android-preview.yml   (from mobile/)
+# The `preview` profile in eas.json sets the CloudFront API URL and disables mocks.
+name: Build Android preview APK
+
+jobs:
+  build_android:
+    name: Build Android preview APK
+    type: build
+    params:
+      platform: android
+      profile: preview
