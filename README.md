@@ -20,6 +20,12 @@ Download and install the APK from the
 [EAS build page](https://expo.dev/accounts/ken-nguyen-2605/projects/chilltogether/builds/25d96727-ff00-468a-982e-c4d609f9ff1c).
 It connects to the deployed server, so nothing has to run locally.
 
+## Interactive design prototype
+
+A clickable prototype of every screen, with seed data instead of a server, runs in Figma Make:
+<https://www.figma.com/make/Dlw2EVHRl7xZgtskh7pbmA>. Its source is in
+[`design/figma-prototype/`](design/figma-prototype/) (`npm install`, then `npm run dev`).
+
 ## Run from source
 
 Requirements: Node.js 20 or newer, pnpm 10 or newer (`corepack enable`), and the
@@ -93,4 +99,5 @@ pnpm --filter @chilltogether/server run test:concurrency
 | --- | --- |
 | `mobile/` | Expo app (Clean Architecture: entities, use cases, adapters, UI) |
 | `server/` | Express + Socket.IO server; `server/infra/` holds the AWS (Pulumi) setup |
+| `design/figma-prototype/` | Interactive web prototype imported into Figma Make |
 | `MobileDev/` | Specification report (LaTeX) |
