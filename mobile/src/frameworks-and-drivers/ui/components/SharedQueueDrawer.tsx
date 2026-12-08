@@ -354,7 +354,7 @@ export function SharedQueueDrawer({
                     testID={`queue-tab-${tab.toLowerCase()}`}
                     accessibilityRole="button"
                     accessibilityLabel={selected ? `${label}, selected` : label}
-                    className="flex-1 h-10 rounded-lg items-center justify-center"
+                    className="flex-1 h-11 rounded-lg items-center justify-center"
                     style={segment.container}
                     onPress={() => handleChangeTab(tab)}
                   >
@@ -417,7 +417,7 @@ export function SharedQueueDrawer({
                           className="mt-3 min-h-[44px] rounded-xl bg-surface-2 flex-row items-center justify-center gap-1.5 active:bg-surface-3"
                           onPress={() => handleChangeTab("ADD")}
                         >
-                          <Ionicons name="add" size={16} color={theme.primary} />
+                          <Ionicons name="add" size={16} color={theme.accent} />
                           <Text className="text-xs font-bold text-fg-soft">
                             Add Another {copy.Singular}
                           </Text>

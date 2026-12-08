@@ -1,7 +1,7 @@
 {
   "primary": {
     "DEFAULT": "#FF6B4A",
-    "dark": "#E05336",
+    "dark": "#C0391B",
     "foreground": "#0A0A0A"
   },
   "themes": {
@@ -16,6 +16,7 @@
       "fg-muted": "#A3A3A3",
       "fg-subtle": "#737373",
       "fg-faint": "#525252",
+      "accent": "#FF6B4A",
       "danger": "#FCA5A5",
       "danger-surface": "#2A1215",
       "danger-line": "#5C1D24",
@@ -33,6 +34,7 @@
       "fg-muted": "#525252",
       "fg-subtle": "#737373",
       "fg-faint": "#A3A3A3",
+      "accent": "#C0391B",
       "danger": "#B91C1C",
       "danger-surface": "#FEF2F2",
       "danger-line": "#FECACA",

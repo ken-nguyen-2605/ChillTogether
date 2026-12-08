@@ -63,7 +63,6 @@ import {
   MockRoomSyncRepository,
   MockSongQueueRepository,
 } from "@frameworks/repositories/mock";
-import { colors } from "./src/frameworks-and-drivers/ui/theme/colors";
 import { ThemeProvider, useTheme } from "./src/frameworks-and-drivers/ui/theme/ThemeProvider";
 
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
@@ -736,7 +735,7 @@ function AppContent(): React.JSX.Element {
           <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"} />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
-              <ActivityIndicator color={colors.primary.DEFAULT} size="large" />
+              <ActivityIndicator color={themeColors.accent} size="large" />
               <Text className="text-sm text-fg-muted">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (

@@ -13,4 +13,4 @@ jobs:
     params:
       branch: preview
       platform: all
-      message: "Android background audio + no mic permission (2b037bc, PR #55)"
+      message: "Light-theme accent contrast + 44pt segmented controls"

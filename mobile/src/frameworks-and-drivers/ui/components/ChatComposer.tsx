@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { MAX_CHAT_MESSAGE_LENGTH } from "@enterprise/entities";
-import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
 
 /**
@@ -65,6 +64,7 @@ export function ChatComposer({
           accessibilityRole="button"
           accessibilityLabel={isTrayOpen ? "Hide reactions" : "Show reactions"}
           accessibilityState={{ expanded: isTrayOpen }}
+          hitSlop={4}
           className={`w-9 h-9 rounded-full items-center justify-center ${
             isTrayOpen ? "bg-surface-3" : "active:bg-surface-3"
           }`}
@@ -73,7 +73,7 @@ export function ChatComposer({
           <Ionicons
             name={isTrayOpen ? "happy" : "happy-outline"}
             size={22}
-            color={isTrayOpen ? colors.primary.DEFAULT : theme.fgSubtle}
+            color={isTrayOpen ? theme.accent : theme.fgSubtle}
           />
         </Pressable>
         <TextInput
@@ -95,6 +95,7 @@ export function ChatComposer({
             testID="send-message-button"
             accessibilityRole="button"
             accessibilityLabel="Send message"
+            hitSlop={4}
             className="w-9 h-9 rounded-full items-center justify-center bg-primary active:opacity-90"
             onPress={onSend}
           >
@@ -105,6 +106,7 @@ export function ChatComposer({
             testID="send-default-reaction"
             accessibilityRole="button"
             accessibilityLabel={`Send ${DEFAULT_REACTION}`}
+            hitSlop={4}
             className="w-9 h-9 rounded-full items-center justify-center active:bg-surface-3"
             onPress={() => onSendReaction(DEFAULT_REACTION)}
           >
