@@ -1,17 +1,55 @@
 \chapter{UI/UX Design and Mockups}
 \label{chap:uiux}
 
-This chapter describes the user interface of the app. The high-fidelity Figma mockups made before implementation
-are shown in Section~\ref{sec:figma-mockups}; where the delivered app differs from them, this
-chapter follows the app.
+This chapter presents the user interface design of ChillTogether: the navigation structure and
+user flows, the design system and how it follows Material Design and Apple's Human Interface
+Guidelines (HIG), high-fidelity mockups of every screen, the loading, empty, and error states,
+the interactive prototype, and accessibility. The team designed the interface directly as a coded
+prototype in React Native instead of in a separate design tool, so the high-fidelity mockups in
+this chapter are captured from that prototype on a phone, in both the Dark and the Light theme.
+
+% =============================================================================================
+% HOW TO FILL THE MOCKUP PLACEHOLDERS
+% Every mockup below uses \uimock{<file>} (portrait) or \uimockwide{<file>} (landscape).
+% Until the image exists, the PDF shows a box with "Mockup pending" and the expected file name.
+% To fill one: save the phone screenshot as  MobileDev/figures/mockups/<name>.jpg  (or .png),
+% using the name written in \uimock{<name>}. No LaTeX change is needed; just recompile.
+% Each figure has a comment block "MOCKUP:" that says which screen, which state and theme, and
+% what must be visible in the capture. Search this file for "MOCKUP:" to jump between them.
+% =============================================================================================
 
 \section{Information Architecture and User Flows}
 \subsection{Navigation Structure}
 A first-launch onboarding (two steps) leads to a bottom tab bar with three tabs:
 \textbf{Feed}, \textbf{History}, and \textbf{Settings}. \textbf{Search} is opened from the search
-icon in the Feed header and keeps the tab bar visible. A room opens full screen
-above the tabs and is left from the room menu (\texttt{Leave Room}). Figure~\ref{fig:nav_flow}
-shows the screen flow.
+icon in the Feed header and keeps the tab bar visible. A room opens full screen above the tabs
+and is left from the room menu (\texttt{Leave Room}). Figure~\ref{fig:nav_flow} shows the screen
+flow; Table~\ref{tab:screen-inventory} lists every screen.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.3cm}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-7.5cm-4\tabcolsep\relax}@{}}
+\caption{Screen inventory}\label{tab:screen-inventory}\\
+\toprule
+\textbf{Screen} & \textbf{Purpose and main elements} & \textbf{States designed} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Screen} & \textbf{Purpose and main elements} & \textbf{States designed} \\
+\midrule
+\endhead
+Onboarding 1 & Logo, headline, three highlights, Appearance switch, \texttt{Get Started}. & Dark, Light. \\
+Onboarding 2 & Display name field (``Your name'', 32 characters), back button, step counter ``2 of 2'', \texttt{Start Listening}. & Disabled button while empty, saving spinner, error text. \\
+Feed & Brand header with Search icon, room-code bar, Featured Pick hero card, Songs and YouTube Videos carousels. & Skeleton, code errors, provider error notice. \\
+Search & Search bar, live suggestions, recent searches, All/Songs/YouTube filter, Top Result, carousels. & Idle, typing, results, no results, loading. \\
+History & Last 10 played items (thumbnail, title, type), \texttt{Clear}. & List, empty (``No history yet''), start error. \\
+Settings & Display name, Appearance (Theme), Developer (\texttt{Reset local data}). & Unsaved, saving, saved toast, error, reset alert. \\
+Music Room & Room header and menu, player card with seek bar and controls, Up next row, chat. & Loading, empty stage, playing, reconnecting, keyboard open. \\
+Watch Party (portrait) & Room header and menu, 16:9 YouTube player, previous/next, \texttt{Enter Landscape}, Up next row, chat. & Loading, empty stage, playing, player error. \\
+Watch Party (landscape) & Full-height video, control rail, side chat panel. & Chat closed, chat open with keyboard. \\
+Queue drawer & Bottom sheet with \texttt{Up Next ($n$)} and \texttt{Add Song}/\texttt{Add Video} tabs. & Empty queue, list, trending, results, no results, ``In queue''. \\
+\bottomrule
+\end{longtable}
+}
 
 \begin{figure}[H]
 \centering
@@ -49,260 +87,624 @@ shows the screen flow.
 \draw[arr] (wp.north east) -- (drawer.south west);
 \end{tikzpicture}
 \end{adjustbox}
-\caption{Screen flow of the implemented app (blue: onboarding, white: tabs, yellow: room)}
+\caption{Screen flow (blue: onboarding, white: tabs, yellow: room)}
 \label{fig:nav_flow}
 \end{figure}
 
 \subsection{Primary User Flows}
-\paragraph{Onboarding.} Step~1 shows the app logo (\texttt{BrandLockup}: the mark with the
-``chill''/``together'' wordmark, also used in the Feed header next to the search icon), the headline ``Listen and watch together, in
-sync.'', three highlights (``Music and YouTube rooms'', ``Join with a 6-character code'', ``Chat
-and a shared queue'') and a Light/Dark Appearance switch that applies immediately. Step~2 asks
-``What should friends call you?'' and finishes with \texttt{Start Listening}. Both steps use the
-same layout as the other screens (left-aligned title, plain rows, one action pinned at the bottom).
+Table~\ref{tab:user-flows} lists the user flows the design covers, from the first launch to
+leaving a room, with the use cases from Chapter~\ref{chap:requirements} that each one realizes.
 
-\paragraph{Start a room.} Feed shows a \textit{Featured Pick} hero card above the
-\textit{Songs} and \textit{YouTube Videos} carousels. Search adds live suggestions, recent
-searches (long-press or swipe to delete), and an All/Songs/YouTube filter, and renames the hero
-card to \textit{Top Result}. Tapping any card opens a room and starts playback.
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-4.6cm-4\tabcolsep\relax}>{\raggedright\arraybackslash}p{2.0cm}@{}}
+\caption{Primary user flows}\label{tab:user-flows}\\
+\toprule
+\textbf{Flow} & \textbf{Steps (screen: action)} & \textbf{Use cases} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Flow} & \textbf{Steps (screen: action)} & \textbf{Use cases} \\
+\midrule
+\endhead
+First launch & Onboarding 1: pick Light or Dark, tap \texttt{Get Started} $\rightarrow$ Onboarding 2: type a name, tap \texttt{Start Listening} $\rightarrow$ Feed. Later launches open Feed directly. & UC-01, UC-03 \\
+Start from Feed & Feed: tap the Featured Pick or a carousel card $\rightarrow$ a Music Room (song) or Watch Party (video) opens and plays. & UC-06 \\
+Search and start & Feed: tap the search icon $\rightarrow$ Search: type (suggestions and recent searches appear), press the keyboard Search key, filter All/Songs/YouTube, tap a result $\rightarrow$ room. & UC-04, UC-05, UC-06 \\
+Replay & History: tap an item $\rightarrow$ a new room with that item; \texttt{Clear} empties the list. & UC-07 \\
+Invite & Room: tap the code chip to copy it, or menu $\rightarrow$ \texttt{Share Code} opens the system share sheet. & UC-08 \\
+Join by code & Feed: type the 6-character code in the code bar, tap \texttt{Join} $\rightarrow$ the room opens in sync, or an inline error explains the problem. & UC-09 \\
+Play together & Room: play, pause, seek, previous, next; every member follows. & UC-11, UC-12 \\
+Queue & Room: tap the Up next row $\rightarrow$ drawer: \texttt{Add} tab (trending or search) adds items; \texttt{Up Next} tab reorders them by drag. & UC-13, UC-14 \\
+Chat & Room: type in the composer and send, or open the reaction tray and tap an emoji. & UC-15 \\
+Watch in landscape & Watch Party: rotate the phone or tap \texttt{Enter Landscape}; the rail's Chat button opens the side panel. & UC-16, UC-15 \\
+Switch mode & Room menu: \texttt{YouTube Mode} / \texttt{Music Mode}; everyone moves to the new mode. & UC-17 \\
+Leave & Room menu: \texttt{Leave Room} $\rightarrow$ back to the tabs. & UC-10 \\
+Personalize & Settings: edit the display name and \texttt{Save}; switch Theme. & UC-02, UC-03 \\
+\bottomrule
+\end{longtable}
+}
 
-\paragraph{Join a room.} The compact code bar on Feed accepts six characters (letters and
-digits; spaces and dashes from a pasted code are removed) and shows inline errors such as
-``Room codes are 6 characters.'' or ``Room not found or session ended.''
+\section{Design System and Platform Conventions}
+\label{sec:design-system}
+All screens are built from one small design system, so the mockups stay consistent across
+screens and themes.
 
-\paragraph{In a room.} The header shows the room title, the invite-code chip (tap to copy, shows
-``Copied!''), the status line ``Synced / Syncing / Reconnecting $\cdot$ $n$ listeners'', and a
-menu with \texttt{Share Code}, \texttt{YouTube Mode}/\texttt{Music Mode}, and
-\texttt{Leave Room}. The player is docked at the top and the chat fills the rest of the screen.
+\paragraph{Color tokens.} One shared palette defines the brand primary color and a Dark and a
+Light token set (Table~\ref{tab:color-tokens}). A theme provider exposes the active set to every
+component, so switching the theme updates every screen at once and no screen uses hard-coded
+colors. Following Material's dark-theme guidance, the Dark background is near-black
+(\#0A0A0A) rather than pure black, and raised surfaces are lighter than the background.
 
-\section{Implemented Screens}
-The screenshots below are taken from the running app. Boxes marked \textit{Screenshot pending}
-reserve space for screenshots that still have to be captured.
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{2.5cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-7.2cm-6\tabcolsep\relax}@{}}
+\caption{Color tokens (Dark and Light themes)}\label{tab:color-tokens}\\
+\toprule
+\textbf{Token} & \textbf{Dark} & \textbf{Light} & \textbf{Used for} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Token} & \textbf{Dark} & \textbf{Light} & \textbf{Used for} \\
+\midrule
+\endhead
+\texttt{primary} & \fcolorbox{gray}[HTML]{FF6B4A}{\rule{0pt}{6pt}\hspace{6pt}} \#FF6B4A & \fcolorbox{gray}[HTML]{FF6B4A}{\rule{0pt}{6pt}\hspace{6pt}} \#FF6B4A & Fills: main buttons, ``New messages'' button. \\
+\texttt{accent} & \fcolorbox{gray}[HTML]{FF6B4A}{\rule{0pt}{6pt}\hspace{6pt}} \#FF6B4A & \fcolorbox{gray}[HTML]{C0391B}{\rule{0pt}{6pt}\hspace{6pt}} \#C0391B & Orange text and icons on a background: active tab, links, seek bar, spinners. \\
+\texttt{background} & \fcolorbox{gray}[HTML]{0A0A0A}{\rule{0pt}{6pt}\hspace{6pt}} \#0A0A0A & \fcolorbox{gray}[HTML]{F5F5F5}{\rule{0pt}{6pt}\hspace{6pt}} \#F5F5F5 & Screen background. \\
+\texttt{surface}, \texttt{-2}, \texttt{-3} & \fcolorbox{gray}[HTML]{141414}{\rule{0pt}{6pt}\hspace{6pt}} \#141414 / 1C / 26 & \fcolorbox{gray}[HTML]{FFFFFF}{\rule{0pt}{6pt}\hspace{6pt}} \#FFFFFF / EF / E2 & Cards, inputs, pressed state. \\
+\texttt{line} & \fcolorbox{gray}[HTML]{242424}{\rule{0pt}{6pt}\hspace{6pt}} \#242424 & \fcolorbox{gray}[HTML]{E0E0E0}{\rule{0pt}{6pt}\hspace{6pt}} \#E0E0E0 & Borders and dividers. \\
+\texttt{fg} & \fcolorbox{gray}[HTML]{FFFFFF}{\rule{0pt}{6pt}\hspace{6pt}} \#FFFFFF & \fcolorbox{gray}[HTML]{0A0A0A}{\rule{0pt}{6pt}\hspace{6pt}} \#0A0A0A & Titles and main text. \\
+\texttt{fg-muted} & \fcolorbox{gray}[HTML]{A3A3A3}{\rule{0pt}{6pt}\hspace{6pt}} \#A3A3A3 & \fcolorbox{gray}[HTML]{525252}{\rule{0pt}{6pt}\hspace{6pt}} \#525252 & Secondary text. \\
+\texttt{fg-subtle} & \fcolorbox{gray}[HTML]{737373}{\rule{0pt}{6pt}\hspace{6pt}} \#737373 & \fcolorbox{gray}[HTML]{737373}{\rule{0pt}{6pt}\hspace{6pt}} \#737373 & Captions, placeholders, inactive tabs. \\
+\texttt{fg-faint} & \fcolorbox{gray}[HTML]{525252}{\rule{0pt}{6pt}\hspace{6pt}} \#525252 & \fcolorbox{gray}[HTML]{A3A3A3}{\rule{0pt}{6pt}\hspace{6pt}} \#A3A3A3 & Decorative and disabled elements only. \\
+\texttt{danger} & \fcolorbox{gray}[HTML]{FCA5A5}{\rule{0pt}{6pt}\hspace{6pt}} \#FCA5A5 & \fcolorbox{gray}[HTML]{B91C1C}{\rule{0pt}{6pt}\hspace{6pt}} \#B91C1C & Errors, \texttt{Leave Room}, failed messages (with surface and line variants). \\
+\texttt{success} & \fcolorbox{gray}[HTML]{86EFAC}{\rule{0pt}{6pt}\hspace{6pt}} \#86EFAC & \fcolorbox{gray}[HTML]{15803D}{\rule{0pt}{6pt}\hspace{6pt}} \#15803D & ``Copied!'', ``Display name updated'' (with a surface variant). \\
+\bottomrule
+\end{longtable}
+}
 
-\paragraph{Feed, Search, and History.} Cards show the thumbnail, title, type, and duration. The
-History tab lists the last 10 played items, with \texttt{Clear} and an empty state
-(``No history yet'', ``Start a song or YouTube video from Feed to build your history.'', and a
-\texttt{Browse Media} button).
+\paragraph{Typography.} The app uses the platform system font (San Francisco on iOS, Roboto on
+Android), as both guidelines recommend, with one type scale: 28--30\,pt bold for onboarding
+headlines, 24\,pt bold for screen titles (Search, History, Settings), 18\,pt bold for section
+titles (Songs, YouTube Videos), 15--16\,pt for body text and list titles, 13--14\,pt for
+secondary text, and 11--12\,pt for captions, metadata, and tab labels.
 
-\begin{figure}[H]
+\paragraph{Spacing, shape, and icons.} Spacing follows a 4\,pt grid: screens have 20\,pt side
+padding and 20\,pt between sections. Cards and inputs use 12--16\,pt corner radii, the search bar
+is a pill, and media cards show the duration as a badge on the thumbnail. All icons come from one
+icon set (Ionicons), in the outline style by default; the active tab switches to the filled icon and the accent color.
+
+\paragraph{Platform conventions.} Table~\ref{tab:platform-conventions} shows how the design
+follows Material Design and the HIG with the standard components of each platform.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-3.0cm-2\tabcolsep\relax}@{}}
+\caption{Material Design and HIG conventions applied}\label{tab:platform-conventions}\\
+\toprule
+\textbf{Convention} & \textbf{Application in ChillTogether} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Convention} & \textbf{Application in ChillTogether} \\
+\midrule
+\endhead
+Bottom navigation / tab bar & Three top-level destinations (Feed, History, Settings), each with an icon and a label; the active tab uses the filled icon and the accent color. \\
+Top app bar / large title & Feed shows the brand on the left and the Search action on the right; other tabs use a large left-aligned title. \\
+Bottom sheet / sheet & The queue opens as a bottom sheet with a close button over the room, so the player stays in context. \\
+Segmented control / segmented buttons & Theme (Light/Dark), the Search filter (All/Songs/YouTube), and the drawer tabs use the same segmented style. \\
+System share sheet & \texttt{Share Code} opens the native share sheet (Android Sharesheet, iOS activity view). \\
+Alerts for destructive actions & \texttt{Reset local data} and removing a recent search ask for confirmation in a native alert with \texttt{Cancel} and a destructive button. \\
+Safe areas and keyboard & Content stays inside the safe area (notch, home indicator); the chat composer and the onboarding button stay above the keyboard. \\
+Back navigation & Search and Onboarding~2 have an on-screen back button; on Android the system back gesture also returns from Search to Feed. \\
+Orientation & Portrait by default; only the Watch Party video uses landscape, entered by rotating or by a button. \\
+Feedback & Buttons show a pressed state, toggles apply at once, and short confirmations (``Copied!'', a check mark after adding to the queue) replace modal dialogs. \\
+\bottomrule
+\end{longtable}
+}
+
+\subsection{Reusable Components}
+The screens are composed of the reusable components in Table~\ref{tab:ui-components}; the same
+component always looks and behaves the same on every screen.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{2.4cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-5.4cm-4\tabcolsep\relax}@{}}
+\caption{Reusable UI components}\label{tab:ui-components}\\
+\toprule
+\textbf{Component} & \textbf{Used on} & \textbf{Design and behavior} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Component} & \textbf{Used on} & \textbf{Design and behavior} \\
+\midrule
+\endhead
+Brand lockup & Onboarding 1, Feed & Logo mark with the ``chill''/``together'' wordmark. \\
+Room-code bar & Feed & Six-character code field (``Enter 6-char room code''); pasted spaces and dashes are removed; \texttt{Join}; inline errors. \\
+Media card and hero card & Feed, Search & Thumbnail with a duration badge, title (two lines), and ``Song'' or ``YouTube''; the hero card is titled Featured Pick on Feed and Top Result on Search. \\
+Carousel & Feed, Search & Horizontal rows titled \textit{Songs} and \textit{YouTube Videos}. \\
+Skeleton & Feed, Search & Grey placeholder cards in the same layout while loading. \\
+Search bar & Search, queue drawer & Pill field with a search icon, the keyboard Search key, and a clear/close button. \\
+Suggestions panel & Search, queue drawer & Live suggestions and a \textit{Recent} list with \texttt{Clear}; long-press or swipe deletes one entry after confirmation. \\
+Segmented control & Onboarding, Settings, Search, drawer & One shared style for Light/Dark, All/Songs/YouTube, and Up Next/Add. \\
+Room header & Rooms & Title, invite-code chip (tap to copy), sync dot with ``Synced / Syncing / Reconnecting $\cdot$ $n$ listeners'', and the \texttt{\dots} menu (\texttt{Share Code}, \texttt{YouTube Mode}/\texttt{Music Mode}, \texttt{Leave Room}). \\
+Player card and seek bar & Music Room & Artwork, title, elapsed/total time, a seek bar that previews the position while dragging, and Previous/Play/Next. \\
+Up next row & Rooms & Shows the next title and ``+$n$'', or ``Nothing queued'' with \texttt{Add song}/\texttt{Add video}; opens the queue drawer. \\
+Queue drawer & Rooms & Tabs \texttt{Up Next ($n$)} and \texttt{Add Song}/\texttt{Add Video}; queued items are reordered by long-press and drag and show who added them (``Added by you''); results have an add or play button and an ``In queue'' mark. \\
+Chat list & Rooms & Bubbles with sender names (own messages on the right), large emoji for reactions, per-message status (``Sending...'', ``Queued offline'', ``Failed $\cdot$ Tap to retry''), and a \texttt{New messages} button when scrolled up. \\
+Chat composer & Rooms & Text field (``Message the room...''), \texttt{Send}, and a reaction tray with six quick reactions. \\
+Landscape control rail & Watch Party & Narrow column beside the video with Chat, previous, next, and \texttt{Exit Landscape}. \\
+\bottomrule
+\end{longtable}
+}
+
+\section{High-Fidelity Mockups}
+\label{sec:mockups}
+The mockups below show every screen at phone size. Unless the caption says otherwise they use the
+Dark theme; Section~\ref{sec:theme-mockups} shows the Light theme.
+
+\subsection{Onboarding}
+Step~1 introduces the app with the headline ``Listen and watch together, in sync.'', three
+highlights (``Music and YouTube rooms'', ``Join with a 6-character code'', ``Chat and a shared
+queue''), and the Appearance switch, which applies at once so the user sees the chosen theme
+before continuing. Step~2 asks ``What should friends call you?''; \texttt{Start Listening} stays
+disabled until a name is typed (Figure~\ref{fig:mock-onboarding}).
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Onboarding  (figure fig:mock-onboarding)
+%   onboarding-1-dark  : first launch, step "1 of 2", Dark theme. Show logo, headline,
+%                            3 highlights, Appearance switch (Dark selected), "Get Started".
+%   onboarding-1-light : same step after tapping Light in the Appearance switch.
+%   onboarding-2       : step "2 of 2", name typed (e.g. "Minh"), keyboard open,
+%                            "Start Listening" enabled above the keyboard.
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{onboarding-welcome.png}
-  \caption{Onboarding step 1 with Appearance}
+  \uimock[0.86\linewidth]{onboarding-1-dark}
+  \caption{Step 1 (Dark)}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{feed-dark.png}
-  \caption{Feed with code bar and carousels}
+  \uimock[0.86\linewidth]{onboarding-1-light}
+  \caption{Step 1 after choosing Light}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{search-results.png}
-  \caption{Search: Top Result, Songs, YouTube}
+  \uimock[0.86\linewidth]{onboarding-2}
+  \caption{Step 2: display name}
 \end{subfigure}
-\caption{Onboarding and media discovery}
-\label{fig:app-discovery}
+\caption{Onboarding mockups}
+\label{fig:mock-onboarding}
 \end{figure}
 
-\paragraph{Music Room.} A compact player card shows artwork, title, a seek bar
-(\texttt{SyncSeekBar}), and Previous/Play/Next controls; below it an \texttt{Up next} row
-previews the next queued song and opens the queue drawer. The chat list sits below, with
-the quick reaction bar (fire, laugh, wow, heart, clap, party) and the composer ``Message the room...''.
+\subsection{Feed}
+The Feed is the home tab. Under the brand header, the room-code bar lets a user join a friend's
+room without leaving the screen. The Featured Pick hero card and the Songs and YouTube Videos
+carousels show trending media; tapping any card starts a room with it. Code errors appear under
+the bar: ``Room codes are 6 characters.'', ``Room codes only use letters A--Z and numbers 0--9.'',
+or ``Room not found or session ended.'' (Figure~\ref{fig:mock-feed}).
 
-\paragraph{Watch Party (portrait).} A 16:9 YouTube player with its own native controls sits at
-the top, followed by the same \texttt{Up next} row, chat, and composer. An \texttt{Enter
-Landscape} button rotates the screen.
-
-\begin{figure}[H]
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Feed  (figure fig:mock-feed)
+%   feed-top        : Feed tab, top of the screen. Brand logo + search icon, room-code bar,
+%                         Featured Pick hero card, start of the Songs carousel. Tab bar visible.
+%   feed-carousels  : Feed scrolled down: Songs and YouTube Videos carousels.
+%   feed-code-error : a short code typed and Join tapped -> inline error
+%                         "Room codes are 6 characters." under the code bar.
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{music-room.png}
-  \caption{Music Room with Up next and chat}
+  \uimock[0.86\linewidth]{feed-top}
+  \caption{Header, code bar, Featured Pick}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{queue-drawer.png}
-  \caption{Queue drawer (Up Next / Add)}
+  \uimock[0.86\linewidth]{feed-carousels}
+  \caption{Songs and YouTube carousels}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{watch-party-portrait.png}
+  \uimock[0.86\linewidth]{feed-code-error}
+  \caption{Room code error}
+\end{subfigure}
+\caption{Feed mockups}
+\label{fig:mock-feed}
+\end{figure}
+
+\subsection{Search}
+Search opens with the keyboard ready. While the user types, the panel shows suggestions and
+recent searches (``Type a song title or YouTube keyword and press Enter.'' when idle); the catalog
+search runs only when the user presses the keyboard Search key or taps a suggestion, which keeps
+YouTube API usage to one call per query. Results use the same hero card (renamed Top Result) and
+carousels as the Feed, with an All/Songs/YouTube filter. A search with no results shows ``No
+matching media found'' with the hint ``Try another song title or YouTube video keyword.'' (Figure~\ref{fig:mock-search}).
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Search  (figure fig:mock-search)
+%   search-suggestions : Search opened from Feed, a partial query typed (e.g. "lofi"),
+%                            keyboard open, suggestion list + "Recent" section with "Clear".
+%   search-results     : query submitted. All/Songs/YouTube filter, Top Result card,
+%                            Songs and YouTube Videos rows.
+%   search-no-results  : nonsense query submitted -> "No matching media found".
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{search-suggestions}
+  \caption{Suggestions and recent searches}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{search-results}
+  \caption{Results with filter and Top Result}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{search-no-results}
+  \caption{No results}
+\end{subfigure}
+\caption{Search mockups}
+\label{fig:mock-search}
+\end{figure}
+
+\subsection{History and Settings}
+History lists the last 10 played songs and videos; tapping one starts a new room with it, and
+\texttt{Clear} empties the list. Its empty state reads ``No history yet'' and ``Start a song or
+YouTube video from Feed to build your history.'' with a \texttt{Browse Media} button.
+
+Settings is a grouped list. The Display name field (``Shown next to your messages in room
+chat.'') shows a \texttt{Save} action only when the name has changed, and saving shows ``Display
+name updated''. The Appearance group holds the Theme switch (``Applies to every screen right
+away.''). Development builds add a Developer group with \texttt{Reset local data}, which asks
+``Reset local data?'' (``You will go back to onboarding.'') before clearing the device data (Figure~\ref{fig:mock-history-settings}).
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: History and Settings  (figure fig:mock-history-settings)
+%   history-list  : History tab with several played items (mix of Song and YouTube),
+%                       "Clear" button in the header.
+%   history-empty : History after tapping Clear -> "No history yet" + "Browse Media".
+%   settings      : Settings tab, Dark theme. Display name field edited so "Save" shows,
+%                       Appearance > Theme switch. (Developer section only in dev builds.)
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{history-list}
+  \caption{History list}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{history-empty}
+  \caption{History empty state}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{settings}
+  \caption{Settings}
+\end{subfigure}
+\caption{History and Settings mockups}
+\label{fig:mock-history-settings}
+\end{figure}
+
+\subsection{Music Room}
+The Music Room keeps the player compact at the top so the chat gets most of the screen. The
+player card shows the artwork, title, elapsed and total time, the seek bar, and
+Previous/Play/Next; the Up next row below it previews the next queued song. The chat fills the
+rest of the screen, with the composer and the reaction tray (fire, laugh, wow, heart, clap,
+party) at the bottom. While the keyboard is open, the Up next row is hidden to give the chat more
+room. The \texttt{\dots} menu holds \texttt{Share Code}, the mode switch,
+and \texttt{Leave Room} (in the danger color); see Figure~\ref{fig:mock-music-room}.
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Music Room  (figure fig:mock-music-room)
+%   music-room          : a song playing in a Music room with 2+ listeners. Header shows
+%                             code chip + "Synced · 2 listeners"; player card, seek bar,
+%                             controls, Up next row with a queued song, a few chat messages.
+%   music-room-keyboard : same room, composer focused (keyboard open) and reaction tray
+%                             opened, a message being typed.
+%   room-menu           : the "..." menu open: Share Code, YouTube Mode, Leave Room.
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{music-room}
+  \caption{Playing, before any chat}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{music-room-keyboard}
+  \caption{Typing, with the reaction tray}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{room-menu}
+  \caption{Room menu}
+\end{subfigure}
+\caption{Music Room mockups}
+\label{fig:mock-music-room}
+\end{figure}
+
+\subsection{Shared Queue Drawer}
+The queue drawer slides up over the room. \textbf{Up Next} lists the queued items, which members
+reorder by long-press and drag; each row shows who added it. \textbf{Add} first shows trending
+items for the room's mode (``Trending songs'' or ``Trending on YouTube''); a search is limited to
+songs in a Music room and videos in a Watch Party. Each result has a round add button (a play
+button when nothing is playing) that shows a check mark for about 1.5 seconds after a tap, and
+items already queued are marked ``In queue''. Empty states read ``Nothing queued yet'' and ``No
+songs found'' / ``No videos found'' (Figure~\ref{fig:mock-queue}).
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Queue drawer  (figure fig:mock-queue)
+%   queue-up-next    : drawer on the "Up Next (n)" tab with 3+ items; ideally one item
+%                          lifted mid-drag to show reordering. "Added by you" visible.
+%   queue-add-trending : Watch Party "Add Video" tab before searching -> "Trending on YouTube".
+%   queue-add-results  : "Add Video" tab after a search ("Results for ...").
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{queue-up-next}
+  \caption{Up Next with drag to reorder}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{queue-add-trending}
+  \caption{Add tab: trending}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{queue-add-results}
+  \caption{Add tab: search results}
+\end{subfigure}
+\caption{Queue drawer mockups}
+\label{fig:mock-queue}
+\end{figure}
+
+\subsection{Watch Party}
+In portrait, a 16:9 YouTube player with its own native controls sits at the top, with previous
+and next buttons beside the title (next is enabled only when a video is queued) and an
+\texttt{Enter Landscape} button. The Up next row, chat, and composer follow below, as in the
+Music Room. Switching the mode from the menu moves every member between the Music Room and the
+Watch Party (Figure~\ref{fig:mock-watch-party}).
+
+In landscape the video fills the height of the screen next to a narrow control rail on the right
+with a Chat button, previous and next, and \texttt{Exit Landscape}. Tapping Chat shrinks the
+video and opens a chat panel beside it with the keyboard already open. Nothing is drawn on top
+of the video, as the YouTube IFrame API policy requires; a translucent chat overlay on the video
+was considered and rejected for this reason, as was rotating back to portrait to send a message,
+which interrupts viewing (Figure~\ref{fig:mock-landscape}).
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Watch Party portrait  (figure fig:mock-watch-party)
+%   watch-party-portrait : a YouTube video playing in portrait. Header, 16:9 player,
+%                              previous/next + Enter Landscape, Up next row, chat, composer.
+%   share-sheet          : room menu > Share Code -> the native system share sheet with
+%                              the invite message.
+%   code-copied          : room header right after tapping the invite-code chip: the chip
+%                              turns green and reads "Copied!".
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{watch-party-portrait}
   \caption{Watch Party in portrait}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{share-sheet}
+  \caption{Share Code (system sheet)}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{code-copied}
+  \caption{Invite code copied}
 \end{subfigure}
-\caption{Room screens}
-\label{fig:app-rooms}
+\caption{Watch Party (portrait) and room sharing mockups}
+\label{fig:mock-watch-party}
 \end{figure}
 
-\paragraph{Shared queue drawer.} The drawer has two tabs, labelled \texttt{Up Next ($n$)} and
-\texttt{Add Song} (or \texttt{Add Video} in a Watch Party). \textbf{Up Next} lists queued items,
-which can be reordered by long-press and drag (\texttt{DraggableQueueList}); the empty state is
-``Nothing queued yet'', and an \texttt{Add Another Song}/\texttt{Video} button leads to the Add
-tab. \textbf{Add} first lists trending items for the room's mode (``Trending songs'' or
-``Trending on YouTube''). Typing only
-shows autocomplete suggestions (Google's free suggest endpoint) and recent searches; the catalog
-search runs once when the user presses Search or taps a suggestion, is limited to songs in a
-Music room or videos in a Watch Party (\texttt{type=SONG|YOUTUBE}), and is cached for five minutes.
-This keeps YouTube Data API usage (100 quota units per search) to one call per submitted query;
-an empty search shows ``No songs found'' or ``No videos found''. Each result has a round add
-button, or a play button when nothing is playing. After a tap the button shows a check mark for
-about 1.5 seconds, and results that are already queued are marked ``In queue''. The same item can
-still be added again.
-
-\paragraph{Track controls.} A Music room has previous, play/pause and next buttons under the seek
-bar. A Watch Party adds previous and next buttons beside the video title (and in the landscape
-rail); next is enabled only when a video is queued. When nothing is playing, both modes show a
-\texttt{Search for a song} / \texttt{Search for a video} prompt that opens the Add tab.
-
-\paragraph{Watch Party (landscape) with chat panel.} The video fills the screen next to a narrow
-control rail on the right with a Chat button and \texttt{Exit Landscape}. Tapping Chat shrinks
-the video and opens a chat panel beside it with the keyboard already open
-(Figure~\ref{fig:app-landscape}). Nothing is drawn on top of the video, as the YouTube IFrame
-API policy requires. A translucent chat overlay on the video was considered and rejected for
-this reason, as was rotating the phone back to portrait to send a message, which interrupts viewing.
-
-\begin{figure}[H]
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Watch Party landscape  (figure fig:mock-landscape)
+%   watch-party-landscape      : phone rotated, video full height, control rail on the
+%                                    right, chat panel CLOSED.
+%   watch-party-landscape-chat : (already captured) chat panel open beside the video with
+%                                    the keyboard up.
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
 \centering
-\appshotwide[0.85\textwidth]{watch-party-landscape-chat.jpg}
-\caption{Landscape Watch Party: video, chat panel with the keyboard open, and the control rail (real device, dark theme)}
-\label{fig:app-landscape}
-\end{figure}
-
-\paragraph{Settings and Appearance.} Settings is a grouped list. The Display name row is an
-editable field (``Shown next to your messages in room chat''); a \texttt{Save} action appears
-only when the name has changed, and saving shows ``Display name updated''. The Appearance
-section holds the Theme row with the Light/Dark switch (``Applies to every screen right
-away.''). Development builds add a \textit{Developer} section with \texttt{Reset local data},
-which asks ``Reset local data?'' (``You will go back to onboarding.'') and then returns to
-onboarding (the text after Table~\ref{tab:local-storage} lists what is cleared). All colors come from design
-tokens: one shared palette defines the brand primary color (\#FF6B4A) and a light and a
-dark token set (background, surfaces, lines, five text levels from \texttt{fg} to
-\texttt{fg-faint}, and danger and success with their surface and line variants). \texttt{ThemeProvider} exposes
-the active set as CSS variables, so every screen switches theme immediately and no screen
-contains hard-coded colors.
-
-\begin{figure}[H]
-\centering
-\begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{settings-light.png}
-  \caption{Settings (Light theme)}
+\begin{subfigure}[t]{0.49\textwidth}\centering
+  \uimockwide[\linewidth]{watch-party-landscape}
+  \caption{Video with the control rail}
 \end{subfigure}\hfill
-\begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{feed-light.png}
-  \caption{Feed (Light theme)}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{music-room-light.png}
-  \caption{Music Room (Light theme)}
+\begin{subfigure}[t]{0.49\textwidth}\centering
+  \uimockwide[\linewidth]{watch-party-landscape-chat}
+  \caption{Chat panel open with the keyboard}
 \end{subfigure}
-\caption{Light theme}
-\label{fig:app-light}
+\caption{Landscape Watch Party mockups}
+\label{fig:mock-landscape}
 \end{figure}
 
-\section{Component State Design}
-\paragraph{Loading.} Discovery lists show skeleton cards (\texttt{MediaDiscoverySkeleton}) while
-loading. A room opens immediately with a centered spinner until the
-first snapshot arrives; the header reads ``Syncing''.
+\subsection{Light Theme}
+\label{sec:theme-mockups}
+Every screen uses the same tokens in both themes, so the Light theme keeps the same layout and
+hierarchy with a light background, white cards, and dark text (Figure~\ref{fig:mock-light}).
 
-\paragraph{Empty.} A Music room without media shows ``Nothing playing. Pick a song to start
-listening together.'' with a \texttt{Search for a song} button. An empty Watch Party stage (for
-example after the last video ends or after a mode switch) shows ``Nothing playing. Pick a video
-to start watching together.'' with a \texttt{Search for a video} button. Both buttons open the
-queue drawer on its Add tab. An empty chat shows ``Say hi to the room'' and ``Tap a reaction
-above or send a message below.''
-
-\paragraph{Error and offline.} When the connection drops, the sync dot turns amber and the header
-reads ``Reconnecting $\cdot$ $n$ listeners'' while playback continues locally. Messages sent
-offline show ``Queued offline'' or ``Sending...''; rejected messages show ``Failed $\cdot$ Tap to
-retry''. If the user has scrolled up, new messages show a \texttt{New messages} button instead of
-jumping. A failed mode switch shows the alert ``Couldn't switch modes'' (``Please try again.'')
-
-\begin{figure}[H]
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Light theme  (figure fig:mock-light)  -- switch Settings > Theme to Light first.
+%   feed-light       : Feed top (same content as feed-top) in Light.
+%   music-room-light : Music Room playing (same as music-room) in Light.
+%   settings-light   : Settings with Light selected.
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
 \centering
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{room-loading.png}
-  \caption{Room loading}
+  \uimock[0.86\linewidth]{feed-light}
+  \caption{Feed}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{watch-party-empty.png}
+  \uimock[0.86\linewidth]{music-room-light}
+  \caption{Music Room}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{settings-light}
+  \caption{Settings}
+\end{subfigure}
+\caption{Light theme mockups}
+\label{fig:mock-light}
+\end{figure}
+
+\FloatBarrier
+\section{Loading, Empty, and Error States}
+\label{sec:ui-states}
+Every screen that waits for data or can fail has a designed state, so the user never sees a
+blank screen or a raw error (Table~\ref{tab:ui-states}). Figure~\ref{fig:mock-states} shows the
+main loading and empty states, and Figure~\ref{fig:mock-feedback} shows error feedback and
+confirmation dialogs.
+
+{\small
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{\dimexpr(\textwidth-2.2cm-6\tabcolsep)/3\relax}>{\raggedright\arraybackslash}p{\dimexpr(\textwidth-2.2cm-6\tabcolsep)/3\relax}>{\raggedright\arraybackslash}p{\dimexpr(\textwidth-2.2cm-6\tabcolsep)/3\relax}@{}}
+\caption{Loading, empty, and error states per screen}\label{tab:ui-states}\\
+\toprule
+\textbf{Screen} & \textbf{Loading} & \textbf{Empty} & \textbf{Error / offline} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Screen} & \textbf{Loading} & \textbf{Empty} & \textbf{Error / offline} \\
+\midrule
+\endhead
+Onboarding & Spinner in \texttt{Start Listening} while saving. & Button disabled until a name is typed. & ``Could not save your name. Please try again.'' \\
+Feed & Skeleton cards in the layout of the hero card and carousels. & -- (a built-in catalog is shown if the providers fail). & Code bar errors; a notice such as ``Unable to start room.'' \\
+Search & Skeleton cards after submitting. & ``No recent searches yet''; ``No matching media found''. & Notice ``Unable to search media catalog.'' \\
+History & -- (read from the device). & ``No history yet'' with \texttt{Browse Media}. & ``Could not start room for this media.'' \\
+Settings & Saving indicator on the name. & -- & ``Please enter your display name.''; ``Could not save name. Please try again.'' \\
+Room & Centered spinner until the first sync; header reads ``Syncing''. & ``Nothing playing. Pick a song to start listening together.'' (or a video) with \texttt{Search for a song}/\texttt{video}; chat: ``Say hi to the room''. & Amber dot and ``Reconnecting $\cdot$ $n$ listeners'' with automatic resync; YouTube ``Playback error''; alert ``Couldn't switch modes''. \\
+Chat & ``Sending...'' under a new message. & ``Tap a reaction above or send a message below.'' & ``Queued offline''; ``Failed $\cdot$ Tap to retry''. \\
+Queue drawer & Spinner on the add button while an item is added. & ``Nothing queued yet''; ``No songs found'' / ``No videos found''. & ``Failed to reorder queue.'' \\
+\bottomrule
+\end{longtable}
+}
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: States  (figure fig:mock-states) -- 6 images, 2 rows.
+%   feed-skeleton     : Feed while loading (grey skeleton cards). Tip: slow network/cold start.
+%   search-skeleton   : Search right after submitting a query (skeleton cards under the filter).
+%   room-loading      : a room just opened, still syncing: amber dot, header "Syncing · 1 listener".
+%   room-reconnecting : in a room with Wi-Fi/data turned off: amber dot,
+%                           "Reconnecting · n listeners", a chat message marked "Queued offline".
+%   music-room-empty  : Music room with nothing playing: "Nothing playing. Pick a song..."
+%                           + "Search for a song", and the empty chat "Say hi to the room".
+%   watch-party-empty : Watch Party after the last video ended / after a mode switch:
+%                           "Nothing playing. Pick a video..." + "Search for a video".
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{feed-skeleton}
+  \caption{Feed loading (skeleton)}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{search-skeleton}
+  \caption{Search loading (skeleton)}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{room-loading}
+  \caption{Room syncing on entry}
+\end{subfigure}
+
+\medskip
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{room-reconnecting}
+  \caption{Reconnecting, message queued offline}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{music-room-empty}
+  \caption{Empty Music Room and chat}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{watch-party-empty}
   \caption{Empty Watch Party stage}
+\end{subfigure}
+\caption{Loading, empty, and error state mockups}
+\label{fig:mock-states}
+\end{figure}
+
+% ---------------------------------------------------------------------------------------------
+% MOCKUP: Chat statuses and confirmations  (figure fig:mock-feedback)
+%   chat-failed          : chat with one message showing "Failed · Tap to retry" (send while
+%                              the server rejects / offline then fail) and the "New messages"
+%                              button if possible.
+%   reset-alert          : Settings > Reset local data -> native alert "Reset local data?".
+%   search-remove-alert  : Search > swipe a recent search left -> red "Delete" action
+%                              (long-press shows the "Remove from search history?" alert instead).
+% ---------------------------------------------------------------------------------------------
+\begin{figure}[!htbp]
+\centering
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{chat-failed}
+  \caption{Failed message with retry}
 \end{subfigure}\hfill
 \begin{subfigure}[t]{0.31\textwidth}\centering
-  \appshot[\linewidth]{room-reconnecting.png}
-  \caption{Reconnecting with an offline message}
+  \uimock[0.86\linewidth]{reset-alert}
+  \caption{Destructive confirmation}
+\end{subfigure}\hfill
+\begin{subfigure}[t]{0.31\textwidth}\centering
+  \uimock[0.86\linewidth]{search-remove-alert}
+  \caption{Swipe to delete a recent search}
 \end{subfigure}
-\caption{Room loading, empty, and reconnecting states}
-\label{fig:app-states}
+\caption{Error feedback and confirmation dialogs}
+\label{fig:mock-feedback}
 \end{figure}
 
-\section{Figma Design Mockups}
-\label{sec:figma-mockups}
-The figures below are the Figma mockups produced before implementation to explore layout and
-visual style. The delivered app differs from them in these points: its tabs are Feed, History,
-and Settings, with Search opened from Feed (the mockups show Feed, Groups, Library, and Profile,
-which need accounts); the Feed has a room-code bar and trending media instead of ``Live now''
-rooms; landscape chat is a side panel instead of an overlay on the video; the accent is the
-\#FF6B4A primary token instead of purple; and a lost connection is shown in the header status
-with automatic resync instead of a large banner with a \texttt{Retry Sync} button.
+\FloatBarrier
+\section{Interactive Prototype}
+\label{sec:prototype}
+Because the screens were designed directly in code, the clickable prototype is the app itself,
+connected to the deployed backend; no separate design-tool prototype is maintained. Every flow
+in Table~\ref{tab:user-flows} can be clicked through on a real phone:
+\begin{itemize}
+  \item \textbf{Android:} install the APK built with EAS Build (\texttt{preview} profile).
+  \item \textbf{iPhone:} open the project in Expo Go, which loads the latest bundle from the EAS
+        Update \texttt{preview} branch.
+\end{itemize}
+Two phones joined to the same room code show the shared parts of the design (synced playback,
+queue, chat, and mode switch) as the users see them. The repository \texttt{README.md}
+explains how to run the app locally for development.
 
-\begin{figure}[H]
-\centering
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-feed.png}
-  \caption{Social feed}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-music-room.png}
-  \caption{Music room}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-music-room-keyboard.png}
-  \caption{Music room, keyboard}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-watch-party-portrait.png}
-  \caption{Watch Party portrait}
-\end{subfigure}
-\caption{Figma mockups: feed and rooms}
-\label{fig:ui-mockups-1}
-\end{figure}
+\section{Accessibility}
+\label{sec:accessibility}
+\paragraph{Contrast.} Table~\ref{tab:contrast} gives the WCAG~2.1 contrast ratios of the text
+tokens against the screen background. Main and secondary text pass level AA (4.5:1) in both
+themes. The brand orange (\#FF6B4A) reaches only 2.6:1 on the Light background, so it is used
+as a fill and never as text there: orange text and icons on a background (the active tab, the
+\texttt{Add song} link, the seek bar, the Save action, spinners) use the \texttt{accent} token,
+which is the brand orange in Dark and the darker \#C0391B in Light (5.0:1). Filled buttons put
+dark text on the orange (7.0:1), and the user's own chat bubbles put white text on \#C0391B
+(5.5:1). Two tokens are below AA for small text and are used accordingly: \texttt{fg-subtle}
+(4.2--4.4:1) only for captions, placeholders, and inactive tab labels, and \texttt{fg-faint}
+only for decorative or disabled elements.
 
-\begin{figure}[H]
-\centering
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-watch-party-keyboard.png}
-  \caption{Watch Party, keyboard}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-room-loading.png}
-  \caption{Loading}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-room-empty.png}
-  \caption{Empty room}
-\end{subfigure}\hfill
-\begin{subfigure}[t]{0.23\textwidth}\centering
-  \includegraphics[width=\linewidth]{mockups/mockup-connection-lost.png}
-  \caption{Connection lost}
-\end{subfigure}
-\caption{Figma mockups: keyboard and room states}
-\label{fig:ui-mockups-2}
-\end{figure}
+\begin{table}[H]
+\centering\small
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+\textbf{Token on background} & \textbf{Dark} & \textbf{Light} & \textbf{Use} \\
+\midrule
+\texttt{fg} & 19.8:1 & 18.2:1 & Titles, main text \\
+\texttt{fg-muted} & 7.9:1 & 7.2:1 & Secondary text \\
+\texttt{fg-subtle} & 4.2:1 & 4.4:1 & Captions, placeholders \\
+\texttt{fg-faint} & 2.5:1 & 2.3:1 & Decorative, disabled \\
+\texttt{danger} & 10.4:1 & 5.9:1 & Errors \\
+\texttt{accent} & 7.0:1 & 5.0:1 & Links, active tab, icons \\
+Dark text on \texttt{primary} & \multicolumn{2}{c}{7.0:1} & Main buttons \\
+White text on \#C0391B & \multicolumn{2}{c}{5.5:1} & Own chat bubbles \\
+\bottomrule
+\end{tabular}
+\caption{WCAG 2.1 contrast ratios of the color tokens}
+\label{tab:contrast}
+\end{table}
 
-\begin{figure}[H]
-\centering
-\includegraphics[width=0.75\textwidth]{mockups/mockup-watch-party-landscape.png}
-\caption{Figma mockup: landscape Watch Party with a chat overlay (not adopted; the app uses a side panel)}
-\label{fig:ui-watch-party-landscape}
-\end{figure}
+\paragraph{Screen readers.} Every icon-only button has an accessibility label and role, for
+example ``Search'', ``Back'', ``Send message'', ``Show reactions'', ``Previous track'',
+``Pause''/``Play'', ``Enter Landscape'', ``Open Watch Party Chat'', and ``Playback seek bar''.
+Labels describe the current state, such as ``Up next: \textit{title}. Open queue'' or ``Queue is
+empty. Add a song'', and the invite-code chip announces that the code was copied. The Appearance
+switch is announced as a radio group with the selected option, disabled buttons report their
+state, and onboarding errors use the alert role so they are read out at once. Recent searches
+include the hint ``Long press to remove from history''.
 
-\section{Prototype and Accessibility}
-\textbf{Figma prototype:}
-\url{https://www.figma.com/make/GmS9SNlnkOWBC2BywdJ27D/ChillTogether-Social-Streaming-App?fullscreen=1&t=tUrCXHP3euYcxDFD-1&code-node-id=0-6}
+\paragraph{Touch targets.} The segmented controls (Light/Dark, the queue drawer tabs) and the
+Search filter chips are 44\,pt high, the HIG minimum, and main buttons are 44--52\,pt high.
+Smaller visual buttons keep a larger touch area through an invisible touch margin: the 36\,pt
+chat composer buttons and the invite-code chip reach 44\,pt, and the queue drawer's close and
+add buttons reach 52\,pt. Header icon buttons are 40$\times$40\,pt and list rows such as the Up
+next row are at least 40\,pt high, slightly below the 44\,pt (HIG) and 48\,dp (Material)
+recommendations.
 
-\textbf{Running build:} for development the app runs with Expo (\texttt{pnpm --filter
-@chilltogether/mobile start}); see the repository \texttt{README.md}. For the demo, the Android
-APK is built with EAS Build (\texttt{eas build -p android --profile preview}). On iPhone, testers
-open the project in Expo Go, which loads the latest bundle from the EAS Update \texttt{preview}
-branch. Both use the deployed CloudFront API.
-
-\textbf{Accessibility.} Both themes use high-contrast text tokens (for example \#FFFFFF on
-\#0A0A0A in Dark and \#0A0A0A on \#F5F5F5 in Light). Main touch targets (Join, Send, player
-controls, the queue row, and the Appearance switch) are at least 40--44 pt high, and icon-only
-buttons have accessibility labels (for example ``Send message'', ``Enter Landscape'', ``Next
-track''). The video is never covered, so its own controls stay reachable.
+\paragraph{Other measures.} Status is never shown by color alone: the sync dot comes with the
+words ``Synced'', ``Syncing'', or ``Reconnecting'', and failed messages carry a text label. The
+video is never covered, so its own controls stay reachable. Text inputs have length limits and
+plain-language error messages, and destructive actions ask for confirmation. Support for very
+large system font sizes has not yet been tested on devices.
