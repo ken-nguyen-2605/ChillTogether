@@ -238,6 +238,8 @@ export function RoomScreen({
     durationMs: viewModel.durationMs,
     clockOffsetMs,
     participantCount: viewModel.participantCount,
+    lockScreenTitle: viewModel.playerTitle,
+    lockScreenArtworkUrl: viewModel.thumbnailUrl,
     onStartFromBeginning: handleSoloAudioStartFromBeginning,
     onTrackEnded,
   });
