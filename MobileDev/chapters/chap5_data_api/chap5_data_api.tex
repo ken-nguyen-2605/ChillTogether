@@ -1,0 +1,209 @@
+\chapter{Data and API Design}
+\label{chap:data-api}
+
+This chapter documents the data model, the on-device storage, and the REST and real-time
+contracts as implemented in \path{server/src/db/schema.sql},
+\path{server/src/frameworks-and-drivers/dynamodb/key-schema.ts},
+\path{server/src/types/contracts.ts}, and
+\path{mobile/src/frameworks-and-drivers/storage/local-sqlite-schema.ts}.
+
+\section{Conceptual and Logical Data Models}
+The release has no user accounts, so the model centres on the \textbf{room}. A room is keyed by a
+client-generated \texttt{group\_id}, is found by its six-character \texttt{invite\_code}, and owns
+its playback state, queue, and chat messages. People appear only as guest IDs
+(\texttt{host\_user\_id}, \texttt{requester\_id}, \texttt{sender\_id}) and the display name stored
+with each message. Figure~\ref{fig:erd} shows the PostgreSQL schema.
+
+\input{chapters/chap5_data_api/data_model_erd}
+
+\begin{longtable}{@{}p{2.4cm}p{6.0cm}p{\dimexpr\textwidth-8.4cm-4\tabcolsep\relax}@{}}
+\caption{Logical entity definitions}\label{tab:entities}\\
+\toprule
+\textbf{Entity} & \textbf{Key attributes} & \textbf{Rules and relationships} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Entity} & \textbf{Key attributes} & \textbf{Rules and relationships} \\
+\midrule
+\endhead
+\texttt{active\_rooms} & group\_id (PK), invite\_code (unique), host\_user\_id, current\_media (JSON), session\_type, is\_playing, playback\_pos\_ms, active\_participant\_count, updated\_at & One row per live room. A room is alive while \texttt{active\_participant\_count} $\ge 1$. The playback position is stored with \texttt{updated\_at}, so clients can project the current position. \\
+\texttt{queue\_items} & id (PK), group\_id (FK), media\_id, title, requester\_id, position, thumbnail\_url, duration\_ms & Ordered queue of a room (zero-based, contiguous). Items must match the room mode. The thumbnail and duration are copied from the media when it is queued, so clients can draw the row without another lookup. Deleted with the room (cascade) and cleared on a mode switch. \\
+\texttt{room\_messages} & id (PK), client\_message\_id (unique), group\_id, sender\_id, sender\_name, content, msg\_type, created\_at & Chat history. The unique \texttt{client\_message\_id} makes retries idempotent. Messages are kept across mode switches. \\
+\texttt{media\_items} & id (PK), title, type, stream\_url, duration\_ms, thumbnail\_url & Built-in fallback catalog. Search results from YouTube and Audius are cached by the server and copied into the room as JSON when played. \\
+\bottomrule
+\end{longtable}
+
+\subsection{DynamoDB Single-Table Design (AWS Driver)}
+The AWS deployment stores the same aggregates in one DynamoDB table, \texttt{chilltogether},
+with a generic partition key (\texttt{PK}), sort key (\texttt{SK}), and one global secondary
+index (\texttt{GSI1}). The table and the index are provisioned at 10 read and 10 write capacity
+units each. Queue and current media are stored inside the room item, together with a numeric
+\texttt{version}. Each update reads the room with a strongly consistent read, applies the change,
+and writes the whole item back with a \texttt{PutItem} conditioned on
+\texttt{version = <version read>}, incrementing the version. If another update won the race, the
+condition fails and the change is re-applied to the fresh room, so concurrent updates are never
+lost (optimistic locking). A \texttt{ttl} attribute removes cached media after 24
+hours. Connection items are written only by the WebSocket Lambda handler, which is not deployed:
+the ECS server tracks Socket.IO connections in memory.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{2.6cm}p{3.6cm}p{3.6cm}X@{}}
+\toprule
+\textbf{Item} & \textbf{PK / SK} & \textbf{GSI1PK / GSI1SK} & \textbf{Access pattern} \\
+\midrule
+Room state & \texttt{ROOM\#<group\_id>} / \texttt{STATE} & \texttt{INVITE\#<CODE>} / \texttt{ROOM} & Load a room; join by invite code. \\
+Chat message & \texttt{ROOM\#<group\_id>} / \texttt{MSG\#<created\_at>\#<id>} & \texttt{CLIENT\_MSG\#<id>} / \texttt{MSG} & History in time order; idempotency check. \\
+Media item & \texttt{MEDIA\#<id>} / \texttt{ITEM} & -- & Resolve a media ID (24 h TTL). \\
+Connection & \texttt{CONN\#<connection\_id>} / \texttt{META} & \texttt{GROUP\_CONN\#<group\_id>} / \texttt{CONN\#<id>} & Fan out broadcasts to a room's WebSocket connections (24 h TTL; Lambda path only, not deployed). \\
+\bottomrule
+\end{tabularx}
+\caption{DynamoDB key schema}
+\label{tab:dynamodb-keys}
+\end{table}
+
+\section{Local Storage Strategy}
+The client stores structured data in \texttt{expo-sqlite} (database \texttt{chilltogether.db})
+and small values in a key-value store. On iOS and Android the key-value store is
+\path{expo-secure-store} (Keychain/Keystore); on the web it is \texttt{localStorage}.
+
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{4.1cm}>{\raggedright\arraybackslash}p{6.0cm}X@{}}
+\toprule
+\textbf{Local table / key} & \textbf{Fields and indexes} & \textbf{Retention / policy} \\
+\midrule
+SQLite \texttt{messages} & message\_id (PK), client\_message\_id (unique), group\_id, sender, sender\_name, content, type, created\_at, sync\_status (PENDING / SENT / FAILED); index (group\_id, created\_at DESC) & Latest 100 sent messages per room; pending and failed messages are kept until sent or discarded. \\
+SQLite \texttt{recent\_searches} & query (PK), searched\_at; index (searched\_at DESC) & Most recent 15 queries. \\
+SQLite \texttt{cached\_groups}, \texttt{media\_cache\_metadata} & group summary; media segment metadata (500 MB budget) & Created by the schema and reserved for future offline features; not populated in this release. \\
+\texttt{chilltogether\_guest\_id} & random guest ID (\texttt{guest\_...}) & Created on first launch; sent as \texttt{X-Guest-Id}. \\
+\texttt{chilltogether.local\_display\_name} & display name (max.\ 32 characters) & Set in onboarding and Settings. \\
+\texttt{chilltogether.theme\_preference} & \texttt{light} or \texttt{dark} & Default \texttt{dark}. \\
+\texttt{chilltogether.recent\_media\_v1} & JSON list of recently played media & Most recent 10 items (History tab). \\
+\bottomrule
+\end{tabularx}
+\caption{On-device storage schema and policy}
+\label{tab:local-storage}
+\end{table}
+
+In development builds only, \textit{Settings $\rightarrow$ Developer $\rightarrow$ Reset local data}
+(\path{local-data-reset.ts}) deletes the display name, theme, and recent media keys and empties
+the SQLite \texttt{messages} and \texttt{recent\_searches} tables, so onboarding shows again. It
+keeps \texttt{chilltogether\_guest\_id}, so the device's server-side identity does not change.
+
+\section{API Contract Specifications}
+All REST paths are under \texttt{/api/v1}. Room and chat endpoints require the header
+\texttt{X-Guest-Id: guest\_...}; a missing or malformed ID returns
+\texttt{400 INVALID\_REQUEST}. Media discovery and the health check need no header. Errors share
+one envelope for REST and socket acknowledgements.
+
+\begin{table}[H]
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}p{3.3cm}p{2.6cm}X X p{1.6cm}@{}}
+\toprule
+\textbf{Method / path} & \textbf{Purpose} & \textbf{Request} & \textbf{Success response} & \textbf{Status} \\
+\midrule
+GET /health & Liveness & -- & status, service, database & 200 \\
+GET /media?query=\&type= & Unified search (empty query = trending) & query, type (optional filter) & top\_result, songs[], youtube[], items[], next\_page & 200 \\
+GET /media/suggestions?query= & Live suggestions & query & query, suggestions[] & 200 \\
+POST /groups/\{id\}/session/start & Create a room with media & media\_id, session\_type, initial\_position\_ms, permission\_mode & session\_id, group\_id, invite\_code, session\_type, current\_media, sync\_state, queue & 200; 400, 409 \\
+POST /rooms/join & Join by invite code & invite\_code & room snapshot (same fields) & 200; 404 \\
+POST /groups/\{id\}/messages & Persist and broadcast chat & client\_message\_id, content, msg\_type, sender\_name & message object & 201; 400, 404 \\
+GET /groups/\{id\}/messages & Chat history (max.\ 100) & limit (query) & messages[] & 200; 404 \\
+\bottomrule
+\end{tabularx}
+\caption{REST endpoint contracts}
+\label{tab:api-contract}
+\end{table}
+
+\begin{table}[H]
+\centering\scriptsize
+\begin{tabularx}{\textwidth}{@{}p{3.3cm}X p{4.4cm}@{}}
+\toprule
+\textbf{Client $\rightarrow$ server event} & \textbf{Payload} & \textbf{Effect / broadcast} \\
+\midrule
+\texttt{sync:ping} & client\_sent\_at\_ms & ack with server\_received\_at\_ms, server\_sent\_at\_ms \\
+\texttt{room:join} / \texttt{room:leave} & group\_id, invite\_code? & join channel; \texttt{room:participants\_updated} \\
+\texttt{session:control\_action} & group\_id, action (PLAY | PAUSE | SEEK), target\_position\_ms, client\_sent\_at\_ms & \texttt{session:state\_updated} \\
+\texttt{session:change\_track} & group\_id, direction (NEXT | PREV), expected\_media\_id? & \texttt{session:state\_updated}, \texttt{queue:updated} \\
+\texttt{queue:add} & group\_id, media\_id, requester\_id & \texttt{queue:updated} (or start playback if the stage is empty) \\
+\texttt{queue:reorder} & group\_id, from\_index, to\_index & \texttt{queue:updated} \\
+\texttt{room:mode\_switch} & group\_id, target\_mode (MUSIC | YOUTUBE), triggered\_by & \texttt{room:mode\_switched} \\
+\texttt{chat:send} & group\_id, sender\_id, sender\_name, client\_message\_id, content, msg\_type & \texttt{chat:message} (socket alternative to the REST post) \\
+\bottomrule
+\end{tabularx}
+\caption{Socket.IO event contracts (every event is acknowledged with \texttt{\{ok, ...\}} or an error envelope)}
+\label{tab:socket-contract}
+\end{table}
+
+\subsection{Session-start request/response example}
+\begin{verbatim}
+POST /api/v1/groups/grp_7f3a9c/session/start
+X-Guest-Id: guest_4k2m9x7q1z
+{ "media_id": "yt_dQw4w9WgXcQ", "session_type": "YOUTUBE",
+  "initial_position_ms": 0, "permission_mode": "ALL_MEMBERS" }
+
+200 OK
+{ "session_id": "sess_5b21", "group_id": "grp_7f3a9c",
+  "invite_code": "K7Q2MX", "session_type": "YOUTUBE",
+  "current_media": { "id": "yt_dQw4w9WgXcQ", "title": "Lo-fi study mix",
+    "type": "YOUTUBE", "stream_url": "https://www.youtube.com/watch?v=...",
+    "duration_ms": 212000, "thumbnail_url": "https://i.ytimg.com/..." },
+  "sync_state": { "is_playing": true, "playback_position_ms": 0,
+                  "server_timestamp_ms": 1796515200000 },
+  "active_participant_count": 1, "queue": [] }
+\end{verbatim}
+
+\subsection{Real-time events and standardized errors}
+\begin{verbatim}
+emit session:control_action
+{ "group_id": "grp_7f3a9c", "action": "SEEK",
+  "target_position_ms": 124500, "client_sent_at_ms": 1796515260100 }
+
+broadcast session:state_updated
+{ "group_id": "grp_7f3a9c", "triggered_by": "guest_4k2m9x7q1z",
+  "action": "SEEK", "is_playing": true, "playback_position_ms": 124500,
+  "server_timestamp_ms": 1796515260145, "session_type": "YOUTUBE",
+  "current_media": { ... }, "active_participant_count": 2 }
+
+broadcast queue:updated
+{ "group_id": "grp_7f3a9c", "server_timestamp_ms": 1796515270000,
+  "queue": [ { "id": "q_1", "media_id": "yt_abc", "title": "Next video",
+               "requester_id": "guest_9p...", "position": 0,
+               "thumbnail_url": "https://i.ytimg.com/...",
+               "duration_ms": 245000 } ] }
+
+error envelope (REST body or socket ack)
+{ "error": { "code": "ROOM_NOT_FOUND",
+  "message": "Room not found or session ended.",
+  "request_id": "req_81ac" } }
+\end{verbatim}
+
+Error codes: \texttt{INVALID\_REQUEST} (400, for example a bad guest ID or an empty or too long
+message), \texttt{INVALID\_MEDIA\_ID} (400, unknown media or media that does not match the room
+mode),
+\texttt{INVALID\_ACTION} (400), \texttt{ROOM\_NOT\_FOUND} (404),
+\texttt{SESSION\_ALREADY\_ACTIVE} (409), and \texttt{ROOM\_UPDATE\_CONFLICT} (409, only if a room
+keeps changing during 8 update attempts). \texttt{FORBIDDEN} and \texttt{NOT\_GROUP\_MEMBER} are
+reserved for role-based authorization, which is future work.
+
+\subsection{Search and message payload examples}
+\begin{verbatim}
+GET /api/v1/media?query=lofi
+200 OK
+{ "top_result": { "id": "aud_8xKp", "title": "Lofi Rain",
+                  "type": "SONG", ... },
+  "songs":   [ { "id": "aud_8xKp", ... }, ... ],
+  "youtube": [ { "id": "yt_dQw4w9WgXcQ", "type": "YOUTUBE", ... }, ... ],
+  "items":   [ ... ], "next_page": null }
+
+POST /api/v1/groups/grp_7f3a9c/messages
+X-Guest-Id: guest_4k2m9x7q1z
+{ "client_message_id": "cm_01HZX...", "content": "this drop!",
+  "msg_type": "TEXT", "sender_name": "Minh" }
+201 Created
+{ "id": "msg_5521", "client_message_id": "cm_01HZX...",
+  "group_id": "grp_7f3a9c", "sender_id": "guest_4k2m9x7q1z",
+  "sender_name": "Minh", "content": "this drop!", "msg_type": "TEXT",
+  "created_at": "2026-12-05T15:00:00.000Z" }
+\end{verbatim}

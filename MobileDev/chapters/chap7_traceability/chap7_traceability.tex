@@ -1,0 +1,110 @@
+\chapter{Traceability Matrix and Document Governance}
+\label{chap:traceability-governance}
+
+\section{End-to-End Requirements Traceability Matrix}
+Table~\ref{tab:rtm} links every requirement to its use cases (Chapter~\ref{chap:requirements}),
+screens (Chapter~\ref{chap:uiux}), implementing components and contracts
+(Chapters~\ref{chap:architecture}--\ref{chap:data-api}), and verification
+(Appendix~\ref{app:supporting-evidence}). \textit{AT} = automated test; \textit{TC} = manual
+acceptance test case.
+
+{\footnotesize
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{1.25cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.15cm-10\tabcolsep\relax}>{\raggedright\arraybackslash}p{1.5cm}@{}}
+\caption{Requirements traceability matrix (RTM)}\label{tab:rtm}\\
+\toprule
+\textbf{Req.} & \textbf{Requirement} & \textbf{Use case} & \textbf{Screen} & \textbf{Implementing components / contracts} & \textbf{Verified by} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Req.} & \textbf{Requirement} & \textbf{Use case} & \textbf{Screen} & \textbf{Implementing components / contracts} & \textbf{Verified by} \\
+\midrule
+\endhead
+FR-01 / US-01, US-02 & Guest access \& display name & UC-01, UC-02 & Onboarding, Settings & \texttt{DevicePreferencesRepository}, \texttt{DisplayNameStore}, \texttt{X-Guest-Id}, \texttt{resolveGuestId} & AT-01--03, TC-01, TC-18 \\
+FR-02 / US-04, US-05 & Media discovery \& search with suggestions & UC-04, UC-05 & Feed, Search & \texttt{SearchMedia}, \texttt{GetSearchSuggestions}, \texttt{GetRecentSearches}, SQLite \texttt{recent\_searches}, \texttt{GET /media}, \texttt{GET /media/suggestions}, YouTube/Audius/Google Suggest proxy & AT-03, TC-02, TC-15 \\
+FR-03 / US-07--US-10 & Room creation, invite code, join \& leave & UC-06, UC-08--UC-10 & Feed code bar, Room header \& menu & \texttt{AutoCreateRoom}, \texttt{ShareInviteCode}, \texttt{JoinRoomByCode}, \texttt{POST} \path{/groups/:id/session/start}, \texttt{POST} \path{/rooms/join}, \texttt{room:join}/\texttt{room:leave} & AT-03, TC-02, TC-03, TC-17 \\
+FR-04 / US-11 & Synchronized playback & UC-11 & Music Room, Watch Party & \texttt{SyncPlayState}, \texttt{useAudioSyncPlayer}, \texttt{YoutubeSyncPlayer}, \texttt{session:control\_action}, \texttt{sync:ping} & AT-04, TC-04, TC-05 \\
+FR-05 / US-12--US-14 & Shared queue \& track navigation & UC-12--UC-14 & Up next row, queue drawer, track controls & \texttt{ChangeTrack}, \texttt{AddSongToQueue}, \texttt{ReorderSongQueue}, \texttt{queue:add}, \texttt{queue:reorder}, \texttt{session:change\_track}, \texttt{updateRoom} & AT-04, AT-06, TC-06 \\
+FR-06 / US-15, US-16 & Real-time chat, reactions \& cache & UC-15 & Room chat (portrait and landscape) & \texttt{ChatWhilePlaying}, SQLite \texttt{messages}, \texttt{POST} \path{/groups/:id/messages}, \texttt{chat:message} & AT-02, AT-05, TC-07 \\
+FR-07 / US-19 & Room mode switch & UC-17 & Room menu & \texttt{ChangeRoomType}, \texttt{room:mode\_switch}, \texttt{room:mode\_switched} & AT-04, AT-06, TC-08 \\
+FR-08 / US-17, US-18 & Landscape Watch Party (rotation, control rail, chat panel) & UC-16, UC-15 & Landscape Watch Party & \texttt{RoomScreen} landscape split view, \texttt{useFullscreenOrientation}, \path{expo-screen-orientation}, \path{expo-sensors} accelerometer & TC-09 \\
+FR-09 / US-03 & Light / Dark appearance & UC-03 & Onboarding, Settings, all & \texttt{ThemeProvider}, \texttt{AppearancePicker}, \texttt{palette.json}, \texttt{ThemePreferenceStore} & TC-10 \\
+FR-10 / US-06 & Playback history & UC-07 & History & \texttt{RecentMediaStore}, \texttt{HistoryScreen}, \texttt{AutoCreateRoom} & TC-16 \\
+FR-11 & Floating reactions & -- & -- & Not implemented (quick reactions are sent as chat messages) & -- \\
+NFR-P01--P04 & Latency targets & UC-04--UC-15 & All & Skeleton states, 5-minute provider cache, Socket.IO & TC-11 (to measure) \\
+NFR-P05 & Drift bounds & UC-09, UC-11 & Players & NTP-style offset, 300/600 ms thresholds, lead compensation & AT-04, TC-04, TC-05 \\
+NFR-R01 & Stability & all & All & Error states instead of crashes, REST timeouts & All TCs, TC-13 \\
+NFR-O01--O03 & Offline, reconnect \& degraded use & UC-05, UC-11, UC-15 & Room status, chat, Feed & SQLite cache, PENDING/FAILED retry, \texttt{ResyncRoom}, foreground resync, provider timeouts and fallback catalog & AT-02, TC-07, TC-12 \\
+NFR-S01--S03 & Security \& privacy & all & -- & Guest ID validation, HTTPS/WSS at CloudFront, CloudFront-only origin port, key in SSM, input limits, DynamoDB TTL & AT-01, AT-03, AT-05 \\
+NFR-D01--D03 & Device \& resources & all & All & Expo SDK 58, orientation default, one ECS container on an EC2 \texttt{t3.micro}, provisioned DynamoDB (10/10) & TC-13 (to measure), TC-14 \\
+NFR-M01 & Quality gate & -- & -- & GitHub Actions \textit{Quality Check}, Clean Architecture layers & AT-01--AT-06 \\
+\bottomrule
+\end{longtable}
+}
+
+\section{Key Design Decisions}
+\begin{longtable}{@{}p{3.0cm}p{5.4cm}p{\dimexpr\textwidth-8.4cm-4\tabcolsep\relax}@{}}
+\caption{Key scope and design decisions and their rationale}\label{tab:design_decisions}\\
+\toprule
+\textbf{Area} & \textbf{Decision} & \textbf{Rationale} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Area} & \textbf{Decision} & \textbf{Rationale} \\
+\midrule
+\endhead
+Identity (FR-01) & Guest identity with a display name; no sign-up or password. & Removes sign-up friction for the room-code flow and avoids storing credentials; accounts are future work. \\
+Queue (FR-05) & Shared queue in both Music rooms and Watch Parties; adding to an empty stage plays immediately; auto-advance at the end of an item. & Members can pick the next video when one ends, not only the next song. \\
+Landscape chat (FR-08, UC-11) & One fixed side panel beside the video. & An overlay would cover the YouTube player (policy), and rotating to portrait interrupts viewing. \\
+Themes (FR-09) & Light/Dark design tokens on every screen. & Consistent appearance and contrast in both themes. \\
+Navigation & Feed, History, and Settings tabs; Search opened from Feed. & Without accounts there are no groups or profiles to show. \\
+Media & Audius streams and the YouTube IFrame player. & No media is hosted by the project. \\
+Backend & Express + Socket.IO with memory, PostgreSQL, and DynamoDB drivers; no Redis. & One server instance is enough for a class demo. \\
+Deployment & One Pulumi stack on AWS: a Docker container on ECS (one EC2 \texttt{t3.micro}) behind CloudFront, with DynamoDB, deployed from a manual GitHub Actions workflow. & The app speaks Socket.IO, which needs a long-running server rather than Lambda + API Gateway, and the setup stays within the free tier. \\
+App delivery & Android APK from EAS Build; iPhone through Expo Go and EAS Update. & No App Store build is needed for testing and the demo. \\
+\bottomrule
+\end{longtable}
+
+\section{Known Limitations and Future Work}
+\begin{itemize}
+    \item \textbf{No accounts or roles:} anyone with an invite code can control playback; the reserved \texttt{FORBIDDEN}/\texttt{NOT\_GROUP\_MEMBER} errors and \texttt{permission\_mode} are not enforced yet.
+    \item \textbf{Single server instance:} Socket.IO rooms and connections live in one process on one EC2 instance. Scaling out would need a shared Socket.IO adapter (for example Redis) and sticky sessions, and there is no failover if the instance stops.
+    \item \textbf{Deploy downtime:} with one instance and a fixed host port, ECS stops the old container before starting the new one, so each deploy causes about 10--30 seconds of downtime; clients reconnect and resync automatically. Stopping and starting the instance changes its public DNS name, which requires another \texttt{up} run to repoint CloudFront.
+    \item \textbf{Undeployed Lambda handlers:} the Lambda and WebSocket handlers in \path{server/src/frameworks-and-drivers/lambda} are kept in the code but are not deployed; their action-based WebSocket protocol would also need a client adapter, because the app uses Socket.IO.
+    \item \textbf{Floating reactions (FR-11)}, picture-in-picture, and notifications are not implemented.
+    \item \textbf{System appearance:} the app offers Light and Dark only; following the OS setting requires \texttt{userInterfaceStyle: "automatic"} and a native rebuild.
+    \item \textbf{Measurements:} latency, drift, battery, and memory targets have not yet been measured on reference devices.
+\end{itemize}
+
+\section{Document Governance and AI Usage Declaration}
+\subsection{Version history}
+\begin{table}[H]
+\centering\small
+\begin{tabularx}{\textwidth}{@{}p{1.3cm}p{2.6cm}X@{}}
+\toprule
+\textbf{Version} & \textbf{Date} & \textbf{Change} \\
+\midrule
+1.0 & 7 December 2026 & First release: requirements, non-functional requirements, architecture and sequence diagrams, data model and API contracts, UI/UX, deployment, RTM, and test evidence, all describing the implemented source code. \\
+\bottomrule
+\end{tabularx}
+\caption{Document version history}
+\label{tab:version-history}
+\end{table}
+
+\noindent Sources: the project repository (\texttt{mobile/}, \texttt{server/},
+\texttt{server/infra/}, \path{.github/workflows/}) and the project proposal. Proposal survey
+figures and competitor notes come from the proposal and remain unverified.
+
+\subsection{AI usage declaration}
+OpenAI ChatGPT assisted with organizing and drafting report text, tables, diagrams, and static
+LaTeX mockups from the proposal and rubric.
+
+\noindent Anthropic Claude (through Claude Code) assisted the team with parts of the
+implementation, including the Pulumi infrastructure (ECS, CloudFront, DynamoDB), the GitHub
+Actions deploy workflow, and the EAS build and update setup. It also helped check this report
+against the source code and draw the use case, architecture, sequence, ERD, and screen-flow
+diagrams in TikZ.
+
+\noindent Neither tool produced survey data, interview material, competitor measurements, or
+performance measurements. Test counts in Appendix~\ref{app:supporting-evidence} come from
+running the repository test scripts. The project team reviewed the content and is responsible
+for its accuracy and for following the course policy on AI use.

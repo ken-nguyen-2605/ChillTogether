@@ -10,20 +10,21 @@ The application is implemented as a pnpm/Turborepo monorepo. The mobile client u
 React Native (Expo SDK~58) with TypeScript, NativeWind design tokens for Light and Dark
 themes, expo-audio for music, an embedded YouTube IFrame player, Socket.IO for real-time
 events, and SQLite for an offline-tolerant chat cache. It follows a four-layer Clean
-Architecture. The backend is a TypeScript service with REST and Socket.IO interfaces: it runs
-as one Express process locally and is deployed to AWS Lambda, API Gateway (HTTP and
-WebSocket), and DynamoDB through Pulumi. Users join as guests with a display name, and
-no account is required.
+Architecture. The backend is a TypeScript service with REST and Socket.IO interfaces that runs
+as one Express process. In production it is a Docker container on Amazon ECS (one EC2
+instance) behind Amazon CloudFront, storing rooms, chat, and cached media in DynamoDB. Pulumi
+provisions this infrastructure as code, and a manually triggered GitHub Actions workflow
+deploys it. The Android app is distributed as an EAS Build APK, and iPhone testers open EAS
+Updates in Expo Go. Users join as guests with a display name, and no account is required.
 
 This report follows the seven-criterion mobile-app specification rubric: executive summary
 and problem analysis; requirements and prioritization; mobile non-functional requirements;
 system architecture; data and API design; UI/UX design; and end-to-end traceability with
-document governance. It was revised to match the implemented source code. The revision
-covers user stories, use-case specifications with Given-When-Then acceptance criteria, the
+document governance. It describes the implemented source code and covers user stories, use-case specifications with Given-When-Then acceptance criteria, the
 implemented architecture and sequence diagrams, the deployed data model and API contracts,
 the local storage schema, the delivered screens, and an RTM linked to the automated tests.
 Survey figures and latency targets remain acceptance targets unless explicitly marked as
 measured.
 
 \textbf{Keywords:} ChillTogether, mobile development, React Native, Expo, Socket.IO,
-synchronized playback, Watch Party, Clean Architecture, AWS Lambda.
+synchronized playback, Watch Party, Clean Architecture, Amazon ECS, Pulumi.

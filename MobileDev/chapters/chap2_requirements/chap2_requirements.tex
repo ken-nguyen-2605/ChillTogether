@@ -1,0 +1,630 @@
+\chapter{Requirements Specification \& Prioritization}
+\label{chap:requirements}
+
+This chapter establishes the functional scope and system boundaries for \textbf{ChillTogether}, a mobile social entertainment application enabling synchronized music streaming, collaborative YouTube co-watching, and real-time messaging within one interface. The release uses \textbf{guest access}: on first launch the app creates a device-local guest identity and asks only for a display name, so friends can start listening together without registering an account. ChillTogether then provides a \textbf{media-first room workflow}: the user finds a song or a YouTube video (trending items on the Feed, or a search with live suggestions), and playing it immediately creates a synchronized room with a six-character invite code that friends enter on their Feed screen to join. Throughout this specification, \textbf{Media} refers to behavior shared by Songs and YouTube Videos; mode-specific behavior (Music room versus YouTube Watch Party) is scoped explicitly.
+
+% Shared layout for the use case specification tables in Section 2.3.
+\newenvironment{ucspec}[2]{%
+\small
+\begin{longtable}{p{2.8cm} p{\dimexpr\textwidth-2.8cm-4\tabcolsep\relax}}
+\caption{Use Case Specification: #1}\label{#2}\\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endfirsthead
+\multicolumn{2}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{Attribute} & \textbf{Specification Detail} \\
+\hline
+\endhead
+\hline
+\endlastfoot
+}{\end{longtable}}
+
+% ==============================================================================
+% 2.1 USER STORIES
+% ==============================================================================
+\section{User Stories}
+
+Core user needs are captured in the Connextra format (\textit{As a $\ldots$ I want $\ldots$ so that $\ldots$}). Each story expresses one goal of one kind of user, so that it can be estimated, prioritized, and tested on its own; the testable acceptance criteria of every story are given in the use case it maps to (Section~\ref{sec:uc-specs}). The priority column uses the MoSCoW scale of Section~\ref{sec:prioritization}.
+
+\clearpage
+{\small
+\begin{longtable}{l p{\dimexpr\textwidth-6.3cm-8\tabcolsep\relax} l >{\raggedright\arraybackslash}p{2.0cm}}
+\caption{Core User Stories and Requirement Traceability} \label{tab:user_stories} \\
+\hline
+\textbf{ID} & \textbf{User Story} & \textbf{Priority} & \textbf{FR / UC} \\
+\hline
+\endfirsthead
+\multicolumn{4}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{ID} & \textbf{User Story} & \textbf{Priority} & \textbf{FR / UC} \\
+\hline
+\endhead
+\hline
+\multicolumn{4}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+\multicolumn{4}{l}{\textit{Profile and appearance}} \\
+\hline
+\textbf{US-01} & \textbf{As a} first-time user, \textbf{I want} to start with only a display name, \textbf{so that} I can hang out with friends right away without creating an account. & Must & FR-01 / UC-01 \\
+\textbf{US-02} & \textbf{As a} user, \textbf{I want} to change my display name later, \textbf{so that} friends recognize me in the room chat. & Must & FR-01 / UC-02 \\
+\textbf{US-03} & \textbf{As a} user, \textbf{I want} to choose between Light and Dark mode, \textbf{so that} the screen is comfortable for my eyes. & Should & FR-09 / UC-03 \\
+\hline
+\multicolumn{4}{l}{\textit{Discovery}} \\
+\hline
+\textbf{US-04} & \textbf{As a} user, \textbf{I want} to browse trending songs and YouTube videos and search both in one place, \textbf{so that} I do not have to switch between a music app and YouTube. & Must & FR-02 / UC-04 \\
+\textbf{US-05} & \textbf{As a} user, \textbf{I want} suggestions and my recent searches to appear while I type, \textbf{so that} I find what I want with fewer keystrokes. & Must & FR-02 / UC-05 \\
+\textbf{US-06} & \textbf{As a} returning user, \textbf{I want} to see what I played recently and play it again, \textbf{so that} I can quickly start a room with something I liked. & Should & FR-10 / UC-07 \\
+\hline
+\multicolumn{4}{l}{\textit{Rooms}} \\
+\hline
+\textbf{US-07} & \textbf{As a} user, \textbf{I want} playing any song or video to open a room automatically, \textbf{so that} I can start listening or watching together without any setup. & Must & FR-03 / UC-06 \\
+\textbf{US-08} & \textbf{As a} room member, \textbf{I want} to copy or share the room code, \textbf{so that} my friends can join me. & Must & FR-03 / UC-08 \\
+\textbf{US-09} & \textbf{As a} friend, \textbf{I want} to join a room by typing its six-character code, \textbf{so that} I hear or see the same moment as everyone else. & Must & FR-03 / UC-09 \\
+\textbf{US-10} & \textbf{As a} room member, \textbf{I want} to leave the room at any time, \textbf{so that} I can go back to browsing. & Must & FR-03 / UC-10 \\
+\hline
+\multicolumn{4}{l}{\textit{Playback and queue}} \\
+\hline
+\textbf{US-11} & \textbf{As a} room member, \textbf{I want} play, pause, and seek to stay in sync for everyone, \textbf{so that} we all react to the same moment. & Must & FR-04 / UC-11 \\
+\textbf{US-12} & \textbf{As a} room member, \textbf{I want} to skip to the next or previous item, \textbf{so that} we can move past something we do not like. & Must & FR-05 / UC-12 \\
+\textbf{US-13} & \textbf{As a} room member, \textbf{I want} to add songs or videos to a shared queue, \textbf{so that} the room always has something we chose to play next. & Must & FR-05 / UC-13 \\
+\textbf{US-14} & \textbf{As a} room member, \textbf{I want} to reorder the shared queue, \textbf{so that} the group can decide what plays first. & Must & FR-05 / UC-14 \\
+\hline
+\multicolumn{4}{l}{\textit{Chat}} \\
+\hline
+\textbf{US-15} & \textbf{As a} room member, \textbf{I want} to chat and send quick reactions while media plays, \textbf{so that} we can talk without leaving the room. & Must & FR-06 / UC-15 \\
+\textbf{US-16} & \textbf{As a} room member on a weak mobile network, \textbf{I want} recent messages to stay visible and unsent messages to be retried, \textbf{so that} I do not lose the conversation. & Must & FR-06 / UC-15 \\
+\hline
+\multicolumn{4}{l}{\textit{Watch Party and room mode}} \\
+\hline
+\textbf{US-17} & \textbf{As a} Watch Party viewer, \textbf{I want} to switch the video between portrait and landscape, \textbf{so that} I can watch it full width or go back to the room layout. & Should & FR-08 / UC-16 \\
+\textbf{US-18} & \textbf{As a} viewer watching in landscape, \textbf{I want} to open chat beside the video, \textbf{so that} I can keep watching while I type. & Should & FR-08 / UC-15 \\
+\textbf{US-19} & \textbf{As a} room member, \textbf{I want} to switch the room between Music and YouTube, \textbf{so that} the group can move from listening to watching without making a new room. & Should & FR-07 / UC-17 \\
+\end{longtable}
+}
+
+% ==============================================================================
+% 2.2 FEATURE PRIORITIZATION
+% ==============================================================================
+\section{Feature Prioritization (MoSCoW \& Impact-Effort)}
+\label{sec:prioritization}
+
+Functional requirements are categorized with the MoSCoW framework and placed on an Impact-Effort matrix. Must-Have requirements define the minimum product: without any one of them a group cannot find media, gather in a room, stay in sync, and talk. The implemented release covers all Must-Have and Should-Have requirements; the Could-Have requirement is deferred and the Won't-Have requirements are out of scope.
+
+\subsection{MoSCoW Breakdown \& Scope Boundary}
+
+{\small
+\begin{longtable}{l l p{\dimexpr\textwidth-3.9cm-6\tabcolsep\relax}}
+\caption{MoSCoW Feature Categorization} \label{tab:moscow_matrix} \\
+\hline
+\textbf{Priority} & \textbf{Req ID} & \textbf{Feature Description} \\
+\hline
+\endfirsthead
+\multicolumn{3}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{Priority} & \textbf{Req ID} & \textbf{Feature Description} \\
+\hline
+\endhead
+\hline
+\multicolumn{3}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+\textbf{Must-Have}
+ & FR-01 & \textbf{Guest Access \& Display Name:} the device creates a guest identity and keeps it in secure storage; a two-step onboarding asks for a display name (1--32 characters, spaces trimmed and collapsed) that is attached to chat messages and can be changed in Settings. No registration, password, or sign-in. \\
+ & FR-02 & \textbf{Media Discovery \& Search:} the Feed shows trending songs (Audius) and trending YouTube videos. Search returns a Top Result card above Songs and YouTube carousels, with All / Songs / YouTube filter chips. While the user types, the app shows matching recent searches (up to 15 stored on the device; each removable) and live suggestions that the backend merges from Google Suggest and the media catalog. \\
+ & FR-03 & \textbf{Rooms, Invite Code, Join \& Leave:} playing any media item creates a room (a Music room for a song, a Watch Party for a YouTube video) with a unique six-character code that members copy or share through the native share sheet; others join by typing the code on the Feed. Members leave at any time; a room stays open while at least one member is connected and is deleted when the last member leaves. \\
+ & FR-04 & \textbf{Synchronized Media Playback:} play, pause, and seek are synchronized for all members ($\le 500\text{ ms}$ drift for Music, $\le 600\text{ ms}$ for YouTube Watch Party). \\
+ & FR-05 & \textbf{Shared Queue \& Track Navigation (both modes):} members add media that matches the room mode (songs in Music rooms, YouTube videos in Watch Parties), reorder it by drag and drop, and skip to the next or previous item. Adding to a room with nothing playing starts that item at once; when an item ends the next queued item plays automatically. \\
+ & FR-06 & \textbf{Real-Time Chat \& Quick Reactions:} text messages (up to 1000 characters) and one-tap emoji reactions appear below the docked player without interrupting playback. The latest 100 messages per room are cached on the device, and unsent messages are kept as pending and retried after reconnecting. \\
+\hline
+\textbf{Should-Have}
+ & FR-07 & \textbf{In-Session Room Mode Switch (Music $\leftrightarrow$ YouTube):} switches the room type for every member, clearing the current media, queue, and room history while keeping the invite code, participants, and chat. \\
+ & FR-08 & \textbf{Landscape Watch Party:} members switch a Watch Party between portrait and landscape by rotating the phone or with \texttt{Enter Landscape} / \texttt{Exit Landscape}; the app respects the phone's rotation lock. In landscape the video fills the screen beside a control rail, and tapping Chat opens a chat panel beside the still-visible video and focuses the input; the video is never covered, as required by the YouTube IFrame API policies. \\
+ & FR-09 & \textbf{Light and Dark Appearance:} users choose Light or Dark during onboarding or in Settings (Dark by default); the choice applies to every screen immediately and is remembered on the device. \\
+ & FR-10 & \textbf{Playback History:} a History tab lists the 10 media items the user played most recently; tapping one starts a new room with it, and the list can be cleared. \\
+\hline
+\textbf{Could-Have}
+ & FR-11 & \textbf{Ephemeral Floating Reactions:} animated emoji bursts over the player. (Quick reactions are already delivered as chat messages under FR-06; the floating animation is not implemented.) \\
+\hline
+\textbf{Won't-Have}
+ & FR-12 & AI Media Recommendation Engine. \\
+ & FR-13 & Dedicated Desktop / Smart TV Companion Application. \\
+\end{longtable}
+}
+
+\subsection{Impact vs. Effort Analysis}
+Impact is the value to a group using the app together; effort is the estimated design, implementation, and test work. Quick Wins (high impact, low effort) were scheduled first, then Major Projects (high impact, high effort), then Fill-ins (low impact, low effort). Thankless Tasks (low impact, high effort) are excluded.
+
+{\small
+\begin{longtable}{>{\raggedright\arraybackslash}p{3.2cm} c c >{\raggedright\arraybackslash}p{1.6cm} p{\dimexpr\textwidth-8.5cm-10\tabcolsep\relax}}
+\caption{Impact vs. Effort Matrix and Scope Trade-off Justification} \label{tab:impact_effort} \\
+\hline
+\textbf{Feature Group} & \textbf{Impact} & \textbf{Effort} & \textbf{Quadrant} & \textbf{Justification} \\
+\hline
+\endfirsthead
+\multicolumn{5}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{Feature Group} & \textbf{Impact} & \textbf{Effort} & \textbf{Quadrant} & \textbf{Justification} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+Guest access, invite code \& join (FR-01, FR-03) & High & Low & Quick Win & A device-local guest identity removes sign-up friction and pairs naturally with invite codes; no credential storage or e-mail delivery is needed. \\
+Room mode switch (FR-07) & High & Low & Quick Win & One server event resets the room for everyone, so a group moves between listening and watching without a new code. \\
+Discovery \& search (FR-02) & High & High & Major Project & Two catalogs (Audius, YouTube), a server proxy with caching and timeouts, and suggestions merged from Google Suggest and local history. \\
+Sync \& shared queue (FR-04, FR-05) & High & High & Major Project & The core shared experience: clock-offset playback sync, conflict-free room updates, and a queue with auto-advance in both modes. \\
+Chat \& reactions (FR-06) & High & High & Major Project & Real-time delivery plus an offline-tolerant SQLite cache with idempotent retries. \\
+Landscape Watch Party (FR-08) & High & High & Major Project & Landscape is the natural way to watch video; orientation handling that respects the rotation lock, plus a split layout, keeps chat usable without covering the player. \\
+Light / Dark appearance (FR-09) & Low & Low & Fill-in & Design tokens let every screen switch theme with no per-screen logic. \\
+Playback history (FR-10) & Low & Low & Fill-in & A small on-device list that reuses room creation. \\
+Floating reactions (FR-11) & Low & Low & Fill-in & Cosmetic; deferred because reactions already work as chat messages. \\
+AI engine \& TV app (FR-12, FR-13) & Low & High & Thankless Task & Outside a mobile course project; excluded. \\
+\end{longtable}
+}
+
+% ==============================================================================
+% 2.3 USE CASE MODELING
+% ==============================================================================
+\section{Use Case Modeling}
+
+\subsection{System Actors}
+\begin{itemize}
+    \item \textbf{Guest User (Primary Actor):} anyone using the app on their phone. A guest completes onboarding, manages their name and appearance, discovers media, starts rooms, and joins rooms by code. No account exists, so there are no administrator or registered-user roles.
+    \item \textbf{Room Member (Primary Actor, specializes Guest User):} a guest who is inside a room, whether they started it or joined it. All members have the same rights: they control playback, manage the queue, chat, share the code, switch the mode, and leave.
+    \item \textbf{Google Suggest (External Secondary Actor):} Google's public autocomplete service (\texttt{suggestqueries.google.com}, YouTube data set) that supplies query suggestions while the user types.
+    \item \textbf{YouTube Data API (External Secondary Actor):} supplies video search results and trending videos. The YouTube IFrame player that plays videos in a Watch Party is embedded in the app as part of its player component, so it is not modeled as an actor.
+    \item \textbf{Audius Music API (External Secondary Actor):} supplies song search results, trending songs, and the audio streams that the app plays.
+\end{itemize}
+
+\subsection{System Use Case Diagram}
+Figure~\ref{fig:use_case_diagram} shows the system boundary, the actors, and the 17 use cases. Two relationships model optional steps (\textit{extend}) and one models a step that always happens (\textit{include}):
+\begin{itemize}
+    \item \textbf{Search Media (UC-04) extends Start Room by Playing Media (UC-06) and Add Media to Queue (UC-13)} at their \textit{Choose media} step. Both base use cases already list trending items (on the Feed, and on the Add tab of the queue drawer), so the user can pick media without searching; searching is the optional path.
+    \item \textbf{Search Media (UC-04) includes Get Search Suggestions (UC-05):} whenever the user types in a search field, recent searches and live suggestions are shown.
+    \item \textbf{Switch Appearance (UC-03) extends Complete Onboarding (UC-01)} at its appearance step; it is also started on its own from Settings.
+\end{itemize}
+Chat (UC-15) is one use case with two layouts: below the docked player in portrait, and in a side panel beside the video in a landscape Watch Party. Switching a Watch Party between portrait and landscape is its own use case, Watch in Landscape (UC-16).
+
+\begin{figure}[H]
+\centering
+\IfFileExists{figures/usecase/use-case-diagram.pdf}{%
+  \includegraphics[width=\textwidth,height=0.82\textheight,keepaspectratio]{usecase/use-case-diagram.pdf}%
+}{%
+  \fbox{\parbox[c][6cm][c]{0.9\textwidth}{\centering\small Use case diagram: export \path{figures/usecase/use-case-diagram.drawio} to \path{figures/usecase/use-case-diagram.pdf}}}%
+}
+\caption{System Use Case Diagram for the ChillTogether Application}
+\label{fig:use_case_diagram}
+\end{figure}
+
+\subsection{Use Case Catalog}
+Table~\ref{tab:uc_catalog} lists the use cases of Figure~\ref{fig:use_case_diagram} with their actors, relationships, and requirements.
+
+{\small
+\begin{longtable}{l >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{2.0cm} >{\raggedright\arraybackslash}p{2.6cm} >{\raggedright\arraybackslash}p{\dimexpr\textwidth-9.95cm-10\tabcolsep\relax}}
+\caption{System Use Case Catalog Mapped to the Use Case Diagram} \label{tab:uc_catalog} \\
+\hline
+\textbf{ID} & \textbf{Use Case} & \textbf{Primary Actor} & \textbf{Secondary Actors / Relationship} & \textbf{FR} \\
+\hline
+\endfirsthead
+\multicolumn{5}{l}{\footnotesize\textit{Table \thetable\ (continued from previous page)}} \\
+\hline
+\textbf{ID} & \textbf{Use Case} & \textbf{Primary Actor} & \textbf{Secondary Actors / Relationship} & \textbf{FR} \\
+\hline
+\endhead
+\hline
+\multicolumn{5}{r}{\footnotesize\textit{Continued on next page}} \\
+\endfoot
+\hline
+\endlastfoot
+UC-01 & Complete Onboarding & Guest User & Extended by UC-03 & FR-01 \\
+UC-02 & Change Display Name & Guest User & -- & FR-01 \\
+UC-03 & Switch Appearance & Guest User & Extends UC-01 & FR-09 \\
+UC-04 & Search Media & (via UC-06, UC-13) & YouTube Data API, Audius Music API; extends UC-06, UC-13; includes UC-05 & FR-02 \\
+UC-05 & Get Search Suggestions & (via UC-04) & Google Suggest; included by UC-04 & FR-02 \\
+UC-06 & Start Room by Playing Media & Guest User & YouTube Data API, Audius Music API; extended by UC-04 & FR-02, FR-03 \\
+UC-07 & Replay from History & Guest User & -- & FR-10 \\
+UC-08 & Share Invite Code & Room Member & -- & FR-03 \\
+UC-09 & Join Room by Code & Guest User & -- & FR-03, FR-04 \\
+UC-10 & Leave Room & Room Member & -- & FR-03 \\
+UC-11 & Control Playback (Play / Pause / Seek) & Room Member & Audius Music API & FR-04 \\
+UC-12 & Skip to Next / Previous & Room Member & -- & FR-05 \\
+UC-13 & Add Media to Queue & Room Member & YouTube Data API, Audius Music API; extended by UC-04 & FR-05 \\
+UC-14 & Reorder Queue & Room Member & -- & FR-05 \\
+UC-15 & Chat While Playing (portrait and landscape layouts) & Room Member & -- & FR-06, FR-08 \\
+UC-16 & Watch in Landscape & Room Member & -- & FR-08 \\
+UC-17 & Switch Room Mode & Room Member & -- & FR-07 \\
+\end{longtable}
+}
+
+\subsection{Detailed Use Case Specifications}
+\label{sec:uc-specs}
+Each specification below describes the flow as implemented. Quoted strings are the exact texts shown by the app. Acceptance criteria use the Given--When--Then form and are verified by the tests in Appendix~\ref{app:supporting-evidence}.
+
+% -------------------------------------------------------------
+% UC-01
+% -------------------------------------------------------------
+\begin{ucspec}{UC-01 — Complete Onboarding}{tab:uc01}
+\textbf{Use Case} & \textbf{UC-01: Complete Onboarding} (Extended by: \textit{UC-03} at Step 1) \\
+\textbf{Actors} & \textbf{Primary:} Guest User \\
+\textbf{Trigger} & The app is opened and no display name is stored on the device. \\
+\textbf{Postconditions} & A guest identity, a display name, and an appearance preference are stored on the device; the Feed tab is shown. \\
+\textbf{Main Flow}
+ & 1. System creates a guest identity and stores it in secure device storage. \\
+ & 2. System shows Step 1 (Welcome): the app highlights and an Appearance switch (Dark by default). \\
+ & 3. Guest User taps \texttt{Get Started}. \\
+ & 4. System shows Step 2, ``What should friends call you?'', with a name field and a character counter (\texttt{n/32}). \\
+ & 5. Guest User types a name and taps \texttt{Start Listening} (or Done on the keyboard). \\
+ & 6. System trims the name, collapses repeated spaces, stores it, and opens the Feed. \\
+\textbf{Alternative Flows}
+ & \textbf{2a. Choose appearance:} at Step 1 the Guest User picks Light or Dark (\textit{UC-03}); the screen changes theme at once. \\
+ & \textbf{4a. Back:} the back button on Step 2 returns to Step 1. \\
+\textbf{Exceptions}
+ & \textbf{E1. Blank name:} \texttt{Start Listening} stays disabled; submitting from the keyboard shows ``Please enter your display name.'' The field accepts at most 32 characters. \\
+ & \textbf{E2. Name cannot be saved:} ``Could not save your name. Please try again.''; Step 2 stays open. \\
+ & \textbf{E3. Secure storage unavailable:} the session continues with an in-memory guest identity. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} a first launch, \textbf{when} the user enters ``Alex Tran'' with extra leading, trailing, and repeated spaces and taps \texttt{Start Listening}, \textbf{then} the Feed opens and the user's chat messages show ``Alex Tran''. \\
+ & \textbf{AC2. Given} onboarding was completed, \textbf{when} the app is restarted, \textbf{then} the Feed opens directly and the guest identity is unchanged. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-02
+% -------------------------------------------------------------
+\begin{ucspec}{UC-02 — Change Display Name}{tab:uc02}
+\textbf{Use Case} & \textbf{UC-02: Change Display Name} \\
+\textbf{Actors} & \textbf{Primary:} Guest User \\
+\textbf{Preconditions} & Onboarding is complete; the Guest User opens the Settings tab. \\
+\textbf{Postconditions} & The new name is stored on the device and is attached to every message sent from then on; earlier messages keep the name they were sent with. \\
+\textbf{Main Flow}
+ & 1. System shows the current display name in the Display name field. \\
+ & 2. Guest User edits the name; \texttt{Save} becomes available only when the name differs from the stored one. \\
+ & 3. Guest User taps \texttt{Save}; System normalizes and stores the name and shows ``Display name updated''. \\
+\textbf{Exceptions}
+ & \textbf{E1. Blank name:} ``Please enter your display name.''; the previous name is kept. \\
+ & \textbf{E2. Name cannot be saved:} ``Could not save name. Please try again.'' \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} the Settings tab, \textbf{when} the user saves a new valid name, \textbf{then} ``Display name updated'' appears and the next chat message the user sends shows the new name. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-03
+% -------------------------------------------------------------
+\begin{ucspec}{UC-03 — Switch Appearance}{tab:uc03}
+\textbf{Use Case} & \textbf{UC-03: Switch Appearance} (Extends: \textit{UC-01} at Step 1) \\
+\textbf{Actors} & \textbf{Primary:} Guest User \\
+\textbf{Preconditions} & The Guest User is on onboarding Step 1 or in Settings $>$ Appearance. \\
+\textbf{Postconditions} & The chosen theme (Light or Dark) is stored on the device and used by every screen. \\
+\textbf{Main Flow}
+ & 1. Guest User selects \texttt{Light} or \texttt{Dark} in the Appearance switch. \\
+ & 2. System re-renders every screen with the selected palette at once and stores the choice. \\
+\textbf{Alternative Flows}
+ & \textbf{1a. No choice made:} the app uses Dark. \\
+\textbf{Exceptions}
+ & \textbf{E1. Preference cannot be stored:} the theme still applies for the current session; the next launch starts in Dark. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} the Settings tab in Dark, \textbf{when} the user selects Light, \textbf{then} all screens switch to the light theme immediately and are still light after the app restarts. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-04
+% -------------------------------------------------------------
+\begin{ucspec}{UC-04 — Search Media}{tab:uc04}
+\textbf{Use Case} & \textbf{UC-04: Search Media} (Extends: \textit{UC-06} and \textit{UC-13} at \textit{Choose media}; Includes: \textit{UC-05}) \\
+\textbf{Actors} & \textbf{Primary:} Guest User or Room Member (through the extended use case) \quad | \quad \textbf{Secondary:} YouTube Data API, Audius Music API \\
+\textbf{Preconditions} & The device is online, and the user opened a search field: the Search screen from the Feed header (\textit{UC-06}) or the search field on the Add tab of the queue drawer (\textit{UC-13}). \\
+\textbf{Postconditions} & Matching media are shown and the query is stored as a recent search; the user returns to the base use case with the chosen item. \\
+\textbf{Main Flow}
+ & 1. While the user types, System shows suggestions (\textbf{include} \textit{UC-05}). \\
+ & 2. The user presses Search on the keyboard or taps a suggestion. \\
+ & 3. System stores the query as a recent search and requests \texttt{GET /api/v1/media}; the backend queries Audius and the YouTube Data API (results cached for 5 minutes). \\
+ & 4. On the Search screen, System shows a \textbf{Top Result} card above a \textbf{Songs} carousel and a \textbf{YouTube} carousel, with \texttt{All}, \texttt{Songs}, and \texttt{YouTube} filter chips. \\
+ & 5. The user picks a result; the base use case continues: \textit{UC-06} starts a room with it, or \textit{UC-13} adds it to the queue. \\
+\textbf{Alternative Flows}
+ & \textbf{3a. Inside a room (\textit{UC-13}):} the search is limited to the room's media type (songs in a Music room, YouTube videos in a Watch Party), and each result has an add (+) button instead of starting a room. \\
+ & \textbf{4a. Filter:} tapping \texttt{Songs} or \texttt{YouTube} shows only that media type; \texttt{All} shows both. \\
+ & \textbf{4b. Refine:} tapping the search field again shows suggestions for the current text (back to step 1). \\
+\textbf{Exceptions}
+ & \textbf{E1. No results:} ``No matching media found''. \\
+ & \textbf{E2. Provider unavailable or slow:} the backend stops waiting after 4 s (YouTube) or 5 s (Audius) and falls back to its built-in catalog. \\
+ & \textbf{E3. Request fails:} an error message (for example ``Unable to search media catalog.'') is shown above the results; the user can search again. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} the Search screen online, \textbf{when} the user searches ``lofi'', \textbf{then} the Top Result, Songs, and YouTube sections appear within 2 s (NFR-P02) and ``lofi'' is first in the recent searches. \\
+ & \textbf{AC2. Given} search results, \textbf{when} the user taps \texttt{Songs}, \textbf{then} only songs are listed. \\
+ & \textbf{AC3. Given} the queue drawer of a Music room, \textbf{when} the member searches, \textbf{then} only songs are returned. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-05
+% -------------------------------------------------------------
+\begin{ucspec}{UC-05 — Get Search Suggestions}{tab:uc05}
+\textbf{Use Case} & \textbf{UC-05: Get Search Suggestions} (Included by: \textit{UC-04}) \\
+\textbf{Actors} & \textbf{Primary:} Guest User or Room Member (through \textit{UC-04}) \quad | \quad \textbf{Secondary:} Google Suggest \\
+\textbf{Preconditions} & A search field has focus (Search screen or queue drawer, \textit{UC-04}). \\
+\textbf{Postconditions} & Recent searches and live suggestions are shown; no catalog search has run. \\
+\textbf{Main Flow}
+ & 1. With an empty field, System lists the most recent searches stored on the device (newest first, up to 10 shown). \\
+ & 2. As the user types, System keeps only the recent searches that contain the text, ignoring case and Vietnamese diacritics. \\
+ & 3. After a 180 ms pause in typing, System requests \texttt{GET /api/v1/media/suggestions}; the backend merges Google Suggest results with matching catalog titles (at most 8). \\
+ & 4. System shows the matching recent searches (clock icon) first, then the live suggestions, without duplicates. \\
+ & 5. The user taps a suggestion; \textit{UC-04} runs the search with it. \\
+\textbf{Alternative Flows}
+ & \textbf{3a. Backend unreachable:} the app asks Google Suggest directly, with a 1.5 s timeout. \\
+ & \textbf{5a. Fill:} the arrow beside a suggestion copies it into the field so the user can keep typing (back to step 2). \\
+ & \textbf{5b. Remove a recent search:} the remove button, or a long press and \texttt{Remove} in ``Remove from search history?'', deletes it from the device. \\
+ & \textbf{5c. Clear:} \texttt{Clear} deletes all recent searches shown. \\
+\textbf{Exceptions}
+ & \textbf{E1. Google Suggest unavailable or too slow:} only recent searches are shown; no error appears. With no matches the panel shows ``Press Search to find media''. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} the recent search ``lofi'', \textbf{when} the user types ``lo'', \textbf{then} ``lofi'' is listed above the live suggestions and no catalog search request is sent. \\
+ & \textbf{AC2. Given} no network, \textbf{when} the user types, \textbf{then} matching recent searches are still shown and no error appears. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-06
+% -------------------------------------------------------------
+\begin{ucspec}{UC-06 — Start Room by Playing Media}{tab:uc06}
+\textbf{Use Case} & \textbf{UC-06: Start Room by Playing Media} (Extension point \textit{Choose media}: extended by \textit{UC-04}) \\
+\textbf{Actors} & \textbf{Primary:} Guest User (becomes a Room Member) \quad | \quad \textbf{Secondary:} YouTube Data API, Audius Music API \\
+\textbf{Preconditions} & Onboarding is complete and the device is online. \\
+\textbf{Postconditions} & A new room exists with a unique invite code; its mode matches the media type; the Guest User is in it as a Room Member; the item is first in History. \\
+\textbf{Main Flow}
+ & 1. On the Feed, System shows trending songs (Audius) and trending YouTube videos, with a skeleton while loading. \\
+ & 2. \textit{Choose media:} Guest User taps a media card. \\
+ & 3. System creates a room ID and sends \texttt{POST /api/v1/groups/:id/session/start} with the media item. \\
+ & 4. Server creates the room (a Music room for a song, a Watch Party for a YouTube video), starts the item at 0 ms, generates a unique six-character invite code, and returns the room snapshot. \\
+ & 5. System joins the room's real-time channel and opens the Room screen, showing a skeleton until the first state arrives. \\
+ & 6. Playback starts; the header shows the title, ``Synced $\cdot$ 1 listener'', and the invite-code chip. \\
+ & 7. System adds the item to the top of History. \\
+\textbf{Alternative Flows}
+ & \textbf{2a. Search (\textbf{extend} \textit{UC-04}):} the Guest User taps the search icon in the Feed header and picks a search result. \\
+ & \textbf{2b. Replay:} the Guest User picks an item in History (\textit{UC-07}). \\
+\textbf{Exceptions}
+ & \textbf{E1. Room cannot be started (offline or server error):} the user stays on the current screen and an error message is shown (for example ``Unable to start room.''). \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} the Feed, \textbf{when} the user taps a trending song, \textbf{then} a Music room opens immediately with a skeleton (NFR-P01), the first audio plays within 2 s (NFR-P04), the header shows a six-character code, and the song is first in History. \\
+ & \textbf{AC2. Given} a YouTube search result, \textbf{when} the user taps it, \textbf{then} a Watch Party opens with that video. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-07
+% -------------------------------------------------------------
+\begin{ucspec}{UC-07 — Replay from History}{tab:uc07}
+\textbf{Use Case} & \textbf{UC-07: Replay from History} \\
+\textbf{Actors} & \textbf{Primary:} Guest User \\
+\textbf{Preconditions} & Onboarding is complete; the Guest User opens the History tab. \\
+\textbf{Postconditions} & A new room plays the chosen item, or the History list is empty. \\
+\textbf{Main Flow}
+ & 1. System lists the 10 most recently played items, newest first, with thumbnail, title, and type. \\
+ & 2. Guest User taps an item. \\
+ & 3. System starts a new room with that item, as in \textit{UC-06} steps 2--6. \\
+\textbf{Alternative Flows}
+ & \textbf{1a. Empty history:} ``No history yet'' and ``Start a song or YouTube video from Feed to build your history.'' with a \texttt{Browse Media} button that opens the Feed. \\
+ & \textbf{2a. Clear:} the Guest User taps \texttt{Clear}; the list is emptied on the device. \\
+\textbf{Exceptions}
+ & \textbf{E1. Room cannot be started:} ``Could not start room for this media.'' is shown above the list. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} at least one item in History, \textbf{when} the user taps it, \textbf{then} a new room with a new invite code plays that item. \\
+ & \textbf{AC2. Given} a non-empty History, \textbf{when} the user taps \texttt{Clear}, \textbf{then} the empty state is shown. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-08
+% -------------------------------------------------------------
+\begin{ucspec}{UC-08 — Share Invite Code}{tab:uc08}
+\textbf{Use Case} & \textbf{UC-08: Share Invite Code} \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
+\textbf{Preconditions} & The Room Member is in a room that has an invite code. \\
+\textbf{Postconditions} & The invite code is on the clipboard or has been sent through another app. \\
+\textbf{Main Flow}
+ & 1. Room Member taps the invite-code chip in the room header. \\
+ & 2. System copies the code to the clipboard; the chip shows a check mark and ``Copied!'' for 2.5 s. \\
+\textbf{Alternative Flows}
+ & \textbf{1a. Share:} the Room Member opens the room menu and taps \texttt{Share Code}; System opens the native share sheet with the code, and the member picks an app. \\
+\textbf{Exceptions}
+ & \textbf{E1. Code not available yet:} the chip and \texttt{Share Code} are disabled until the room has a valid code. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} an active room, \textbf{when} the member taps the code chip, \textbf{then} the clipboard holds the six-character code and the chip shows ``Copied!''. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-09
+% -------------------------------------------------------------
+\begin{ucspec}{UC-09 — Join Room by Code}{tab:uc09}
+\textbf{Use Case} & \textbf{UC-09: Join Room by Code} \\
+\textbf{Actors} & \textbf{Primary:} Guest User (becomes a Room Member) \\
+\textbf{Preconditions} & The target room has at least one connected member; the device is online. \\
+\textbf{Postconditions} & The Guest User is in the room with its current mode, media, position, queue, and recent chat; every member sees the new listener count. \\
+\textbf{Main Flow}
+ & 1. Guest User types the code in the Feed code bar and taps \texttt{Join}. Spaces and punctuation (for example from a pasted ``ABC-123'') are dropped and letters are shown in upper case. \\
+ & 2. System checks the format: six characters, letters A--Z and digits 0--9. \\
+ & 3. System sends \texttt{POST /api/v1/rooms/join}; the server returns the room snapshot. \\
+ & 4. System joins the room's real-time channel, measures its clock offset (\texttt{sync:ping}), and loads the queue and the chat, showing cached messages first. \\
+ & 5. The player starts at the room's current position (\textit{UC-11} rules); the server broadcasts \texttt{room:participants\_updated}. \\
+\textbf{Exceptions}
+ & \textbf{E1. Too short:} ``Room codes are 6 characters.'' (no request is sent). \\
+ & \textbf{E2. Invalid characters:} ``Room codes only use letters A--Z and numbers 0--9.'' (no request is sent). \\
+ & \textbf{E3. Unknown or closed room:} ``Room not found or session ended.'' \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} a room playing at position $t$, \textbf{when} a guest enters its code, \textbf{then} they join within 2 s (NFR-P02) and play from $t$ within the UC-11 drift bounds, and the other members' header shows one more listener. \\
+ & \textbf{AC2. Given} the code ``ABC12'', \textbf{when} the guest taps \texttt{Join}, \textbf{then} ``Room codes are 6 characters.'' is shown and no request is sent. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-10
+% -------------------------------------------------------------
+\begin{ucspec}{UC-10 — Leave Room}{tab:uc10}
+\textbf{Use Case} & \textbf{UC-10: Leave Room} \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
+\textbf{Preconditions} & The Room Member is in a room. \\
+\textbf{Postconditions} & The user is back on the tab screens; the room's listener count is reduced, and the room is deleted if nobody is left. \\
+\textbf{Main Flow}
+ & 1. Room Member taps the back arrow in the room header, or opens the room menu and taps \texttt{Leave Room}. \\
+ & 2. System sends \texttt{room:leave}, stops the player, and clears the room's queue and messages from the screen state. \\
+ & 3. System returns to the tab the user came from. \\
+ & 4. Server updates the listener count and broadcasts \texttt{room:participants\_updated}. \\
+\textbf{Alternative Flows}
+ & \textbf{4a. Last member leaves:} the server deletes the room, and its invite code no longer works. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} a room with two members, \textbf{when} one leaves, \textbf{then} the other sees ``1 listener''. \\
+ & \textbf{AC2. Given} the last member leaves, \textbf{when} someone enters that code, \textbf{then} ``Room not found or session ended.'' is shown. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-11
+% -------------------------------------------------------------
+\begin{ucspec}{UC-11 — Control Playback (Play / Pause / Seek)}{tab:uc11}
+\textbf{Use Case} & \textbf{UC-11: Control Playback (Play / Pause / Seek)} [Music \& YouTube] \\
+\textbf{Actors} & \textbf{Primary:} Room Member \quad | \quad \textbf{Secondary:} Audius Music API (audio streams) \\
+\textbf{Preconditions} & The Room Member is in a room with media loaded. \\
+\textbf{Postconditions} & Every member's player matches the new state and position. \\
+\textbf{Main Flow}
+ & 1. Room Member taps \texttt{Play}/\texttt{Pause} or drags the seek bar (Music room), or uses the YouTube player's own controls (Watch Party). \\
+ & 2. Client sends \texttt{session:control\_action} (\texttt{PLAY}, \texttt{PAUSE}, or \texttt{SEEK} with the target position). \\
+ & 3. Server stores the state with a server timestamp and broadcasts \texttt{session:state\_updated}. \\
+ & 4. Each client projects the expected position with its NTP-style clock offset and corrects drift: Music players seek when drift exceeds 300 ms; Watch Party players seek when drift exceeds 600 ms, using adaptive buffer-lag lead compensation. \\
+\textbf{Alternative Flows}
+ & \textbf{4a. App in background:} Music keeps playing; when the app returns to the foreground, the client resynchronizes from the room snapshot. \\
+\textbf{Exceptions}
+ & \textbf{E1. Connection lost:} the header shows ``Reconnecting'' and the client retries in the background; on reconnect it re-joins and resynchronizes from the room snapshot. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} two or more members, \textbf{when} any member plays, pauses, or seeks, \textbf{then} all players are back in sync, within 500 ms of each other in 3 s for Music and within 1 s of each other in 6 s for a Watch Party, without repeated re-buffering (NFR-P05). \\
+ & \textbf{AC2. Given} a member whose connection drops, \textbf{when} it returns, \textbf{then} the header goes from ``Reconnecting'' to ``Synced'' and the player is realigned within 10 s (NFR-O02). \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-12
+% -------------------------------------------------------------
+\begin{ucspec}{UC-12 — Skip to Next / Previous}{tab:uc12}
+\textbf{Use Case} & \textbf{UC-12: Skip to Next / Previous} [Music \& YouTube] \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
+\textbf{Preconditions} & The Room Member is in a room with media playing. \\
+\textbf{Postconditions} & Every member plays the new item from the start; the queue and the room history are updated. \\
+\textbf{Main Flow}
+ & 1. Room Member taps \texttt{Next} (Music: under the seek bar; Watch Party: beside the video title or in the landscape rail). \\
+ & 2. Client sends \texttt{session:change\_track} with direction \texttt{NEXT}. \\
+ & 3. Server moves the current item into the room history, takes the first queued item that matches the room mode, and plays it from 0 ms. \\
+ & 4. Server broadcasts \texttt{session:state\_updated} and \texttt{queue:updated}; every member's player and queue update. \\
+\textbf{Alternative Flows}
+ & \textbf{1a. Previous:} with direction \texttt{PREV}, the server plays the last item of the room history from the start; with no history it restarts the current item. \\
+ & \textbf{1b. Item ends:} the client sends \texttt{NEXT} with the ID of the item that ended; the server ignores the same request from other members. In a Watch Party with an empty queue the stage is cleared and the \texttt{Search for a video} prompt appears. \\
+ & \textbf{3a. Music room, empty queue:} the server continues with a trending song that was not played recently. \\
+ & \textbf{3b. Watch Party, empty queue:} \texttt{Next} is disabled (hint: ``Add a video to the queue first''). \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} a queue [A, B] while X plays, \textbf{when} a member taps \texttt{Next}, \textbf{then} every member plays A from the start and the queue shows [B]. \\
+ & \textbf{AC2. Given} two members whose players finish X at the same time, \textbf{when} both send the end-of-item request, \textbf{then} the room advances only once. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-13
+% -------------------------------------------------------------
+\begin{ucspec}{UC-13 — Add Media to Queue}{tab:uc13}
+\textbf{Use Case} & \textbf{UC-13: Add Media to Queue} [Music \& YouTube] (Extension point \textit{Choose media}: extended by \textit{UC-04}) \\
+\textbf{Actors} & \textbf{Primary:} Room Member \quad | \quad \textbf{Secondary:} YouTube Data API, Audius Music API \\
+\textbf{Preconditions} & The Room Member is in a room. \\
+\textbf{Postconditions} & The item is in every member's queue, or plays for everyone if nothing was playing. \\
+\textbf{Main Flow}
+ & 1. Room Member taps the \texttt{Up next} row (or \texttt{Search for a song} / \texttt{Search for a video} on an empty stage); the queue drawer opens on its Add tab, which lists trending items of the room's media type. \\
+ & 2. \textit{Choose media:} Room Member taps the add (+) button on an item. Items already queued are marked ``In queue''. \\
+ & 3. Server checks that the media matches the room mode, appends it, and broadcasts \texttt{queue:updated}; every member's \texttt{Up next} row and queue update. \\
+\textbf{Alternative Flows}
+ & \textbf{1a. After a mode switch:} the drawer opens on the Add tab for the member who switched (\textit{UC-17}). \\
+ & \textbf{2a. Search (\textbf{extend} \textit{UC-04}):} the Room Member types in the drawer's search field and adds an item from the results, which are limited to the room's media type. \\
+ & \textbf{2b. Nothing playing:} the button shows a play icon; the server starts the item at once and broadcasts the new playback state. \\
+\textbf{Exceptions}
+ & \textbf{E1. Wrong media type:} the app blocks the add with ``Only songs can be added in a Music room.'' / ``Only YouTube videos can be added in a Watch Party.''; the server enforces the same rule. \\
+ & \textbf{E2. Simultaneous edits:} two members adding at the same moment are both kept (optimistic locking, Chapter~\ref{chap:architecture}). \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} a room, \textbf{when} a member adds a trending item, \textbf{then} it appears in every member's queue within 400 ms, or starts playing for everyone if the stage was empty. \\
+ & \textbf{AC2. Given} a Music room, \textbf{when} a member tries to add a YouTube video, \textbf{then} the add is refused with the message above. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-14
+% -------------------------------------------------------------
+\begin{ucspec}{UC-14 — Reorder Queue}{tab:uc14}
+\textbf{Use Case} & \textbf{UC-14: Reorder Queue} [Music \& YouTube] \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
+\textbf{Preconditions} & The queue has at least two items. \\
+\textbf{Postconditions} & The new order is stored and shown on every device. \\
+\textbf{Main Flow}
+ & 1. Room Member opens the queue drawer on its \texttt{Up Next} tab. \\
+ & 2. Room Member long-presses an item and drags it to a new position; the list updates at once. \\
+ & 3. Client sends \texttt{queue:reorder}; the server reorders the queue and broadcasts \texttt{queue:updated}. \\
+\textbf{Exceptions}
+ & \textbf{E1. Server rejects the move:} the list returns to its previous order. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} an open queue, \textbf{when} a member drags an item, \textbf{then} all members see the new order within 400 ms. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-15
+% -------------------------------------------------------------
+\begin{ucspec}{UC-15 — Chat While Playing}{tab:uc15}
+\textbf{Use Case} & \textbf{UC-15: Chat While Playing} [Music \& YouTube; portrait and landscape layouts] \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
+\textbf{Preconditions} & The Room Member is in a room. \\
+\textbf{Postconditions} & The message is stored once and delivered to every member without interrupting playback. \\
+\textbf{Main Flow}
+ & 1. On entering the room, System shows the cached messages at once, then the latest messages from the server. \\
+ & 2. \textbf{Portrait layout:} with the player docked at the top (a compact card for Music, a 16:9 player for YouTube), the Room Member types a message below it and taps \texttt{Send}. \\
+ & 3. Client shows the message immediately as pending, caches it in SQLite, and sends it with a unique \texttt{client\_message\_id}. \\
+ & 4. Server stores it once and broadcasts \texttt{chat:message}; every client adds it to the list in order. \\
+\textbf{Alternative Flows}
+ & \textbf{2a. Landscape layout (Watch Party in landscape, \textit{UC-16}):} the Room Member taps Chat on the control rail; System shrinks the video, opens a chat panel beside it, and focuses the message input; the member continues at step 3. Nothing is drawn over the video, as the YouTube IFrame API policy requires. Tapping the same button (now \texttt{X}) closes the panel and the video fills the screen again. \\
+ & \textbf{2b. Reaction:} the Room Member taps the quick-reaction button, or opens the reaction tray and picks one of six emoji; the reaction is sent as a chat message. \\
+ & \textbf{4a. Reading older messages:} if the member has scrolled up, new messages do not move the list; a \texttt{New messages} button scrolls to the latest. \\
+\textbf{Exceptions}
+ & \textbf{E1. Offline:} the bubble shows ``Queued offline'' (``Sending...'' while online) and the message is sent after reconnecting. \\
+ & \textbf{E2. Rejected:} the bubble shows ``Failed $\cdot$ Tap to retry''; a retry reuses the same \texttt{client\_message\_id}, so the message is never shown twice. \\
+ & \textbf{E3. Too long:} ``Message cannot exceed 1000 characters.'' \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} media playing, \textbf{when} a member sends a message, \textbf{then} every member sees it once, in order, while the player keeps playing. \\
+ & \textbf{AC2. Given} a member offline, \textbf{when} they send a message and reconnect, \textbf{then} it is delivered once and its pending mark disappears. \\
+ & \textbf{AC3. Given} a landscape Watch Party, \textbf{when} the member taps Chat, \textbf{then} the panel opens with the keyboard while the video stays visible and at least $200 \times 200$ pt. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-16
+% -------------------------------------------------------------
+\begin{ucspec}{UC-16 — Watch in Landscape}{tab:uc16}
+\textbf{Use Case} & \textbf{UC-16: Watch in Landscape} [YouTube Watch Party] \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
+\textbf{Preconditions} & The Room Member is in a Watch Party in portrait. \\
+\textbf{Postconditions} & The video is shown in the chosen orientation; playback and chat continue. \\
+\textbf{Main Flow}
+ & 1. Room Member taps \texttt{Enter Landscape} beside the video title. \\
+ & 2. System rotates the screen to landscape: the video fills the screen next to a narrow control rail with Chat, previous/next video, and \texttt{Exit Landscape}; nothing is drawn over the video. \\
+ & 3. The member watches; they may chat (\textit{UC-15}, landscape layout) or skip (\textit{UC-12}) from the rail. \\
+ & 4. Room Member taps \texttt{Exit Landscape}; System closes the chat panel if open and returns to the portrait room layout. \\
+\textbf{Alternative Flows}
+ & \textbf{1a. Rotate the phone:} with the phone's rotation lock off, turning the phone sideways enters landscape and turning it upright returns to portrait, also after the buttons were used. \\
+ & \textbf{1b. Rotation lock on:} turning the phone does not rotate the screen; only \texttt{Enter Landscape} and \texttt{Exit Landscape} do. The app respects the lock and never rotates the screen from the motion sensor alone. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} a Watch Party in portrait, \textbf{when} the member taps \texttt{Enter Landscape}, \textbf{then} the video fills the screen in landscape and keeps playing in sync (\textit{UC-11} bounds), and \texttt{Exit Landscape} returns to portrait. \\
+ & \textbf{AC2. Given} the phone's rotation lock is on, \textbf{when} the member turns the phone sideways, \textbf{then} the screen stays in portrait until \texttt{Enter Landscape} is tapped. \\
+\end{ucspec}
+
+% -------------------------------------------------------------
+% UC-17
+% -------------------------------------------------------------
+\begin{ucspec}{UC-17 — Switch Room Mode (Music $\leftrightarrow$ YouTube)}{tab:uc17}
+\textbf{Use Case} & \textbf{UC-17: Switch Room Mode (Music $\leftrightarrow$ YouTube)} \\
+\textbf{Actors} & \textbf{Primary:} Room Member \\
+\textbf{Preconditions} & The Room Member is in a room and connected. \\
+\textbf{Postconditions} & Every member is in the new mode with an empty stage, empty queue, and empty room history; the invite code, participants, and chat are kept. \\
+\textbf{Main Flow}
+ & 1. Room Member opens the room menu and taps \texttt{YouTube Mode} (or \texttt{Music Mode}); the item shows ``Switching...''. \\
+ & 2. Client sends \texttt{room:mode\_switch}; the server clears the media, queue, and room history in one update and broadcasts \texttt{room:mode\_switched}. \\
+ & 3. All clients change layout; the member who switched sees the queue drawer open on its Add tab to pick the first item (\textit{UC-13}). \\
+\textbf{Exceptions}
+ & \textbf{E1. Not connected:} the menu item is disabled while the header shows ``Reconnecting''; the room is unchanged. \\
+ & \textbf{E2. Switch fails:} an alert ``Couldn't switch modes'' explains the reason; the room is unchanged. \\
+\textbf{Acceptance}
+ & \textbf{AC1. Given} a Music room, \textbf{when} any member switches to YouTube, \textbf{then} all members show the Watch Party layout within 1 s without disconnecting, and the old queue does not return after switching back. \\
+\end{ucspec}
