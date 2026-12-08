@@ -27,7 +27,7 @@ FR-05 / US-12--US-14 & Shared queue \& track navigation & UC-12--UC-14 & Up next
 FR-06 / US-15, US-16 & Real-time chat, reactions \& cache & UC-15 & Room chat (portrait and landscape) & \texttt{ChatWhilePlaying}, SQLite \texttt{messages}, \texttt{POST} \path{/groups/:id/messages}, \texttt{chat:message} & AT-02, AT-05, TC-07 \\
 FR-07 / US-19 & Room mode switch & UC-17 & Room menu & \texttt{ChangeRoomType}, \texttt{room:mode\_switch}, \texttt{room:mode\_switched} & AT-04, AT-06, TC-08 \\
 FR-08 / US-17, US-18 & Landscape Watch Party (rotation, control rail, chat panel) & UC-16, UC-15 & Landscape Watch Party & \texttt{RoomScreen} landscape split view, \texttt{useFullscreenOrientation}, \path{expo-screen-orientation}, \path{expo-sensors} accelerometer & TC-09 \\
-FR-09 / US-03 & Light / Dark appearance & UC-03 & Onboarding, Settings, all & \texttt{ThemeProvider}, \texttt{AppearancePicker}, \texttt{palette.json}, \texttt{ThemePreferenceStore} & TC-10 \\
+FR-09 / US-03 & Light / Dark appearance & UC-03 & Onboarding, Settings, all & \texttt{ThemeProvider}, \texttt{AppearancePicker}, design-token palette, \texttt{ThemePreferenceStore} & TC-10 \\
 FR-10 / US-06 & Playback history & UC-07 & History & \texttt{RecentMediaStore}, \texttt{HistoryScreen}, \texttt{AutoCreateRoom} & TC-16 \\
 FR-11 & Floating reactions & -- & -- & Not implemented (quick reactions are sent as chat messages) & -- \\
 NFR-P01--P04 & Latency targets & UC-04--UC-15 & All & Skeleton states, 5-minute provider cache, Socket.IO & TC-11 (to measure) \\
@@ -69,7 +69,7 @@ App delivery & Android APK from EAS Build; iPhone through Expo Go and EAS Update
     \item \textbf{No accounts or roles:} anyone with an invite code can control playback; the reserved \texttt{FORBIDDEN}/\texttt{NOT\_GROUP\_MEMBER} errors and \texttt{permission\_mode} are not enforced yet.
     \item \textbf{Single server instance:} Socket.IO rooms and connections live in one process on one EC2 instance. Scaling out would need a shared Socket.IO adapter (for example Redis) and sticky sessions, and there is no failover if the instance stops.
     \item \textbf{Deploy downtime:} with one instance and a fixed host port, ECS stops the old container before starting the new one, so each deploy causes about 10--30 seconds of downtime; clients reconnect and resync automatically. Stopping and starting the instance changes its public DNS name, which requires another \texttt{up} run to repoint CloudFront.
-    \item \textbf{Undeployed Lambda handlers:} the Lambda and WebSocket handlers in \path{server/src/frameworks-and-drivers/lambda} are kept in the code but are not deployed; their action-based WebSocket protocol would also need a client adapter, because the app uses Socket.IO.
+    \item \textbf{Undeployed Lambda handlers:} the AWS Lambda and API Gateway WebSocket handlers are kept in the code but are not deployed; their action-based WebSocket protocol would also need a client adapter, because the app uses Socket.IO.
     \item \textbf{Floating reactions (FR-11)}, picture-in-picture, and notifications are not implemented.
     \item \textbf{System appearance:} the app offers Light and Dark only; following the OS setting requires \texttt{userInterfaceStyle: "automatic"} and a native rebuild.
     \item \textbf{Measurements:} latency, drift, battery, and memory targets have not yet been measured on reference devices.
@@ -90,8 +90,8 @@ App delivery & Android APK from EAS Build; iPhone through Expo Go and EAS Update
 \label{tab:version-history}
 \end{table}
 
-\noindent Sources: the project repository (\texttt{mobile/}, \texttt{server/},
-\texttt{server/infra/}, \path{.github/workflows/}) and the project proposal. Proposal survey
+\noindent Sources: the project repository (mobile app, server, infrastructure code, and CI
+workflows) and the project proposal. Proposal survey
 figures and competitor notes come from the proposal and remain unverified.
 
 \subsection{AI usage declaration}

@@ -1,8 +1,7 @@
 \chapter{UI/UX Design and Mockups}
 \label{chap:uiux}
 
-This chapter describes the user interface as implemented in
-\path{mobile/src/frameworks-and-drivers/ui}. The high-fidelity Figma mockups made before implementation
+This chapter describes the user interface of the app. The high-fidelity Figma mockups made before implementation
 are shown in Section~\ref{sec:figma-mockups}; where the delivered app differs from them, this
 chapter follows the app.
 
@@ -78,8 +77,7 @@ menu with \texttt{Share Code}, \texttt{YouTube Mode}/\texttt{Music Mode}, and
 
 \section{Implemented Screens}
 The screenshots below are taken from the running app. Boxes marked \textit{Screenshot pending}
-reserve space for screenshots that still have to be captured; the expected file names are
-listed in \texttt{REPORT\_UPDATE\_README.md}.
+reserve space for screenshots that still have to be captured.
 
 \paragraph{Feed, Search, and History.} Cards show the thumbnail, title, type, and duration. The
 History tab lists the last 10 played items, with \texttt{Clear} and an empty state
@@ -172,7 +170,7 @@ section holds the Theme row with the Light/Dark switch (``Applies to every scree
 away.''). Development builds add a \textit{Developer} section with \texttt{Reset local data},
 which asks ``Reset local data?'' (``You will go back to onboarding.'') and then returns to
 onboarding (the text after Table~\ref{tab:local-storage} lists what is cleared). All colors come from design
-tokens: one \texttt{palette.json} defines the brand primary color (\#FF6B4A) and a light and a
+tokens: one shared palette defines the brand primary color (\#FF6B4A) and a light and a
 dark token set (background, surfaces, lines, five text levels from \texttt{fg} to
 \texttt{fg-faint}, and danger and success with their surface and line variants). \texttt{ThemeProvider} exposes
 the active set as CSS variables, so every screen switches theme immediately and no screen
@@ -198,7 +196,7 @@ contains hard-coded colors.
 
 \section{Component State Design}
 \paragraph{Loading.} Discovery lists show skeleton cards (\texttt{MediaDiscoverySkeleton}) while
-loading. A room opens immediately with a centered spinner (\path{room-sync-skeleton}) until the
+loading. A room opens immediately with a centered spinner until the
 first snapshot arrives; the header reads ``Syncing''.
 
 \paragraph{Empty.} A Music room without media shows ``Nothing playing. Pick a song to start

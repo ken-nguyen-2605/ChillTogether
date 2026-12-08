@@ -21,6 +21,7 @@
 \usepackage{adjustbox}
 \usepackage{svg}
 \usepackage{lscape}
+\usepackage{rotating}
 \svgsetup{inkscapelatex=false}
 
 \usepackage{tabularx, booktabs, float}
@@ -121,6 +122,31 @@
 % Break URLs and \path{...} file paths at any character when needed.
 \usepackage{xurl}
 \AtBeginDocument{\sloppy}
+
+% ---------- Code listings (JSON payloads, HTTP exchanges) ----------
+\usepackage{needspace}
+\usepackage{listings}
+\definecolor{lstbg}{RGB}{247,248,250}
+\definecolor{lststring}{RGB}{22,101,52}
+\definecolor{lstcomment}{RGB}{107,114,128}
+\lstdefinelanguage{json}{
+  morestring=[b]",
+  morecomment=[l]{//},
+  morekeywords={true,false,null},
+  sensitive=true,
+}
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  backgroundcolor=\color{lstbg},
+  frame=single, rulecolor=\color{gray!40},
+  framexleftmargin=2pt, xleftmargin=4pt, xrightmargin=4pt,
+  breaklines=true, breakatwhitespace=false, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, tabsize=2,
+  keywordstyle=\color{primaryblue}\bfseries,
+  stringstyle=\color{lststring},
+  commentstyle=\color{lstcomment}\itshape,
+  captionpos=b, abovecaptionskip=4pt, belowskip=8pt,
+}
 
 % ---------- UML helpers (use case / sequence diagrams) ----------
 \usetikzlibrary{shapes.multipart}
