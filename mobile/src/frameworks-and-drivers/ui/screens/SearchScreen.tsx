@@ -196,11 +196,13 @@ export function SearchScreen({
               return (
                 <Pressable
                   key={chip.key}
-                  className={`px-4 py-2 rounded-full ${active ? "bg-fg" : "bg-surface"}`}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  className={`h-11 px-4 rounded-full items-center justify-center ${active ? "bg-fg" : "bg-surface"}`}
                   onPress={() => setFilterType(chip.key)}
                 >
                   <Text
-                    className={`text-xs font-semibold ${active ? "text-background" : "text-fg-muted"}`}
+                    className={`text-[13px] font-semibold ${active ? "text-background" : "text-fg-muted"}`}
                   >
                     {chip.label}
                   </Text>

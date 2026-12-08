@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Animated, Platform, Text, TextInput, View } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
 
 /**
@@ -36,6 +35,7 @@ export function toRoomCodeDisplay(raw: string): string {
 }
 
 function BlinkingCaret(): React.JSX.Element {
+  const { colors: theme } = useTheme();
   const [opacity] = useState(() => new Animated.Value(1));
   useEffect(() => {
     const loop = Animated.loop(
@@ -55,7 +55,7 @@ function BlinkingCaret(): React.JSX.Element {
         height: 20,
         marginLeft: 1,
         borderRadius: 1,
-        backgroundColor: colors.primary.DEFAULT,
+        backgroundColor: theme.accent,
       }}
     />
   );

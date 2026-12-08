@@ -39,7 +39,6 @@ import { RoomChatList } from "../components/RoomChatList";
 import { SharedQueueDrawer, type QueueDrawerTab } from "../components/SharedQueueDrawer";
 import { SyncSeekBar } from "../components/SyncSeekBar";
 import type { SearchSuggestionSource } from "../hooks/useSearchSuggestions";
-import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
 
 export interface RoomScreenProps {
@@ -279,8 +278,8 @@ export function RoomScreen({
             <Text className="flex-1 text-xs text-fg-faint" numberOfLines={1}>
               Nothing queued
             </Text>
-            <Ionicons name="add" size={14} color={colors.primary.DEFAULT} />
-            <Text className="text-xs font-semibold text-primary">Add {queueNoun}</Text>
+            <Ionicons name="add" size={14} color={theme.accent} />
+            <Text className="text-xs font-semibold text-accent">Add {queueNoun}</Text>
           </>
         )}
       </Pressable>
@@ -515,6 +514,7 @@ export function RoomScreen({
                 }
                 accessibilityState={{ disabled: !canShareInviteCode }}
                 disabled={!canShareInviteCode}
+                hitSlop={{ top: 4, bottom: 4 }}
                 className={`h-9 px-2.5 rounded-full border flex-row items-center justify-center gap-1.5 ${
                   copiedNotice
                     ? "bg-success-surface border-[#22C55E]"
@@ -624,7 +624,7 @@ export function RoomScreen({
           testID="room-sync-skeleton"
           className="aspect-video w-full items-center justify-center bg-black"
         >
-          <ActivityIndicator size="small" color={colors.primary.DEFAULT} />
+          <ActivityIndicator size="small" color={theme.accent} />
         </View>
       ) : viewModel.mode === "YOUTUBE" ? (
         <View className={isYoutubeLandscape ? "flex-1 flex-row" : undefined}>

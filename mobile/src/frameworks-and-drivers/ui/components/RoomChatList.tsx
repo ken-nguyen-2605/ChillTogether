@@ -11,6 +11,9 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import type { ChatMessage } from "@enterprise/entities";
 import { useTheme } from "../theme/ThemeProvider";
+import { colors } from "../theme/colors";
+
+const PRIMARY_FOREGROUND = colors.primary.foreground;
 
 export interface RoomChatListProps {
   messages: ChatMessage[];
@@ -351,8 +354,9 @@ export const RoomChatList = React.memo(function RoomChatList({
           className="self-center absolute bottom-2 px-3.5 py-1.5 rounded-full bg-primary border border-white/15 flex-row items-center gap-1.5"
           onPress={() => scrollToBottom(true)}
         >
-          <Ionicons name="arrow-down" size={13} color="#FFFFFF" />
-          <Text className="text-xs font-bold text-white">New messages</Text>
+          {/* Dark text on the primary fill (7:1); white on #FF6B4A is only 2.8:1. */}
+          <Ionicons name="arrow-down" size={13} color={PRIMARY_FOREGROUND} />
+          <Text className="text-xs font-bold text-primary-foreground">New messages</Text>
         </Pressable>
       ) : null}
     </View>

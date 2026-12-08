@@ -127,7 +127,7 @@ export function SettingsScreen({
           />
           {isSavingName ? (
             <View className="w-14 h-9 items-center justify-center">
-              <ActivityIndicator size="small" color={theme.primary} />
+              <ActivityIndicator size="small" color={theme.accent} />
             </View>
           ) : nameChanged ? (
             <Pressable
@@ -142,7 +142,7 @@ export function SettingsScreen({
             >
               <Text
                 className={`text-[15px] font-semibold ${
-                  canSaveName ? "text-primary" : "text-fg-subtle"
+                  canSaveName ? "text-accent" : "text-fg-subtle"
                 }`}
               >
                 Save

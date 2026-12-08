@@ -4,7 +4,6 @@ import { Ionicons } from "@expo/vector-icons";
 import type { MediaItem, RoomSession } from "@enterprise/entities";
 import type { RoomController } from "@interface/controllers/room.controller";
 import { formatDuration } from "../components/MediaDiscoverySections";
-import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
 
 export interface HistoryScreenProps {
@@ -131,7 +130,7 @@ export function HistoryScreen({
 
                 <View className="w-8 h-8 items-center justify-center">
                   {isStarting ? (
-                    <ActivityIndicator size="small" color={colors.primary.DEFAULT} />
+                    <ActivityIndicator size="small" color={theme.accent} />
                   ) : (
                     <Ionicons name="ellipsis-horizontal" size={18} color={theme.fgSubtle} />
                   )}
