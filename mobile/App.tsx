@@ -736,7 +736,7 @@ function AppContent(): React.JSX.Element {
           <StatusBar barStyle={scheme === "dark" ? "light-content" : "dark-content"} />
           {isInitializing || !guestId ? (
             <View className="flex-1 items-center justify-center gap-3">
-              <ActivityIndicator color={colors.primary.DEFAULT} size="large" />
+              <ActivityIndicator color={themeColors.accent} size="large" />
               <Text className="text-sm text-fg-muted">Opening ChillTogether...</Text>
             </View>
           ) : !displayName ? (

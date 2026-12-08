@@ -28,7 +28,7 @@ export function AppearancePicker(): React.JSX.Element {
             testID={`appearance-${option.value}`}
             accessibilityRole="radio"
             accessibilityState={{ checked: selected }}
-            className="flex-1 h-9 rounded-lg flex-row items-center justify-center gap-1.5"
+            className="flex-1 h-11 rounded-lg flex-row items-center justify-center gap-1.5"
             style={segment.container}
             onPress={() => setScheme(option.value)}
           >

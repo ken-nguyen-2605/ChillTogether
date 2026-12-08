@@ -7,7 +7,6 @@ import { HomeScreen } from "../screens/HomeScreen";
 import { SearchScreen } from "../screens/SearchScreen";
 import { HistoryScreen } from "../screens/HistoryScreen";
 import { SettingsScreen } from "../screens/SettingsScreen";
-import { colors } from "@frameworks/ui/theme/colors";
 import { useTheme } from "../theme/ThemeProvider";
 
 export type MainTabParamList = {
@@ -57,7 +56,7 @@ export function MainTabNavigator({
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: colors.primary.DEFAULT,
+        tabBarActiveTintColor: theme.accent,
         tabBarInactiveTintColor: theme.fgSubtle,
         tabBarStyle: {
           backgroundColor: theme.background,

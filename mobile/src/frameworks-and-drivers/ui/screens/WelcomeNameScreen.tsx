@@ -125,7 +125,7 @@ export function WelcomeNameScreen({ onSaveName }: WelcomeNameScreenProps): React
             <View className="gap-5">
               {HIGHLIGHTS.map((item) => (
                 <View key={item.title} className="flex-row items-start gap-3.5">
-                  <Ionicons name={item.icon} size={22} color={theme.primary} />
+                  <Ionicons name={item.icon} size={22} color={theme.accent} />
                   <View className="flex-1 gap-0.5">
                     <Text className="text-[15px] font-semibold text-fg">{item.title}</Text>
                     <Text className="text-[13px] leading-[18px] text-fg-muted">
