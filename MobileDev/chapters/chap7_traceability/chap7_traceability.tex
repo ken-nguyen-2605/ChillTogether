@@ -2,44 +2,66 @@
 \label{chap:traceability-governance}
 
 \section{End-to-End Requirements Traceability Matrix}
-Table~\ref{tab:rtm} links every requirement to its use cases (Chapter~\ref{chap:requirements}),
-screens (Chapter~\ref{chap:uiux}), implementing components and contracts
-(Chapters~\ref{chap:architecture}--\ref{chap:data-api}), and verification
-(Appendix~\ref{app:supporting-evidence}). \textit{AT} = automated test; \textit{TC} = manual
-acceptance test case.
+Table~\ref{tab:rtm} traces every requirement forward along the chain
+\textbf{Requirement $\rightarrow$ Use case $\rightarrow$ Screen $\rightarrow$ Architecture
+component $\rightarrow$ Test}. Requirements and use cases are defined in
+Chapters~\ref{chap:requirements} and~\ref{chap:nfr}; screens refer to the mockups of
+Chapter~\ref{chap:uiux}; app components are the use cases (interactors), stores, and UI parts of the
+mobile Clean Architecture, and server components are the server use cases with the REST and
+Socket.IO contracts of Chapters~\ref{chap:architecture} and~\ref{chap:data-api}; tests are listed
+in Appendix~\ref{app:supporting-evidence} (\textit{AT} = automated test suite, \textit{TC} =
+manual acceptance test case).
 
+\begin{landscape}
 {\footnotesize
-\begin{longtable}{@{}>{\raggedright\arraybackslash}p{1.3cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{1.25cm}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{\dimexpr\textwidth-8.15cm-10\tabcolsep\relax}>{\raggedright\arraybackslash}p{1.5cm}@{}}
+\begin{longtable}{@{}>{\raggedright\arraybackslash}p{2.7cm}>{\raggedright\arraybackslash}p{1.45cm}>{\raggedright\arraybackslash}p{3.0cm}>{\raggedright\arraybackslash}p{\dimexpr(\linewidth-9.25cm-10\tabcolsep)/2\relax}>{\raggedright\arraybackslash}p{\dimexpr(\linewidth-9.25cm-10\tabcolsep)/2\relax}>{\raggedright\arraybackslash}p{2.1cm}@{}}
 \caption{Requirements traceability matrix (RTM)}\label{tab:rtm}\\
 \toprule
-\textbf{Req.} & \textbf{Requirement} & \textbf{Use case} & \textbf{Screen} & \textbf{Implementing components / contracts} & \textbf{Verified by} \\
+\textbf{Requirement} & \textbf{Use cases} & \textbf{Screens (mockup)} & \textbf{App components} & \textbf{Server components and contracts} & \textbf{Verified by} \\
 \midrule
 \endfirsthead
 \toprule
-\textbf{Req.} & \textbf{Requirement} & \textbf{Use case} & \textbf{Screen} & \textbf{Implementing components / contracts} & \textbf{Verified by} \\
+\textbf{Requirement} & \textbf{Use cases} & \textbf{Screens (mockup)} & \textbf{App components} & \textbf{Server components and contracts} & \textbf{Verified by} \\
 \midrule
 \endhead
-FR-01 / US-01, US-02 & Guest access \& display name & UC-01, UC-02 & Onboarding, Settings & \texttt{DevicePreferencesRepository}, \texttt{DisplayNameStore}, \texttt{X-Guest-Id}, \texttt{resolveGuestId} & AT-01--03, TC-01, TC-18 \\
-FR-02 / US-04, US-05 & Media discovery \& search with suggestions & UC-04, UC-05 & Feed, Search & \texttt{SearchMedia}, \texttt{GetSearchSuggestions}, \texttt{GetRecentSearches}, SQLite \texttt{recent\_searches}, \texttt{GET /media}, \texttt{GET /media/suggestions}, YouTube/Audius/Google Suggest proxy & AT-03, TC-02, TC-15 \\
-FR-03 / US-07--US-10 & Room creation, invite code, join \& leave & UC-06, UC-08--UC-10 & Feed code bar, Room header \& menu & \texttt{AutoCreateRoom}, \texttt{ShareInviteCode}, \texttt{JoinRoomByCode}, \texttt{POST} \path{/groups/:id/session/start}, \texttt{POST} \path{/rooms/join}, \texttt{room:join}/\texttt{room:leave} & AT-03, TC-02, TC-03, TC-17 \\
-FR-04 / US-11 & Synchronized playback & UC-11 & Music Room, Watch Party & \texttt{SyncPlayState}, \texttt{useAudioSyncPlayer}, \texttt{YoutubeSyncPlayer}, \texttt{session:control\_action}, \texttt{sync:ping} & AT-04, TC-04, TC-05 \\
-FR-05 / US-12--US-14 & Shared queue \& track navigation & UC-12--UC-14 & Up next row, queue drawer, track controls & \texttt{ChangeTrack}, \texttt{AddSongToQueue}, \texttt{ReorderSongQueue}, \texttt{queue:add}, \texttt{queue:reorder}, \texttt{session:change\_track}, \texttt{updateRoom} & AT-04, AT-06, TC-06 \\
-FR-06 / US-15, US-16 & Real-time chat, reactions \& cache & UC-15 & Room chat (portrait and landscape) & \texttt{ChatWhilePlaying}, SQLite \texttt{messages}, \texttt{POST} \path{/groups/:id/messages}, \texttt{chat:message} & AT-02, AT-05, TC-07 \\
-FR-07 / US-19 & Room mode switch & UC-17 & Room menu & \texttt{ChangeRoomType}, \texttt{room:mode\_switch}, \texttt{room:mode\_switched} & AT-04, AT-06, TC-08 \\
-FR-08 / US-17, US-18 & Landscape Watch Party (rotation, control rail, chat panel) & UC-16, UC-15 & Landscape Watch Party & \texttt{RoomScreen} landscape split view, \texttt{useFullscreenOrientation}, \path{expo-screen-orientation}, \path{expo-sensors} accelerometer & TC-09 \\
-FR-09 / US-03 & Light / Dark appearance & UC-03 & Onboarding, Settings, all & \texttt{ThemeProvider}, \texttt{AppearancePicker}, \texttt{palette.json}, \texttt{ThemePreferenceStore} & TC-10 \\
-FR-10 / US-06 & Playback history & UC-07 & History & \texttt{RecentMediaStore}, \texttt{HistoryScreen}, \texttt{AutoCreateRoom} & TC-16 \\
-FR-11 & Floating reactions & -- & -- & Not implemented (quick reactions are sent as chat messages) & -- \\
-NFR-P01--P04 & Latency targets & UC-04--UC-15 & All & Skeleton states, 5-minute provider cache, Socket.IO & TC-11 (to measure) \\
-NFR-P05 & Drift bounds & UC-09, UC-11 & Players & NTP-style offset, 300/600 ms thresholds, lead compensation & AT-04, TC-04, TC-05 \\
-NFR-R01 & Stability & all & All & Error states instead of crashes, REST timeouts & All TCs, TC-13 \\
-NFR-O01--O03 & Offline, reconnect \& degraded use & UC-05, UC-11, UC-15 & Room status, chat, Feed & SQLite cache, PENDING/FAILED retry, \texttt{ResyncRoom}, foreground resync, provider timeouts and fallback catalog & AT-02, TC-07, TC-12 \\
-NFR-S01--S03 & Security \& privacy & all & -- & Guest ID validation, HTTPS/WSS at CloudFront, CloudFront-only origin port, key in SSM, input limits, DynamoDB TTL & AT-01, AT-03, AT-05 \\
-NFR-D01--D03 & Device \& resources & all & All & Expo SDK 58, orientation default, one ECS container on an EC2 \texttt{t3.micro}, provisioned DynamoDB (10/10) & TC-13 (to measure), TC-14 \\
-NFR-M01 & Quality gate & -- & -- & GitHub Actions \textit{Quality Check}, Clean Architecture layers & AT-01--AT-06 \\
+\multicolumn{6}{@{}l}{\textit{Functional requirements (user stories in parentheses)}} \\
+\midrule
+FR-01 Guest access and display name (US-01, US-02) & UC-01, UC-02 & Onboarding 1--2, Settings (Fig.~\ref{fig:mock-onboarding}, \ref{fig:mock-history-settings}) & \texttt{DevicePreferencesRepository} (guest ID in secure storage), \texttt{DisplayNameStore}, API client sending \texttt{X-Guest-Id} & \texttt{resolveGuestId} validates the guest ID on every REST call and socket connection & AT-01, AT-03; TC-01, TC-18 \\
+FR-02 Media discovery and search with suggestions (US-04, US-05) & UC-04, UC-05 & Feed, Search (Fig.~\ref{fig:mock-feed}, \ref{fig:mock-search}) & \texttt{SearchMedia}, \texttt{GetSearchSuggestions}, \texttt{GetRecentSearches}, \texttt{RemoveRecentSearch}; SQLite \texttt{recent\_searches} & \texttt{SearchMediaUseCase}, \texttt{GetMediaSuggestionsUseCase}; \texttt{GET /api/v1/media}, \texttt{GET /api/v1/media/suggestions}; YouTube, Audius, and Google Suggest providers with a 5-minute cache & AT-03; TC-02, TC-15 \\
+FR-03 Rooms, invite code, join and leave (US-07 to US-10) & UC-06, UC-08 to UC-10 & Feed code bar, room header and menu, share sheet (Fig.~\ref{fig:mock-feed}, \ref{fig:mock-music-room}, \ref{fig:mock-watch-party}) & \texttt{AutoCreateRoom}, \texttt{ShareInviteCode}, \texttt{JoinRoomByCode} & \texttt{StartRoomSessionUseCase}, \texttt{JoinRoomByCodeUseCase}, \texttt{HandleRoomJoinUseCase}, \texttt{HandleRoomPresenceUseCase}; \texttt{POST /api/v1/groups/\{id\}/session/start}, \texttt{POST /api/v1/rooms/join}, \texttt{room:join}, \texttt{room:leave} & AT-03; TC-02, TC-03, TC-17 \\
+FR-04 Synchronized playback (US-11) & UC-11 & Music Room, Watch Party (Fig.~\ref{fig:mock-music-room}, \ref{fig:mock-watch-party}) & \texttt{SyncPlayState}, \texttt{ObserveRoomSync}, \texttt{ResyncRoom}, \texttt{useAudioSyncPlayer}, \texttt{YoutubeSyncPlayer} & \texttt{HandlePlaybackControlUseCase}, \texttt{HandleSyncPingUseCase}; \texttt{session:control\_action}, \texttt{sync:ping} & AT-04; TC-04, TC-05 \\
+FR-05 Shared queue and track navigation (US-12 to US-14) & UC-12 to UC-14 & Up next row, queue drawer, track controls (Fig.~\ref{fig:mock-queue}, \ref{fig:mock-music-room}) & \texttt{ChangeTrack}, \texttt{AddSongToQueue}, \texttt{ReorderSongQueue}, \texttt{ObserveSongQueue} & \texttt{HandleQueueAddUseCase}, \texttt{HandleQueueReorderUseCase}, \texttt{HandleTrackChangeUseCase}, \texttt{updateRoom} with optimistic locking; \texttt{queue:add}, \texttt{queue:reorder}, \texttt{session:change\_track} & AT-04, AT-06; TC-06 \\
+FR-06 Real-time chat, reactions, and offline cache (US-15, US-16) & UC-15 & Room chat and composer (Fig.~\ref{fig:mock-music-room}, \ref{fig:mock-feedback}) & \texttt{ChatWhilePlaying}, \texttt{SendChatMessage}, \texttt{LoadCachedChatHistory}; SQLite \texttt{messages} with PENDING/FAILED status & \texttt{PostChatMessageUseCase}, \texttt{HandleChatSendUseCase}, \texttt{GetRoomMessagesUseCase}; \texttt{POST} and \texttt{GET /api/v1/groups/\{id\}/messages}, \texttt{chat:send}, \texttt{chat:message} & AT-02, AT-05; TC-07 \\
+FR-07 Room mode switch (US-19) & UC-17 & Room menu, empty stage (Fig.~\ref{fig:mock-music-room}, \ref{fig:mock-states}) & \texttt{ChangeRoomType} & \texttt{HandleRoomModeSwitchUseCase}; \texttt{room:mode\_switch}, \texttt{room:mode\_switched} & AT-04, AT-06; TC-08 \\
+FR-08 Landscape Watch Party with chat panel (US-17, US-18) & UC-16, UC-15 & Landscape Watch Party (Fig.~\ref{fig:mock-landscape}) & Room screen landscape layout and control rail, \texttt{useFullscreenOrientation} (\texttt{expo-screen-orientation}, \texttt{expo-sensors}) & None (client only) & TC-09 \\
+FR-09 Light and Dark appearance (US-03) & UC-03 & Onboarding 1, Settings, all screens (Fig.~\ref{fig:mock-onboarding}, \ref{fig:mock-light}) & \texttt{ThemeProvider}, \texttt{AppearancePicker}, \texttt{ThemePreferenceStore}, design-token palette & None (client only) & TC-10, TC-19 \\
+FR-10 Playback history (US-06) & UC-07 & History (Fig.~\ref{fig:mock-history-settings}) & \texttt{RecentMediaStore}, \texttt{AutoCreateRoom} & \texttt{StartRoomSessionUseCase} (new room for the replayed item) & TC-16 \\
+FR-11 Floating reactions & -- & -- & Not implemented; quick reactions are sent as chat messages (FR-06) & -- & -- \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{Non-functional requirements}} \\
+\midrule
+NFR-P01 to P04 Latency targets & UC-04 to UC-15 & All screens; skeletons (Fig.~\ref{fig:mock-states}) & Skeleton loading states, cached chat shown before the server answers & 5-minute provider cache, Socket.IO events instead of polling & TC-11 (to measure) \\
+NFR-P05 Drift bounds & UC-09, UC-11 & Music Room, Watch Party & NTP-style clock offset, 300 ms (Music) and 600 ms (Watch Party) correction thresholds, lead compensation & Server timestamps in every state broadcast and \texttt{sync:ping} reply & AT-04; TC-04, TC-05 \\
+NFR-R01 Stability & all & All screens & Error states instead of crashes, REST timeouts & Unexpected errors mapped to error codes & All TCs, TC-13 \\
+NFR-O01 to O03 Offline, reconnect, degraded use & UC-05, UC-11, UC-15 & Room header, chat, Feed (Fig.~\ref{fig:mock-states}, \ref{fig:mock-feedback}) & SQLite cache, PENDING/FAILED retry, \texttt{ResyncRoom}, resync on return to the foreground & Idempotent \texttt{client\_message\_id}; provider timeouts and built-in fallback catalog & AT-02, AT-05; TC-07, TC-12, TC-15 \\
+NFR-S01 to S03 Security and privacy & all & -- & Guest ID in secure storage, input limits, no runtime permission prompts, microphone permission blocked & Guest ID validation, HTTPS/WSS at CloudFront, origin reachable only through CloudFront, YouTube key in SSM, DynamoDB TTL on cached media & AT-01, AT-03, AT-05; TC-14 \\
+NFR-D01 to D03 Platforms, resources, backend capacity & all & All screens & Expo SDK 58, portrait by default with landscape only for the Watch Party & One ECS container on an EC2 \texttt{t3.micro}, provisioned DynamoDB (10/10) & TC-13 (to measure), TC-14 \\
+NFR-A01 Accessibility & all & All screens (Section~\ref{sec:accessibility}) & \texttt{accent} color token, 44 pt segmented controls and chips, touch margins, screen-reader labels and roles & None (client only) & TC-19 \\
+NFR-M01 Quality gate & -- & -- & Clean Architecture layer rule & GitHub Actions \textit{Quality Check} (lint, format, types, tests) & AT-01 to AT-06 \\
 \bottomrule
 \end{longtable}
 }
+\end{landscape}
+
+\paragraph{Coverage check.} Reading the matrix in both directions gives these results. Every user
+story (US-01 to US-19) maps to a functional requirement and a use case, and all 17 use cases
+(UC-01 to UC-17) appear in the matrix. Every screen in Table~\ref{tab:screen-inventory} traces to
+at least one requirement, so no screen exists without a reason. Every implemented requirement has
+at least one test: all Must-have requirements (FR-01 to FR-06) are covered by automated suites and
+manual cases, and the Should-have requirements (FR-07 to FR-10) by manual cases (FR-07 also by
+AT-04 and AT-06). FR-11 (Could-have) is the only requirement without a screen or component,
+because it is not implemented. The open items are measurements, not missing links: the latency,
+drift, and resource targets (TC-04, TC-05, TC-11, TC-13) still have to be recorded on devices.
 
 \section{Key Design Decisions}
 \begin{longtable}{@{}p{3.0cm}p{5.4cm}p{\dimexpr\textwidth-8.4cm-4\tabcolsep\relax}@{}}
@@ -54,8 +76,9 @@ NFR-M01 & Quality gate & -- & -- & GitHub Actions \textit{Quality Check}, Clean 
 \endhead
 Identity (FR-01) & Guest identity with a display name; no sign-up or password. & Removes sign-up friction for the room-code flow and avoids storing credentials; accounts are future work. \\
 Queue (FR-05) & Shared queue in both Music rooms and Watch Parties; adding to an empty stage plays immediately; auto-advance at the end of an item. & Members can pick the next video when one ends, not only the next song. \\
-Landscape chat (FR-08, UC-11) & One fixed side panel beside the video. & An overlay would cover the YouTube player (policy), and rotating to portrait interrupts viewing. \\
-Themes (FR-09) & Light/Dark design tokens on every screen. & Consistent appearance and contrast in both themes. \\
+Landscape chat (FR-08, UC-15) & One fixed side panel beside the video. & An overlay would cover the YouTube player (policy), and rotating to portrait interrupts viewing. \\
+Themes (FR-09, NFR-A01) & Light/Dark design tokens on every screen; the brand orange is used as a fill, and a separate \texttt{accent} token (darker in Light) colors orange text and icons. & Consistent appearance in both themes, and text contrast of at least 4.5:1 in the Light theme, where the brand orange reaches only 2.6:1. \\
+UI design process & Screens designed directly as a coded React Native prototype; the hi-fi mockups are captured from it. & The design system (tokens, components) is the code itself, so mockups and the app cannot drift apart, and the installable build serves as the clickable prototype. \\
 Navigation & Feed, History, and Settings tabs; Search opened from Feed. & Without accounts there are no groups or profiles to show. \\
 Media & Audius streams and the YouTube IFrame player. & No media is hosted by the project. \\
 Backend & Express + Socket.IO with memory, PostgreSQL, and DynamoDB drivers; no Redis. & One server instance is enough for a class demo. \\
@@ -69,9 +92,10 @@ App delivery & Android APK from EAS Build; iPhone through Expo Go and EAS Update
     \item \textbf{No accounts or roles:} anyone with an invite code can control playback; the reserved \texttt{FORBIDDEN}/\texttt{NOT\_GROUP\_MEMBER} errors and \texttt{permission\_mode} are not enforced yet.
     \item \textbf{Single server instance:} Socket.IO rooms and connections live in one process on one EC2 instance. Scaling out would need a shared Socket.IO adapter (for example Redis) and sticky sessions, and there is no failover if the instance stops.
     \item \textbf{Deploy downtime:} with one instance and a fixed host port, ECS stops the old container before starting the new one, so each deploy causes about 10--30 seconds of downtime; clients reconnect and resync automatically. Stopping and starting the instance changes its public DNS name, which requires another \texttt{up} run to repoint CloudFront.
-    \item \textbf{Undeployed Lambda handlers:} the Lambda and WebSocket handlers in \path{server/src/frameworks-and-drivers/lambda} are kept in the code but are not deployed; their action-based WebSocket protocol would also need a client adapter, because the app uses Socket.IO.
+    \item \textbf{Undeployed Lambda handlers:} the AWS Lambda and API Gateway WebSocket handlers are kept in the code but are not deployed; their action-based WebSocket protocol would also need a client adapter, because the app uses Socket.IO.
     \item \textbf{Floating reactions (FR-11)}, picture-in-picture, and notifications are not implemented.
     \item \textbf{System appearance:} the app offers Light and Dark only; following the OS setting requires \texttt{userInterfaceStyle: "automatic"} and a native rebuild.
+    \item \textbf{Accessibility gaps:} header icon buttons and list rows are 40 pt rather than 44 pt, caption text reaches 4.2--4.4:1 rather than 4.5:1, and very large system font sizes have not been tested.
     \item \textbf{Measurements:} latency, drift, battery, and memory targets have not yet been measured on reference devices.
 \end{itemize}
 
@@ -84,27 +108,45 @@ App delivery & Android APK from EAS Build; iPhone through Expo Go and EAS Update
 \textbf{Version} & \textbf{Date} & \textbf{Change} \\
 \midrule
 1.0 & 7 December 2026 & First release: requirements, non-functional requirements, architecture and sequence diagrams, data model and API contracts, UI/UX, deployment, RTM, and test evidence, all describing the implemented source code. \\
+1.1 & 8 December 2026 & AWS deployment diagram and corrected sequence diagrams; ERD, relational mapping, and DynamoDB access patterns; UI/UX chapter rebuilt around hi-fi mockups captured from the app, with design system, user flows, states, and accessibility; accessibility requirement NFR-A01 and test TC-19; FR-04 drift bound aligned with NFR-P05; RTM extended with screens, app and server components, and a coverage check; AI usage declaration updated. \\
 \bottomrule
 \end{tabularx}
 \caption{Document version history}
 \label{tab:version-history}
 \end{table}
 
-\noindent Sources: the project repository (\texttt{mobile/}, \texttt{server/},
-\texttt{server/infra/}, \path{.github/workflows/}) and the project proposal. Proposal survey
+\noindent Sources: the project repository (mobile app, server, infrastructure code, and CI
+workflows) and the project proposal. Proposal survey
 figures and competitor notes come from the proposal and remain unverified.
 
 \subsection{AI usage declaration}
-OpenAI ChatGPT assisted with organizing and drafting report text, tables, diagrams, and static
-LaTeX mockups from the proposal and rubric.
+The team used two AI tools as assistants. In both cases the team decided what to build and what
+to write, gave the instructions, and reviewed and verified every result before it was kept.
 
-\noindent Anthropic Claude (through Claude Code) assisted the team with parts of the
-implementation, including the Pulumi infrastructure (ECS, CloudFront, DynamoDB), the GitHub
-Actions deploy workflow, and the EAS build and update setup. It also helped check this report
-against the source code and draw the use case, architecture, sequence, ERD, and screen-flow
-diagrams in TikZ.
+\paragraph{OpenAI ChatGPT} helped organize the first drafts of report text and tables from the
+project proposal and the grading rubric.
+
+\paragraph{Anthropic Claude (through Claude Code)} was used as a coding and writing assistant
+working on the team's repository, one task at a time:
+\begin{itemize}
+    \item \textbf{Implementation.} Following the architecture and requirements the team had set,
+    Claude drafted parts of the code: the Pulumi infrastructure (ECS, CloudFront, DynamoDB), the
+    GitHub Actions deploy workflow, the EAS build and update workflows, the Android
+    background-audio and microphone-permission fix, and the accessibility fixes of NFR-A01
+    (\texttt{accent} color token and 44 pt controls). Each change went into a separate branch and
+    pull request; a team member reviewed the diff, ran the app on a phone, and merged it only after
+    the \textit{Quality Check} workflow (lint, format, type check, tests) passed.
+    \item \textbf{Report.} Chapter by chapter, the team asked Claude to check the report against
+    the rubric and the source code, list what was missing or out of date, and propose corrections.
+    It drew the use case, architecture, AWS deployment, sequence, ERD, and screen-flow diagrams
+    from the code, and measured the color contrast ratios. The team decided which changes to make,
+    reviewed every chapter in the compiled PDF, and corrected wording and diagrams where needed.
+    \item \textbf{Mockups.} The team captured every mockup screenshot on its own phones; Claude
+    only named, placed, and captioned them, and blurred personal contacts in one of them.
+\end{itemize}
 
 \noindent Neither tool produced survey data, interview material, competitor measurements, or
 performance measurements. Test counts in Appendix~\ref{app:supporting-evidence} come from
-running the repository test scripts. The project team reviewed the content and is responsible
-for its accuracy and for following the course policy on AI use.
+running the repository test scripts. The project team understands and can explain all code and
+content in this report, is responsible for its accuracy, and has followed the course policy on AI
+use.
