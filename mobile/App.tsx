@@ -63,7 +63,6 @@ import {
   MockRoomSyncRepository,
   MockSongQueueRepository,
 } from "@frameworks/repositories/mock";
-import { colors } from "./src/frameworks-and-drivers/ui/theme/colors";
 import { ThemeProvider, useTheme } from "./src/frameworks-and-drivers/ui/theme/ThemeProvider";
 
 const USE_MOCK_REPOSITORIES = process.env.EXPO_PUBLIC_USE_MOCKS !== "false";
