@@ -55,7 +55,7 @@ NFR-P05 & \textbf{Synchronization.} During steady playback, the position of any 
 \textbf{ID} & \textbf{Requirement and target} & \textbf{Verification} \\
 \midrule
 \endhead
-NFR-R01 & \textbf{Stability.} No crash and no screen that stops responding for more than 5 s during the complete manual test run (TC-01 to TC-18) on each test device, and during a 30-minute room session. & All manual tests; TC-13. \\
+NFR-R01 & \textbf{Stability.} No crash and no screen that stops responding for more than 5 s during the complete manual test run (TC-01 to TC-19) on each test device, and during a 30-minute room session. & All manual tests; TC-13. \\
 NFR-O01 & \textbf{Offline chat.} On entering a room, the latest \textbf{100} messages stored on the device are shown before the server answers. A message sent without network is shown at once as queued, and is delivered \textbf{exactly once} within \textbf{10 s} after the connection returns. A message the server rejects can be retried without creating a duplicate. & TC-07; AT-02, AT-05. \\
 NFR-O02 & \textbf{Reconnection.} When the connection drops, the room header shows ``Reconnecting'' and music keeps playing from what is already loaded. Within \textbf{10 s} after the network returns (or after the app returns to the foreground), the member is back in the room with the current media, queue, mode, and position (NFR-P05), without leaving the room. & TC-12: network off for 10 s and for 60 s. \\
 NFR-O03 & \textbf{Offline and degraded use.} Without network, the user can still open the app, change the name and appearance, and see History and recent searches. Every function that needs the server shows an error message within \textbf{10 s} instead of loading forever. If YouTube or Audius is slow or unavailable, search still answers within \textbf{6 s} (with built-in results or an error), and suggestions fall back to recent searches. & TC-12; TC-15 in airplane mode. \\
@@ -95,6 +95,18 @@ NFR-D02 & \textbf{Battery, memory, and CPU.} Battery use is at most \textbf{8\% 
 NFR-D03 & \textbf{Backend availability and capacity.} The deployed server answers its health check, serves at least \textbf{8 members} connected at the same time (for example two rooms of four) while NFR-P03 still holds, and is unavailable for at most \textbf{30 s} during a release; connected apps then reconnect by themselves (NFR-O02). & TC-14; demo rehearsal with all team devices. \\
 \bottomrule
 \end{longtable}
+
+\section{Accessibility}
+\textbf{NFR-A01 (accessibility):} in both the Light and the Dark theme, titles, body text, links,
+and button labels have a contrast ratio of at least \textbf{4.5:1} against their background
+(WCAG~2.1 level AA), captions, placeholder text, and inactive tab labels at least
+\textbf{4:1}, and icons and other
+graphical controls at least \textbf{3:1}. Buttons, segmented controls, filter chips, and the chat
+composer have a touch area of at least \textbf{44$\times$44 pt}, and no control has a touch area
+below 40 pt. Every icon-only control has a screen-reader label and role, selected, disabled, and
+expanded states are announced, and no state is shown by color alone. \textit{Verification:}
+contrast computed for every color token (Table~\ref{tab:contrast}); TC-19 with TalkBack and
+VoiceOver.
 
 \section{Maintainability}
 \textbf{NFR-M01 (quality gate):} every pull request to \texttt{main} passes the \textit{Quality

@@ -17,7 +17,7 @@ Interviews & None. & Do not fabricate quotations. \\
 Competitors & Qualitative desk comparison (Chapter~\ref{chap:executive-summary}). & Not a current benchmark. \\
 Implementation & Working mobile app and backend in the project repository (pnpm + Turborepo monorepo). & Runs locally with Expo and the Node.js server. Deployed to AWS (Pulumi \texttt{prod} stack, \textit{Deploy Server} workflow); on 7 December 2026 \path{/health} through CloudFront returned \texttt{"database": "connected"} (the DynamoDB driver is active; the endpoint does not query the table) and a Socket.IO WebSocket connection through CloudFront succeeded. Android APK built with EAS Build; iPhone runs through Expo Go and EAS Update. \\
 Automated tests & 46 tests in six suites (Table~\ref{tab:automated-tests}); CI runs them on pull requests. & All 46 pass on 7 December 2026, run with a PostgreSQL 16 test database so the persistence tests also ran. \\
-Screens & High-fidelity mockups captured from the app prototype (Chapter~\ref{chap:uiux}). & Some mockup images still pending. \\
+Screens & High-fidelity mockups captured from the app prototype (Chapter~\ref{chap:uiux}). & All screens and states captured. \\
 Measurements & None yet. & Latency, drift, battery, memory: see TC-11, TC-13. \\
 \bottomrule
 \end{longtable}
@@ -88,5 +88,6 @@ TC-15 & Search suggestions & (One device.) Search ``lofi'' once, go back, type `
 TC-16 & History & (One device.) Play two items, leave each room, open History: both are listed, newest first; tap one; a new room with a new code plays it. Tap \texttt{Clear}: ``No history yet'' is shown. & FR-10; UC-07 AC1--2 \\
 TC-17 & Leave room & B leaves with the back arrow: A shows ``1 listener''. A leaves with \texttt{Leave Room}; B then enters the old code and sees ``Room not found or session ended.'' & FR-03; UC-10 AC1--2 \\
 TC-18 & Change name & (One device.) In Settings change the name and tap \texttt{Save}: ``Display name updated''; the next chat message shows the new name. & FR-01; UC-02 AC1 \\
+TC-19 & Accessibility & (One device per platform.) With TalkBack (Android) and VoiceOver (iPhone) on, complete onboarding, search and start a room, send a message, and open the queue drawer: every control is announced with a name and role, and the Appearance switch, filter chips, and drawer tabs announce which option is selected. In Light and Dark, compare the screens with Table~\ref{tab:contrast}; check touch areas with the layout inspector. & NFR-A01; FR-09 \\
 \bottomrule
 \end{longtable}
