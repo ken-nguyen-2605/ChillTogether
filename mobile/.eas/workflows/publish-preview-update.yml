@@ -1,0 +1,16 @@
+# Publishes an EAS Update to the `preview` branch, bundled on EAS servers.
+# Run: eas workflow:run .eas/workflows/publish-preview-update.yml   (from mobile/)
+name: Publish preview update
+
+jobs:
+  publish_update:
+    name: Publish preview update
+    type: update
+    environment: preview
+    env:
+      EXPO_PUBLIC_USE_MOCKS: "false"
+      EXPO_PUBLIC_API_URL: https://d1061v9y4dd5kq.cloudfront.net
+    params:
+      branch: preview
+      platform: all
+      message: "Android background audio + no mic permission (2b037bc, PR #55)"
