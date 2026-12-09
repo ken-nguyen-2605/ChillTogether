@@ -640,16 +640,16 @@ Queue drawer & Spinner on the add button while an item is added. & ``Nothing que
 \FloatBarrier
 \section{Interactive Prototype}
 \label{sec:prototype}
-The clickable prototype is the app itself, connected to the deployed backend. Every flow
-in Table~\ref{tab:user-flows} can be clicked through on a real phone:
-\begin{itemize}
-  \item \textbf{Android:} install the APK built with EAS Build (\texttt{preview} profile).
-  \item \textbf{iPhone:} open the project in Expo Go, which loads the latest bundle from the EAS
-        Update \texttt{preview} branch.
-\end{itemize}
-Two phones joined to the same room code show the shared parts of the design (synced playback,
-queue, chat, and mode switch) as the users see them. The repository \texttt{README.md}
-explains how to run the app locally for development.
+An interactive prototype of every screen was built in Figma Make and runs in the browser:
+\begin{center}
+  \url{https://www.figma.com/make/Dlw2EVHRl7xZgtskh7pbmA}
+\end{center}
+It uses the same design tokens as the app and seed data in place of the server: starting a room
+from the Feed, a friend joining and chatting, playback controls, adding to and reordering the
+queue, the mode switch, the landscape Watch Party with chat, Search, History, Settings, and both
+themes all work. A side panel can turn the network off (to show \texttt{Reconnecting} and queued
+messages), make a message fail, and reset the demo; the seeded room code is \texttt{CHILL1}. Its
+source is in \path{design/figma-prototype/} in the repository.
 
 \section{Accessibility}
 \label{sec:accessibility}
