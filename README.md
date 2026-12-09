@@ -159,4 +159,3 @@ A clickable prototype of every screen, with seed data instead of a server, runs 
 | --- | --- |
 | `mobile/` | Expo app (Clean Architecture: entities, use cases, adapters, UI) |
 | `server/` | Express + Socket.IO server; `server/infra/` holds the AWS (Pulumi) setup |
-| `MobileDev/` | Specification report (LaTeX) |
