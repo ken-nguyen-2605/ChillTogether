@@ -15,12 +15,12 @@ Built with React Native (Expo SDK 58) and a Node.js (Express + Socket.IO) server
 [1. Run modes](#1-run-modes)\
 [2. Install the Android app](#2-install-the-android-app)\
 [3. Run from source](#3-run-from-source)\
-&emsp;&emsp;&emsp;&emsp;[3.1 Mock mode (app only)](#31-mock-mode-app-only)\
-&emsp;&emsp;&emsp;&emsp;[3.2 Development mode (app and local server)](#32-development-mode-app-and-local-server)\
-&emsp;&emsp;&emsp;&emsp;[3.3 Production mode from source](#33-production-mode-from-source)\
+&emsp;&emsp;[3.1 Mock mode (app only)](#31-mock-mode-app-only)\
+&emsp;&emsp;[3.2 Development mode (app and local server)](#32-development-mode-app-and-local-server)\
+&emsp;&emsp;[3.3 Production mode from source](#33-production-mode-from-source)\
 [4. Build and publish with EAS](#4-build-and-publish-with-eas)\
-&emsp;&emsp;&emsp;&emsp;[4.1 Build the Android preview APK](#41-build-the-android-preview-apk)\
-&emsp;&emsp;&emsp;&emsp;[4.2 Update the preview (JavaScript only)](#42-update-the-preview-javascript-only)\
+&emsp;&emsp;[4.1 Build the Android preview APK](#41-build-the-android-preview-apk)\
+&emsp;&emsp;[4.2 Update the preview (JavaScript only)](#42-update-the-preview-javascript-only)\
 [5. Tests](#5-tests)\
 [6. Interactive design prototype](#6-interactive-design-prototype)\
 [7. Repository structure](#7-repository-structure)
