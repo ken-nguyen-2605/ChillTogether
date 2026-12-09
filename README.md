@@ -151,9 +151,7 @@ pnpm --filter @chilltogether/server run test:concurrency
 ## 6. Interactive design prototype
 
 A clickable prototype of every screen, with seed data instead of a server, runs in Figma Make:
-<https://www.figma.com/make/Dlw2EVHRl7xZgtskh7pbmA>. \
-Its source is in
-[`design/figma-prototype/`](design/figma-prototype/) (`npm install`, then `npm run dev`).
+<https://www.figma.com/make/Dlw2EVHRl7xZgtskh7pbmA>.
 
 ## 7. Repository structure
 
@@ -161,5 +159,4 @@ Its source is in
 | --- | --- |
 | `mobile/` | Expo app (Clean Architecture: entities, use cases, adapters, UI) |
 | `server/` | Express + Socket.IO server; `server/infra/` holds the AWS (Pulumi) setup |
-| `design/figma-prototype/` | Interactive web prototype imported into Figma Make |
 | `MobileDev/` | Specification report (LaTeX) |
